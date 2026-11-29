@@ -2,7 +2,7 @@ import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import axiosInstance from "../../axiosInstance";
 import { barScale } from "./TechnicalBars";
-import TechnicalDataSection, { formatValue, leagueTag, Reference, referenceNotes, shortLabel, TechnicalCategory, TechnicalRow } from "./TechnicalDataSection";
+import TechnicalDataSection, { formatValue, leagueTag, Reference, referenceNotes, shortLabel, TechnicalCategory, TechnicalRow, wrapLabel } from "./TechnicalDataSection";
 
 jest.mock("../../axiosInstance", () => ({ __esModule: true, default: { get: jest.fn() } }));
 jest.mock("../../contexts/ThemeContext", () => ({ useTheme: () => ({ theme: { isDark: false } }) }));
@@ -272,4 +272,51 @@ describe("bars view", () => {
 test("the bar scale is centred on 100 and holds every value", () => {
   expect(barScale([{ key: "a", label: "A", score: 104, band: null, own: 97, bars: [{ key: "m", label: "M", value: 108 }] }])).toEqual([88, 112]);
   expect(barScale([{ key: "a", label: "A", score: 80, band: null, own: null, bars: [{ key: "m", label: "M", value: 122 }] }])).toEqual([76, 124]);
+});
+
+describe("pizza breakdown", () => {
+  beforeEach(() => localStorage.clear());
+
+  test("switches the pizza to one slice per metric, coloured by category, and remembers it", async () => {
+    respond([striker()]);
+    const { container, unmount } = render(<TechnicalDataSection playerId="external_7" />);
+    await screen.findByText("Shot threat");
+    expect(container.querySelector(".td-mpizza")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Breakdown" }));
+    const pizza = container.querySelector(".td-mpizza")!;
+    expect(pizza.querySelectorAll(".td-mslice")).toHaveLength(5);
+    expect(pizza.querySelectorAll(".td-mcat-0 .td-mslice")).toHaveLength(2);
+    expect(Array.from(pizza.querySelectorAll(".td-mcat-0 .td-mlabel")).map((t) => t.textContent)).toEqual(["Non-penalty xG", "Shots"]);
+    expect(pizza.querySelector(".td-mcat-2 .td-mslice")).toHaveClass("is-below");
+    expect(pizza.querySelector(".td-mcat-0 .td-mhead")).toHaveTextContent("SHOT THREAT 113");
+    expect(localStorage.getItem("technicalPizzaView")).toBe("breakdown");
+    unmount();
+    respond([striker()]);
+    const again = render(<TechnicalDataSection playerId="external_7" />);
+    await screen.findByText("Shot threat");
+    expect(again.container.querySelector(".td-mpizza")).not.toBeNull();
+  });
+
+  test("clicking a category in the breakdown opens it in the table", async () => {
+    respond([striker()]);
+    const { container } = render(<TechnicalDataSection playerId="external_7" />);
+    await screen.findByText("Shot threat");
+    fireEvent.click(screen.getByRole("button", { name: "Breakdown" }));
+    fireEvent.click(container.querySelector('.td-mpizza .td-slice[data-open="2"]')!);
+    expect(metricNames(container)).toEqual(["Expected assists"]);
+    expect(container.querySelectorAll(".td-mpizza .td-slice.is-dim")).toHaveLength(3);
+  });
+
+  test("offers no breakdown until the page has metrics", async () => {
+    respond([striker({ has_metrics: false, categories: striker().categories.map((c) => ({ ...c, metrics: null })) })]);
+    render(<TechnicalDataSection playerId="external_7" />);
+    await screen.findByText("Shot threat");
+    expect(screen.queryByRole("button", { name: "Breakdown" })).toBeNull();
+  });
+});
+
+test("wraps long metric names over two balanced lines", () => {
+  expect(wrapLabel("Shots", 15)).toEqual(["Shots"]);
+  expect(wrapLabel("Carries and dribbles", 15)).toEqual(["Carries and", "dribbles"]);
+  expect(wrapLabel("Touches in the box", 15)).toEqual(["Touches", "in the box"]);
 });

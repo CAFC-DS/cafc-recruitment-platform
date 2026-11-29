@@ -318,3 +318,27 @@
 .tb-score.is-outlined rect { stroke: var(--color-text-muted); stroke-width: 1.5; }
 .tb-score text { font: 700 14px var(--font-mono); }
 @media (prefers-reduced-motion: reduce) { .tb-group, .tb-hit, .tb-bar, .tb-val { transition: none; } }
+
+/* Pizza toggle (Overall | Breakdown) on the red panel, and the breakdown pizza: one slice per metric, each category in
+   its own colour (mid tones so the white names inside the slices stay readable), below-100 slices lighter. */
+.td-pizza-view { display: flex; width: fit-content; margin: .9rem auto 0; padding: 2px; border: 1px solid rgba(255, 255, 255, .22); border-radius: 7px; background: rgba(56, 10, 14, .45); }
+.td-pizza-view button { min-height: 28px; border: 0; background: transparent; padding: .2rem .8rem; border-radius: 5px; font: 600 .75rem/1 var(--font-body); color: #e0aeb0; transition: background .15s ease, color .15s ease; }
+.td-pizza-view button:hover { color: #fff; }
+.td-pizza-view button[aria-pressed="true"] { background: rgba(255, 255, 255, .16); color: #fff; }
+.td-pizza-view button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.td-mcat-0 { --mc: #2C9483; --mc-text: #8EE0D1; }
+.td-mcat-1 { --mc: #3B78C8; --mc-text: #A9CBF7; }
+.td-mcat-2 { --mc: #8A5CC7; --mc-text: #D2B8F5; }
+.td-mcat-3 { --mc: #B9771B; --mc-text: #F7CD7E; }
+.td-mcat-4 { --mc: #B8467F; --mc-text: #F4AED0; }
+.td-mslice { fill: var(--mc); }
+.td-mslice.is-below { fill-opacity: .58; }
+.td-mcat.is-usable:hover .td-mslice { filter: brightness(1.12); }
+.td-mlabel { font: 600 12.5px var(--font-body); fill: #fff; pointer-events: none; }
+.td-mvalue { font: 700 13.5px var(--font-mono); fill: #fff; pointer-events: none; }
+.td-mring { fill: none; stroke: var(--mc); stroke-width: 4; stroke-linecap: round; }
+.td-mhead { font: 700 14px var(--font-display); letter-spacing: .08em; fill: #fbf1f1; }
+.td-mpizza .td-slice.is-dim { opacity: .3; }
+.td-mpizza .td-r-own { stroke-width: 3; }
+.td-mhead-score { font-family: var(--font-mono); fill: var(--mc-text); }
+@media (prefers-reduced-motion: reduce) { .td-pizza-view button { transition: none; } }
