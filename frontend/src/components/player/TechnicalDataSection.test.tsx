@@ -1,7 +1,7 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import axiosInstance from "../../axiosInstance";
-import { barScale } from "./TechnicalBars";
+import { extremes } from "./TechnicalBars";
 import TechnicalDataSection, { formatValue, leagueTag, Reference, referenceNotes, shortLabel, TechnicalCategory, TechnicalRow, wrapLabel } from "./TechnicalDataSection";
 
 jest.mock("../../axiosInstance", () => ({ __esModule: true, default: { get: jest.fn() } }));
@@ -214,8 +214,8 @@ test("explains a missing league box", () => {
 
 describe("bars view", () => {
   beforeEach(() => localStorage.clear());
-  const showBars = async () => {
-    respond([striker()]);
+  const showBars = async (row = striker()) => {
+    respond([row]);
     const utils = render(<TechnicalDataSection playerId="external_7" />);
     await screen.findByText("Shot threat");
     fireEvent.click(screen.getByRole("button", { name: /Bars/ }));
@@ -232,52 +232,48 @@ describe("bars view", () => {
     respond([striker()]);
     const again = render(<TechnicalDataSection playerId="external_7" />);
     await screen.findByText("Shot threat");
-    expect(again.container.querySelector(".tb-chart")).not.toBeNull();
+    expect(again.container.querySelector(".tb")).not.toBeNull();
   });
 
-  test("draws every metric as a bar from 100, grouped under its category with the category score", async () => {
+  test("lists every metric under its category with its score, bars right for above 100 and left for below", async () => {
     const { container } = await showBars();
-    expect(groups(container).map((g) => g.querySelector(".tb-name")?.textContent)).toEqual(["Shot threat", "Box presence", "Creativity", "Carrying"]);
+    expect(groups(container).map((g) => g.querySelector(".tb-head b")?.textContent)).toEqual(["Shot threat", "Box presence", "Creativity", "Carrying"]);
     const shot = groups(container)[0];
-    expect(Array.from(shot.querySelectorAll(".tb-label")).map((l) => l.textContent)).toEqual(["Non-penalty xG", "Shots"]);
-    expect(Array.from(shot.querySelectorAll(".tb-val")).map((l) => l.textContent)).toEqual(["122", "105"]);
-    expect(shot.querySelectorAll(".tb-bar.is-up")).toHaveLength(2);
-    expect(shot.querySelector(".tb-score text")).toHaveTextContent("113");
-    expect(groups(container)[2].querySelector(".tb-bar.is-down")).not.toBeNull();
-    expect(shot.querySelector(".tb-own")).not.toBeNull();
-    expect(screen.getByText(/dashed orange line is the League Two regulars' average \(2023\/24, 99\)/)).toBeInTheDocument();
+    expect(Array.from(shot.querySelectorAll(".tb-name")).map((n) => n.textContent)).toEqual(["Non-penalty xG", "Shots"]);
+    expect(Array.from(shot.querySelectorAll(".tb-val")).map((n) => n.textContent)).toEqual(["122", "105"]);
+    expect(shot.querySelector(".tb-head .data-score-box")).toHaveTextContent("113");
+    expect(shot.querySelectorAll(".tb-track i.is-up")).toHaveLength(2);
+    expect(groups(container)[2].querySelector(".tb-track i.is-down")).not.toBeNull();
+    expect(container.querySelector(".tb-lead")).toHaveTextContent("Best: Non-penalty xG (122). Furthest behind: Dribbles (82), in carrying.");
+    expect(screen.getByText(/League Two comparison is in the Distribution view/)).toBeInTheDocument();
   });
 
-  test("clicking a group picks out that category on the chart and the radar, and clicking again clears it", async () => {
+  test("clicking a category picks it out on the bars and the pizza, and clicking again clears it", async () => {
     const { container } = await showBars();
     fireEvent.click(groups(container)[2]);
     expect(groups(container)[2]).toHaveClass("is-pick");
-    expect(container.querySelector(".tb-chart")).toHaveClass("has-pick");
+    expect(container.querySelector(".tb")).toHaveClass("has-pick");
     expect(container.querySelector('.td-slice[data-open="2"]')).toHaveClass("is-open");
-    expect(container.querySelector('.td-slice[data-open="0"]')).toHaveClass("is-dim");
     fireEvent.keyDown(groups(container)[2], { key: "Enter" });
-    expect(container.querySelector(".tb-chart")).not.toHaveClass("has-pick");
+    expect(container.querySelector(".tb")).not.toHaveClass("has-pick");
   });
 
-  test("a page without metrics draws one bar per category", async () => {
-    respond([striker({ has_metrics: false, categories: striker().categories.map((c) => ({ ...c, metrics: null })) })]);
-    const { container } = render(<TechnicalDataSection playerId="external_7" />);
-    await screen.findByText("Shot threat");
-    fireEvent.click(screen.getByRole("button", { name: /Bars/ }));
-    expect(container.querySelectorAll(".tb-bar")).toHaveLength(4);
+  test("a page without metrics shows each category as one bar", async () => {
+    const { container } = await showBars(striker({ has_metrics: false, categories: striker().categories.map((c) => ({ ...c, metrics: null })) }));
+    expect(container.querySelectorAll(".tb-track i")).toHaveLength(4);
     expect(screen.getByText(/each category shows as one bar for now/)).toBeInTheDocument();
   });
 });
 
-test("the bar scale is centred on 100 and holds every value", () => {
-  expect(barScale([{ key: "a", label: "A", score: 104, band: null, own: 97, bars: [{ key: "m", label: "M", value: 108 }] }])).toEqual([88, 112]);
-  expect(barScale([{ key: "a", label: "A", score: 80, band: null, own: null, bars: [{ key: "m", label: "M", value: 122 }] }])).toEqual([76, 124]);
+test("names his highest and lowest metric", () => {
+  expect(extremes(striker())).toEqual({ best: { label: "Non-penalty xG", value: 122, category: "Shot threat" },
+                                         worst: { label: "Dribbles", value: 82, category: "Carrying" } });
 });
 
 describe("pizza breakdown", () => {
   beforeEach(() => localStorage.clear());
 
-  test("switches the pizza to one slice per metric, coloured by category, and remembers it", async () => {
+  test("switches the pizza to one slice per metric in its category colour, labelled round the outside, and remembers it", async () => {
     respond([striker()]);
     const { container, unmount } = render(<TechnicalDataSection playerId="external_7" />);
     await screen.findByText("Shot threat");
@@ -285,19 +281,22 @@ describe("pizza breakdown", () => {
     fireEvent.click(screen.getByRole("button", { name: "Breakdown" }));
     const pizza = container.querySelector(".td-mpizza")!;
     expect(pizza.querySelectorAll(".td-mslice")).toHaveLength(5);
-    expect(pizza.querySelectorAll(".td-mcat-0 .td-mslice")).toHaveLength(2);
-    expect(Array.from(pizza.querySelectorAll(".td-mcat-0 .td-mlabel")).map((t) => t.textContent)).toEqual(["Non-penalty xG", "Shots"]);
-    expect(pizza.querySelector(".td-mcat-2 .td-mslice")).toHaveClass("is-below");
-    expect(pizza.querySelector(".td-mcat-0 .td-mhead")).toHaveTextContent("SHOT THREAT 113");
+    const shot = pizza.querySelector('.td-mcat[data-open="0"]')!;
+    expect(shot.querySelectorAll(".td-mslice")).toHaveLength(2);
+    expect(Array.from(shot.querySelectorAll(".td-mlabel")).map((t) => t.textContent)).toEqual(["Non-penalty", "xG", "Shots"]);
+    expect(Array.from(shot.querySelectorAll(".td-mvalue")).map((t) => t.textContent)).toEqual(["122", "105"]);
+    expect(pizza.querySelector('.td-mcat[data-open="2"] .td-mslice')).toHaveClass("is-below");
+    expect(screen.getByRole("button", { name: /Shot threat\s*113/ })).toBeInTheDocument();
+    expect(container.querySelector(".td-mstory")).toHaveTextContent("Strongest: Non-penalty xG 122. Weakest: Dribbles 82.");
     expect(localStorage.getItem("technicalPizzaView")).toBe("breakdown");
     unmount();
     respond([striker()]);
     const again = render(<TechnicalDataSection playerId="external_7" />);
-    await screen.findByText("Shot threat");
+    await screen.findAllByText("Shot threat");  // the table row and the pizza's chip
     expect(again.container.querySelector(".td-mpizza")).not.toBeNull();
   });
 
-  test("clicking a category in the breakdown opens it in the table", async () => {
+  test("clicking a slice or a chip opens that category in the table", async () => {
     respond([striker()]);
     const { container } = render(<TechnicalDataSection playerId="external_7" />);
     await screen.findByText("Shot threat");
@@ -305,6 +304,8 @@ describe("pizza breakdown", () => {
     fireEvent.click(container.querySelector('.td-mpizza .td-slice[data-open="2"]')!);
     expect(metricNames(container)).toEqual(["Expected assists"]);
     expect(container.querySelectorAll(".td-mpizza .td-slice.is-dim")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: /Carrying\s*92/ }));
+    expect(metricNames(container)).toEqual(["Dribbles"]);
   });
 
   test("offers no breakdown until the page has metrics", async () => {

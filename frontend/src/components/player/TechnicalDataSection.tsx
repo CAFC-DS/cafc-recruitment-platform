@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import axiosInstance from "../../axiosInstance";
 import { DataScoreBox } from "./PlayerDataScore";
-import TechnicalBars from "./TechnicalBars";
+import TechnicalBars, { categoryColour, extremes } from "./TechnicalBars";
 import TechnicalDataExtras, { RoleFit, SimilarPlayer, TechnicalOutlook, TechnicalScores } from "./TechnicalDataExtras";
 import "./TechnicalDataSection.css";
 
@@ -204,65 +204,76 @@ const CategoryRadar: React.FC<{ row: TechnicalRow; open: number | null; onOpen: 
  * that metric and the dotted ring is 100. A category without metrics shows as one slice of its own score. */
 export const MetricPizza: React.FC<{ row: TechnicalRow; open: number | null; onOpen: (i: number) => void }> = ({ row, open, onOpen }) => {
   const cats = row.categories;
-  const cx = 300, cy = 270, R0 = 26, R = 172, LO = 60, HI = 120, CAT_GAP = 0.075, MET_GAP = 0.016;
+  const cx = 180, cy = 180, R0 = 14, R = 128, LO = 75, HI = 115, CAT_GAP = 0.08, MET_GAP = 0.02;
   const rr = (v: number) => R0 + ((R - R0) * (clamp(v, LO, HI) - LO)) / (HI - LO);
   const pt = (r: number, a: number) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
   const at = (r: number, a: number) => pt(r, a).map((v) => v.toFixed(1)).join(",");
   const wedge = (r0: number, r1: number, a0: number, a1: number) =>
     `M${at(r1, a0)} A${r1},${r1} 0 0 1 ${at(r1, a1)} L${at(r0, a1)} A${r0},${r0} 0 0 0 ${at(r0, a0)} Z`;
-  const arc = (r: number, a0: number, a1: number) => `M${at(r, a0)} A${r},${r} 0 0 1 ${at(r, a1)}`;
-  // a heading arc that reads left to right: clockwise over the top half, anticlockwise under the bottom
-  const textArc = (r: number, a0: number, a1: number) => (Math.sin((a0 + a1) / 2) > 0.1
+  // a label arc that reads left to right: clockwise over the top half, anticlockwise under the bottom
+  const textArc = (r: number, a0: number, a1: number, bottom: boolean) => (bottom
     ? `M${at(r, a1)} A${r},${r} 0 0 0 ${at(r, a0)}` : `M${at(r, a0)} A${r},${r} 0 0 1 ${at(r, a1)}`);
   const slicesOf = (c: TechnicalCategory) => (c.metrics?.length
-    ? c.metrics.map((m) => ({ key: m.key, label: shortLabel(m.label), ch: m.ch, own: m.own?.mean ?? null }))
-    : [{ key: c.key, label: c.label, ch: c.ch, own: c.own?.mean ?? null }]);
+    ? c.metrics.map((m) => ({ key: m.key, label: shortLabel(m.label), ch: m.ch }))
+    : [{ key: c.key, label: c.label, ch: c.ch }]);
   const units = cats.reduce((n, c) => n + slicesOf(c).length, 0);
   const span = (2 * Math.PI - CAT_GAP * cats.length) / Math.max(1, units);
+  const ends = extremes(row);
+  const idBase = `td-mp-${row.season}-${row.position_key}`.replace(/[^\w-]/g, "");
   let a = -Math.PI / 2 - (slicesOf(cats[0]).length * span) / 2 - CAT_GAP / 2;
   return (
-    <svg className="td-radar td-pizza td-mpizza" viewBox="80 50 440 440" role="img"
-      aria-label={`Metric Championship scores: ${cats.map((c) => `${c.label} ${round(c.ch)} (${slicesOf(c).map((s) => `${s.label} ${round(s.ch)}`).join(", ")})`).join("; ")}`}>
-      {cats.map((c, i) => {
-        const slices = slicesOf(c);
-        const a0 = a + CAT_GAP / 2, a1 = a0 + span * slices.length;
-        a = a1 + CAT_GAP / 2;
-        const usable = !!c.metrics?.length;
-        const dim = open !== null && open !== i;
-        const pathId = `td-mhead-${row.season}-${i}`.replace(/[^\w-]/g, "");
-        return (
-          <g key={c.key} data-open={i} className={`td-slice td-mcat td-mcat-${i % 5}${dim ? " is-dim" : ""}${open === i ? " is-open" : ""}${usable ? " is-usable" : ""}`}
-            onClick={usable ? () => onOpen(i) : undefined}>
-            {slices.map((s, k) => {
-              const s0 = a0 + span * k + MET_GAP / 2, s1 = s0 + span - MET_GAP, sm = (s0 + s1) / 2;
-              const deg = (sm * 180) / Math.PI, left = Math.cos(sm) < -0.01;
-              const [tx, ty] = pt(R0 + 9, sm);
-              const lines = wrapLabel(s.label, 15);
-              const [vx, vy] = pt(R - 15, sm); // every score on one ring at the rim, clear of the names
-              return (
-                <g key={s.key}>
-                  <path d={wedge(R0, R, s0, s1)} className="td-slice-bg" />
-                  {s.ch != null && <path d={wedge(R0, rr(s.ch), s0, s1)} className={`td-mslice${s.ch < 100 ? " is-below" : ""}`} />}
-                  {s.own != null && <path d={arc(rr(s.own), s0 + 0.012, s1 - 0.012)} className="td-r-own" />}
-                  <text className="td-mlabel" textAnchor={left ? "end" : "start"}
-                    transform={`rotate(${left ? deg + 180 : deg} ${tx.toFixed(1)} ${ty.toFixed(1)})`}>
-                    {lines.map((ln, j) => <tspan key={j} x={tx.toFixed(1)} y={(ty + (j - (lines.length - 1) / 2) * 14 + 4.5).toFixed(1)}>{ln}</tspan>)}
-                  </text>
-                  <text x={vx} y={vy + 5} className="td-mvalue" textAnchor="middle">{round(s.ch)}</text>
-                </g>
-              );
-            })}
-            <path d={arc(rr(100), a0, a1)} className="td-slice-hundred" />
-            <path d={arc(R + 7, a0, a1)} className="td-mring" />
-            <path id={pathId} d={textArc(R + 22, a0 - 0.2, a1 + 0.2)} fill="none" />
-            <text className={`td-mhead${dim ? " is-dim" : ""}`}>
-              <textPath href={`#${pathId}`} startOffset="50%" textAnchor="middle">{c.label.toUpperCase()} <tspan className="td-mhead-score">{round(c.ch)}</tspan></textPath>
-            </text>
-          </g>
-        );
-      })}
-      <circle cx={cx} cy={cy} r={R0 - 5} className="td-pizza-hub" />
-    </svg>
+    <>
+      <svg className="td-mpizza" viewBox="0 0 360 360" role="img"
+        aria-label={`Metric Championship scores: ${cats.map((c) => `${c.label} ${round(c.ch)} (${slicesOf(c).map((s) => `${s.label} ${round(s.ch)}`).join(", ")})`).join("; ")}`}>
+        {cats.map((c, i) => {
+          const slices = slicesOf(c);
+          const a0 = a + CAT_GAP / 2;
+          a = a0 + span * slices.length + CAT_GAP / 2;
+          const usable = !!c.metrics?.length;
+          const dim = open !== null && open !== i;
+          return (
+            <g key={c.key} data-open={i} className={`td-slice td-mcat${dim ? " is-dim" : ""}${open === i ? " is-open" : ""}${usable ? " is-usable" : ""}`}
+              style={{ ["--mc" as string]: categoryColour(i) }} onClick={usable ? () => onOpen(i) : undefined}>
+              {slices.map((s, k) => {
+                const s0 = a0 + span * k + MET_GAP / 2, s1 = s0 + span - MET_GAP, mid = (s0 + s1) / 2;
+                const bottom = Math.sin(mid) > 0.05;
+                const lines = wrapLabel(s.label, 12);
+                // the first line sits on the outer ring over the top half and on the inner ring under the bottom
+                const radii = lines.length === 1 ? [R + 15] : bottom ? [R + 12, R + 25] : [R + 25, R + 12];
+                const [vx, vy] = pt(s.ch == null ? R0 + 16 : Math.max(rr(s.ch) - 13, R0 + 16), mid);
+                return (
+                  <g key={s.key}>
+                    <path d={wedge(R0, R, s0, s1)} className="td-mbg" />
+                    {s.ch != null && <path d={wedge(R0, rr(s.ch), s0, s1)} className={`td-mslice${s.ch < 100 ? " is-below" : ""}`} />}
+                    {s.ch != null && <text x={vx.toFixed(1)} y={(vy + 5).toFixed(1)} className="td-mvalue" textAnchor="middle">{round(s.ch)}</text>}
+                    {lines.map((ln, j) => {
+                      const id = `${idBase}-${i}-${k}-${j}`;
+                      return (
+                        <g key={j}>
+                          <path id={id} d={textArc(radii[j], s0 - 0.25, s1 + 0.25, bottom)} fill="none" />
+                          <text className="td-mlabel"><textPath href={`#${id}`} startOffset="50%" textAnchor="middle">{ln}</textPath></text>
+                        </g>
+                      );
+                    })}
+                  </g>
+                );
+              })}
+            </g>
+          );
+        })}
+        <circle cx={cx} cy={cy} r={rr(100)} className="td-mhundred" />
+        <circle cx={cx} cy={cy} r={R0 - 3} className="td-pizza-hub" />
+      </svg>
+      <div className={`td-mchips${open !== null ? " has-pick" : ""}`}>
+        {cats.map((c, i) => (
+          <button key={c.key} type="button" className={`td-mchip${open === i ? " is-pick" : ""}`} style={{ ["--mc" as string]: categoryColour(i) }}
+            aria-pressed={open === i} disabled={!c.metrics?.length} onClick={() => onOpen(i)}>
+            <i aria-hidden="true" />{c.label}<b>{round(c.ch)}</b>
+          </button>
+        ))}
+      </div>
+      {ends && <p className="td-mstory">Strongest: <b>{ends.best.label} {Math.round(ends.best.value)}</b>. Weakest: <b>{ends.worst.label} {Math.round(ends.worst.value)}</b>.</p>}
+    </>
   );
 };
 
@@ -490,11 +501,15 @@ const TechnicalDataSection: React.FC<{ playerId: string }> = ({ playerId }) => {
           {row.has_metrics && pizza === "breakdown"
             ? <MetricPizza row={row} open={open} onOpen={toggle} />
             : <CategoryRadar row={row} open={open} onOpen={toggle} />}
-          <div className="td-legend">
-            <span><i className="td-l-player" />{row.has_metrics && pizza === "breakdown" ? "Slice: one metric, coloured by category" : "Slice: his score"}</span>
-            <span><i className="td-l-average" />100 Championship average</span>
-            {ownLabel && row.categories.every((c) => c.own) && <span><i className="td-l-own" />{leagueTag(ownLabel)} average</span>}
-          </div>
+          {row.has_metrics && pizza === "breakdown" ? (
+            <div className="td-legend"><span><i className="td-l-average" />100 Championship average</span></div>
+          ) : (
+            <div className="td-legend">
+              <span><i className="td-l-player" />Slice: his score</span>
+              <span><i className="td-l-average" />100 Championship average</span>
+              {ownLabel && row.categories.every((c) => c.own) && <span><i className="td-l-own" />{leagueTag(ownLabel)} average</span>}
+            </div>
+          )}
         </div>
       </div>
 
@@ -512,18 +527,17 @@ const TechnicalDataSection: React.FC<{ playerId: string }> = ({ playerId }) => {
               Distribution
             </button>
             <button type="button" aria-pressed={view === "bars"} onClick={() => chooseView("bars")}>
-              <svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 7h16" stroke="currentColor" strokeWidth="1.3" /><rect x="2" y="2" width="3" height="5" rx=".6" fill="currentColor" /><rect x="6.5" y="0" width="3" height="7" rx=".6" fill="currentColor" /><rect x="11" y="7" width="3" height="4" rx=".6" fill="currentColor" /></svg>
+              <svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true"><path d="M8 0v12" stroke="currentColor" strokeWidth="1.3" /><rect x="8" y="1.5" width="6.5" height="3" rx=".6" fill="currentColor" /><rect x="3" y="7.5" width="5" height="3" rx=".6" fill="currentColor" /></svg>
               Bars
             </button>
           </div>
         </div>
         {view === "bars" ? (
           <div className="td-bars">
-            <TechnicalBars row={row} ownLabel={ownLabel} open={open} onOpen={toggle} />
+            <TechnicalBars row={row} open={open} onOpen={toggle} />
             <p className="td-foot">
-              Each bar is one metric on the Championship scale: up from 100 is above the Championship average at the position, down is below.
-              The box under each category name is its score{ownLabel && row.categories.some((c) => c.own) && <>; the dashed orange line is the {ownLabel} regulars' average{ownRef ? ` (${seasonLabel(ownRef.season)}, ${ownRef.n})` : ""}</>}.
-              Click a category to pick it out.
+              Each bar is one metric against the Championship average for {row.position.toLowerCase()}s (the line at 100): right is better than average, left is worse.
+              {ownLabel && ` The ${ownLabel} comparison is in the Distribution view.`}
               {!row.has_metrics && " The metrics behind each category arrive with the next weekly data refresh, so each category shows as one bar for now."}
             </p>
           </div>
