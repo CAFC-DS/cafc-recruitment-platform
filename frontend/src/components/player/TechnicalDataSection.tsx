@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import axiosInstance from "../../axiosInstance";
 import { DataScoreBox } from "./PlayerDataScore";
+import TechnicalBars from "./TechnicalBars";
 import TechnicalDataExtras, { RoleFit, SimilarPlayer, TechnicalOutlook, TechnicalScores } from "./TechnicalDataExtras";
 import "./TechnicalDataSection.css";
 
@@ -89,6 +90,11 @@ export interface TechnicalDataResponse {
 }
 
 const SMALL_SAMPLE = 900;
+// The category table's two views: the box plots against both leagues, or every metric as a bar from 100 (Traits-style).
+// The choice is remembered per browser.
+type CategoryView = "distribution" | "bars";
+const VIEW_KEY = "technicalCategoryView";
+const readView = (): CategoryView => { try { return localStorage.getItem(VIEW_KEY) === "bars" ? "bars" : "distribution"; } catch { return "distribution"; } };
 const LO = 70, HI = 130; // the strips' fixed axis; the scout app's ruler is 80-125
 // The scout app's CH bands (dashboard/scout/scout.js BANDS), the same cut-offs the backend uses.
 const BANDS: [number, string][] = [[116, "Elite"], [108, "Strong starter"], [103, "Starter"], [98, "Average"], [92, "Squad level"], [-Infinity, "Below Championship level"]];
@@ -196,7 +202,7 @@ const refTip = (who: string, r: Reference) =>
 /** His league's box above the Championship's on one axis, each with its average (diamond), and the player's mark across
  * both. Drawn at a fixed aspect ratio so the diamonds and labels keep their shape. */
 /** The element's width in CSS pixels, so a chart can draw at 1 unit = 1 pixel (fixed text size at any width). */
-const useWidth = (fallback: number): [React.RefObject<SVGSVGElement | null>, number] => {
+export const useWidth = (fallback: number): [React.RefObject<SVGSVGElement | null>, number] => {
   const ref = useRef<SVGSVGElement>(null);
   const [width, setWidth] = useState(fallback);
   useLayoutEffect(() => {
@@ -313,6 +319,8 @@ const TechnicalDataSection: React.FC<{ playerId: string }> = ({ playerId }) => {
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
+  const [view, setView] = useState<CategoryView>(readView);
+  const chooseView = (v: CategoryView) => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked: keep it for this visit */ } };
 
   useEffect(() => {
     let cancelled = false;
@@ -404,6 +412,29 @@ const TechnicalDataSection: React.FC<{ playerId: string }> = ({ playerId }) => {
             <ul>{notes.map((n) => <li key={n}>{n}</li>)}</ul>
           </div>
         )}
+        <div className="td-view-bar">
+          <div className="td-view" role="group" aria-label="Show categories as">
+            <button type="button" aria-pressed={view === "distribution"} onClick={() => chooseView("distribution")}>
+              <svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true"><path d="M1 6h3M12 6h3" stroke="currentColor" strokeWidth="1.5" /><rect x="4" y="2.5" width="8" height="7" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 2.5v7" stroke="currentColor" strokeWidth="1.5" /></svg>
+              Distribution
+            </button>
+            <button type="button" aria-pressed={view === "bars"} onClick={() => chooseView("bars")}>
+              <svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 7h16" stroke="currentColor" strokeWidth="1.3" /><rect x="2" y="2" width="3" height="5" rx=".6" fill="currentColor" /><rect x="6.5" y="0" width="3" height="7" rx=".6" fill="currentColor" /><rect x="11" y="7" width="3" height="4" rx=".6" fill="currentColor" /></svg>
+              Bars
+            </button>
+          </div>
+        </div>
+        {view === "bars" ? (
+          <div className="td-bars">
+            <TechnicalBars row={row} ownLabel={ownLabel} open={open} onOpen={toggle} />
+            <p className="td-foot">
+              Each bar is one metric on the Championship scale: up from 100 is above the Championship average at the position, down is below.
+              The box over each group is the category score{ownLabel && row.categories.some((c) => c.own) && <>; the dashed orange line is the {ownLabel} regulars' average{ownRef ? ` (${seasonLabel(ownRef.season)}, ${ownRef.n})` : ""}</>}.
+              Click a category to pick it out.
+              {!row.has_metrics && " The metrics behind each category arrive with the next weekly data refresh, so each category shows as one bar for now."}
+            </p>
+          </div>
+        ) : (<>
         <div className="td-cols">
           <span>Category</span>
           <span className="td-num">Score</span>
@@ -461,6 +492,7 @@ const TechnicalDataSection: React.FC<{ playerId: string }> = ({ playerId }) => {
           {champRef && ` · Championship ${seasonLabel(champRef.season)} (${champRef.n} regulars)`}. 100 is the Championship average; 10 points is one standard deviation.
           {!row.has_metrics && " The metrics behind each category arrive with the next weekly data refresh."}
         </p>
+        </>)}
       </div>
     </div>
     <TechnicalDataExtras rows={data.rows} row={row} />

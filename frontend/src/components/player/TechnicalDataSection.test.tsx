@@ -1,6 +1,7 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import axiosInstance from "../../axiosInstance";
+import { barScale } from "./TechnicalBars";
 import TechnicalDataSection, { formatValue, leagueTag, Reference, referenceNotes, shortLabel, TechnicalCategory, TechnicalRow } from "./TechnicalDataSection";
 
 jest.mock("../../axiosInstance", () => ({ __esModule: true, default: { get: jest.fn() } }));
@@ -209,4 +210,66 @@ test("says when a box combines seasons, skips a season under way, or is missing"
 test("explains a missing league box", () => {
   expect(referenceNotes({ own: { league: "Allsvenskan", season: "2024–2026", seasons: ["2024", "2025", "2026"], n: 16, pooled: true, missing: true }, champ: null }, "Attacking midfielder"))
     .toEqual(["No Allsvenskan box: only 16 attacking midfielders played 900+ minutes over 2024–2026, and a box needs 20."]);
+});
+
+describe("bars view", () => {
+  beforeEach(() => localStorage.clear());
+  const showBars = async () => {
+    respond([striker()]);
+    const utils = render(<TechnicalDataSection playerId="external_7" />);
+    await screen.findByText("Shot threat");
+    fireEvent.click(screen.getByRole("button", { name: /Bars/ }));
+    return utils;
+  };
+  const groups = (container: HTMLElement) => Array.from(container.querySelectorAll(".tb-group"));
+
+  test("starts on the distribution view and switches to bars, remembering the choice", async () => {
+    const { container, unmount } = await showBars();
+    expect(container.querySelector(".td-cat")).toBeNull();
+    expect(screen.getByRole("button", { name: /Bars/ })).toHaveAttribute("aria-pressed", "true");
+    expect(localStorage.getItem("technicalCategoryView")).toBe("bars");
+    unmount();
+    respond([striker()]);
+    const again = render(<TechnicalDataSection playerId="external_7" />);
+    await screen.findByText("Shot threat");
+    expect(again.container.querySelector(".tb-chart")).not.toBeNull();
+  });
+
+  test("draws every metric as a bar from 100, grouped under its category with the category score", async () => {
+    const { container } = await showBars();
+    expect(groups(container).map((g) => g.querySelector(".tb-name")?.textContent)).toEqual(["Shot threat", "Box presence", "Creativity", "Carrying"]);
+    const shot = groups(container)[0];
+    expect(Array.from(shot.querySelectorAll(".tb-label")).map((l) => l.textContent)).toEqual(["Non-penalty xG", "Shots"]);
+    expect(Array.from(shot.querySelectorAll(".tb-val")).map((l) => l.textContent)).toEqual(["122", "105"]);
+    expect(shot.querySelectorAll(".tb-bar.is-up")).toHaveLength(2);
+    expect(shot.querySelector(".tb-score text")).toHaveTextContent("113");
+    expect(groups(container)[2].querySelector(".tb-bar.is-down")).not.toBeNull();
+    expect(shot.querySelector(".tb-own")).not.toBeNull();
+    expect(screen.getByText(/dashed orange line is the League Two regulars' average \(2023\/24, 99\)/)).toBeInTheDocument();
+  });
+
+  test("clicking a group picks out that category on the chart and the radar, and clicking again clears it", async () => {
+    const { container } = await showBars();
+    fireEvent.click(groups(container)[2]);
+    expect(groups(container)[2]).toHaveClass("is-pick");
+    expect(container.querySelector(".tb-chart")).toHaveClass("has-pick");
+    expect(container.querySelector('.td-slice[data-open="2"]')).toHaveClass("is-open");
+    expect(container.querySelector('.td-slice[data-open="0"]')).toHaveClass("is-dim");
+    fireEvent.keyDown(groups(container)[2], { key: "Enter" });
+    expect(container.querySelector(".tb-chart")).not.toHaveClass("has-pick");
+  });
+
+  test("a page without metrics draws one bar per category", async () => {
+    respond([striker({ has_metrics: false, categories: striker().categories.map((c) => ({ ...c, metrics: null })) })]);
+    const { container } = render(<TechnicalDataSection playerId="external_7" />);
+    await screen.findByText("Shot threat");
+    fireEvent.click(screen.getByRole("button", { name: /Bars/ }));
+    expect(container.querySelectorAll(".tb-bar")).toHaveLength(4);
+    expect(screen.getByText(/each category shows as one bar for now/)).toBeInTheDocument();
+  });
+});
+
+test("the bar scale is centred on 100 and holds every value", () => {
+  expect(barScale([{ key: "a", label: "A", score: 104, band: null, own: 97, bars: [{ key: "m", label: "M", value: 108 }] }])).toEqual([88, 112]);
+  expect(barScale([{ key: "a", label: "A", score: 80, band: null, own: null, bars: [{ key: "m", label: "M", value: 122 }] }])).toEqual([76, 124]);
 });

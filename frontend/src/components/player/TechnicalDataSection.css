@@ -164,7 +164,7 @@
 .tx-line.is-forecast { stroke-dasharray: 5 4; }
 .tx-point { fill: var(--color-text); stroke: var(--color-surface, #fff); stroke-width: 2; }
 .tx-point.is-forecast { fill: var(--color-surface, #fff); stroke: var(--color-text); }
-.tx-value { font-size: 12px; font-weight: 700; fill: var(--color-text); font-family: var(--font-mono) !important; }
+.tx-value { font-size: 12px; font-weight: 700; fill: var(--color-text); font-family: var(--font-mono); }
 .tx-axis { font-size: 11px; fill: var(--color-text-muted); }
 .tx-axis.is-current { fill: var(--color-text); font-weight: 600; }
 
@@ -278,3 +278,43 @@
 .td-vs-head small { font: 500 .62rem/1 var(--font-mono); letter-spacing: 0; text-transform: none; color: var(--color-text-muted); }
 .td-cols, .td-row { grid-template-columns: minmax(120px, .85fr) 3rem minmax(240px, 3fr) 6.6rem 6.6rem 12px; }
 .td-vs-head > span { white-space: nowrap; }
+
+/* Category view toggle (Distribution | Bars) and the Bars view: every metric as a bar from 100, grouped by category,
+   after Traits' metric chart but in the platform's own colours: band greens above 100, the "vs" rust below, the
+   category score in its band-coloured score box, and his league's average in the orange the box plots use. */
+.td-view-bar { display: flex; justify-content: flex-end; margin: 0 0 .65rem; }
+.td-view { display: inline-flex; padding: 2px; border: 1px solid var(--color-border); border-radius: 7px; background: color-mix(in srgb, var(--color-text-muted) 6%, transparent); }
+.td-view button { display: inline-flex; align-items: center; gap: .4rem; min-height: 30px; border: 0; background: transparent; padding: .25rem .75rem; border-radius: 5px; font-size: .8rem; font-weight: 600; color: var(--color-text-muted); transition: background .15s ease, color .15s ease; }
+.td-view button svg { opacity: .8; }
+.td-view button:hover { color: var(--color-text); }
+.td-view button[aria-pressed="true"] { background: var(--color-surface, #fff); color: var(--color-text); box-shadow: 0 1px 2px rgba(0, 0, 0, .08), 0 0 0 1px var(--color-border); }
+.td-view button:focus-visible { outline: 2px solid color-mix(in srgb, var(--color-primary, #b91c1c) 55%, transparent); outline-offset: 1px; }
+
+.td-bars { --tb-up: #2A7360; --tb-up-soft: #84BAA6; --tb-down: #a33a2b; --tb-down-soft: #dcaea6; }
+.theme-dark .td-bars { --tb-up: #6DBBA1; --tb-up-soft: #47917A; --tb-down: #f08a7a; --tb-down-soft: #a65a4f; }
+.tb-chart { display: block; overflow: visible; font-variant-numeric: tabular-nums; }
+.tb-grid { stroke: color-mix(in srgb, var(--color-text-muted) 18%, transparent); stroke-dasharray: 2 4; }
+.tb-tick { font: 500 11px var(--font-mono); fill: var(--color-text-muted); }
+.tb-base { stroke: var(--color-text); stroke-width: 1.8; }
+.tb-base-label { font: 600 11px var(--font-mono); fill: var(--color-text); }
+.tb-group { cursor: pointer; transition: opacity .2s cubic-bezier(.2, .8, .2, 1); }
+.tb-group:focus-visible { outline: none; }
+.tb-group:focus-visible .tb-hit { stroke: color-mix(in srgb, var(--color-primary, #b91c1c) 60%, transparent); stroke-width: 2; }
+.tb-hit { fill: transparent; transition: fill .15s ease; }
+.tb-group:hover .tb-hit { fill: var(--td-hover); }
+.tb-group.is-pick .tb-hit { fill: var(--td-open); }
+.tb-chart.has-pick .tb-group:not(.is-pick) { opacity: .3; }
+.tb-chart.has-pick .tb-group:not(.is-pick):hover { opacity: .7; }
+.tb-name { font: 600 13px var(--font-display); letter-spacing: .06em; text-transform: uppercase; fill: var(--color-text); }
+.tb-bar.is-up { fill: var(--tb-up-soft); } .tb-bar.is-down { fill: var(--tb-down-soft); }
+.tb-group.is-pick .tb-bar.is-up, .tb-group:hover .tb-bar.is-up { fill: var(--tb-up); }
+.tb-group.is-pick .tb-bar.is-down, .tb-group:hover .tb-bar.is-down { fill: var(--tb-down); }
+.tb-bar { transition: fill .15s ease; }
+.tb-val { font: 600 11px var(--font-mono); fill: var(--color-text-muted); }
+.tb-label { font: 400 11.5px var(--font-body); fill: var(--color-text-muted); }
+.tb-group.is-pick .tb-label { fill: var(--color-text); }
+.tb-own { stroke: var(--td-own); stroke-width: 2; stroke-dasharray: 5 4; }
+.tb-score rect { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .18)); }
+.tb-score.is-outlined rect { stroke: var(--color-text-muted); stroke-width: 1.5; }
+.tb-score text { font: 700 14px var(--font-mono); }
+@media (prefers-reduced-motion: reduce) { .tb-group, .tb-hit, .tb-bar { transition: none; } }
