@@ -5,7 +5,7 @@ import { shortLabel, useWidth, type TechnicalRow } from "./TechnicalDataSection"
 
 /** The technical tab's Bars view, after Traits' metric chart: every metric behind a category as one bar going up or
  * down from 100 (the Championship average at the position), grouped by category under its name. The category score
- * sits over its group in the platform's band-coloured score box, and a dashed orange line marks his own league's
+ * sits under the name in the platform's band-coloured score box, and a dashed orange line marks his own league's
  * average for the category. Clicking a group picks that category out, shared with the radar and the table. A category
  * without metrics (an older page) is drawn as a single bar. */
 
@@ -27,7 +27,7 @@ export const barScale = (groups: BarGroup[]): [number, number] => {
   return [100 - half, 100 + half];
 };
 
-const H = 360, TOP = 52, BOTTOM = 92, LEFT = 38, GROUP_GAP = 26;
+const H = 430, TOP = 84, BOTTOM = 92, LEFT = 38, GROUP_GAP = 26;
 
 const TechnicalBars: React.FC<{ row: TechnicalRow; ownLabel: string | null; open: number | null; onOpen: (i: number) => void }> = ({ row, ownLabel, open, onOpen }) => {
   const { theme } = useTheme();
@@ -62,7 +62,6 @@ const TechnicalBars: React.FC<{ row: TechnicalRow; ownLabel: string | null; open
         const boxFill = (style.backgroundColor as string | undefined) ?? "var(--color-surface, #fff)";
         const boxInk = (style.color as string | undefined) ?? "var(--color-text)";
         const outlined = !style.backgroundColor;
-        const scoreY = g.score == null ? null : y(g.score);
         return (
           <g key={g.key} className={`tb-group${picked ? " is-pick" : ""}`} data-open={i} role="button" tabIndex={0} aria-pressed={picked}
             aria-label={`${g.label}${g.score == null ? "" : ` ${Math.round(g.score)}`}`}
@@ -86,10 +85,10 @@ const TechnicalBars: React.FC<{ row: TechnicalRow; ownLabel: string | null; open
               );
             })}
             {g.own != null && <line className="tb-own" x1={x0 + 2} x2={x1 - 2} y1={y(g.own)} y2={y(g.own)} />}
-            {scoreY != null && (
+            {g.score != null && (
               <g className={`tb-score${outlined ? " is-outlined" : ""}`}>
-                <rect x={mid - 22} y={scoreY - 13} width={44} height={26} rx={5} fill={boxFill} />
-                <text x={mid} y={scoreY + 5} textAnchor="middle" fill={boxInk}>{Math.round(g.score!)}</text>
+                <rect x={mid - 22} y={32} width={44} height={26} rx={5} fill={boxFill} />
+                <text x={mid} y={50} textAnchor="middle" fill={boxInk}>{Math.round(g.score)}</text>
               </g>
             )}
           </g>

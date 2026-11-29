@@ -429,7 +429,7 @@ const TechnicalDataSection: React.FC<{ playerId: string }> = ({ playerId }) => {
             <TechnicalBars row={row} ownLabel={ownLabel} open={open} onOpen={toggle} />
             <p className="td-foot">
               Each bar is one metric on the Championship scale: up from 100 is above the Championship average at the position, down is below.
-              The box over each group is the category score{ownLabel && row.categories.some((c) => c.own) && <>; the dashed orange line is the {ownLabel} regulars' average{ownRef ? ` (${seasonLabel(ownRef.season)}, ${ownRef.n})` : ""}</>}.
+              The box under each category name is its score{ownLabel && row.categories.some((c) => c.own) && <>; the dashed orange line is the {ownLabel} regulars' average{ownRef ? ` (${seasonLabel(ownRef.season)}, ${ownRef.n})` : ""}</>}.
               Click a category to pick it out.
               {!row.has_metrics && " The metrics behind each category arrive with the next weekly data refresh, so each category shows as one bar for now."}
             </p>
