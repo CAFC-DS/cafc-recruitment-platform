@@ -14303,6 +14303,182 @@ def get_all_intel_reports(
             conn.close()
 
 
+def _fetch_intel_report(cursor, intel_id: int) -> dict:
+    """Load one intel report (PLAYER_INFORMATION row) as the API dict.
+
+    Shared by the signed-in endpoint and the public share-link endpoint so both
+    return the same shape. Raises 404 if the report does not exist. Callers do
+    the access checks.
+    """
+    # Check which columns exist (using cached schema)
+    has_player_id = has_column("player_information", "PLAYER_ID")
+    has_current_wages_min = has_column("player_information", "CURRENT_WAGES_MIN")
+    has_current_wages_max = has_column("player_information", "CURRENT_WAGES_MAX")
+    has_expected_wages_min = has_column("player_information", "EXPECTED_WAGES_MIN")
+    has_expected_wages_max = has_column("player_information", "EXPECTED_WAGES_MAX")
+    has_intel_type = has_column("player_information", "INTEL_TYPE")
+    has_relationship_to_player = has_column("player_information", "RELATIONSHIP_TO_PLAYER")
+    has_length_of_relationship = has_column("player_information", "LENGTH_OF_RELATIONSHIP")
+    has_relevance_of_relationship = has_column("player_information", "RELEVANCE_OF_RELATIONSHIP")
+    has_reference_rating = has_column("player_information", "REFERENCE_RATING")
+
+    if has_player_id:
+        sql = f"""
+            SELECT
+                pi.ID,
+                pi.CREATED_AT,
+                p.PLAYERNAME,
+                pi.CONTACT_NAME,
+                pi.CONTACT_ORGANISATION,
+                pi.DATE_OF_INFORMATION,
+                pi.CONTRACT_EXPIRY,
+                pi.CONTRACT_OPTIONS,
+                pi.POTENTIAL_DEAL_TYPE,
+                pi.TRANSFER_FEE,
+                pi.CURRENT_WAGES,
+                pi.EXPECTED_WAGES,
+                pi.CONVERSATION_NOTES,
+                pi.ACTION_REQUIRED,
+                pi.PLAYER_ID,
+                {{current_wages_min_expr}},
+                {{current_wages_max_expr}},
+                {{expected_wages_min_expr}},
+                {{expected_wages_max_expr}},
+                {{intel_type_expr}},
+                {{relationship_to_player_expr}},
+                {{length_of_relationship_expr}},
+                {{relevance_of_relationship_expr}},
+                {{reference_rating_expr}}
+            FROM {core_table('player_information')} pi
+            LEFT JOIN {read_table('players')} p ON (pi.PLAYER_ID = p.PLAYERID OR pi.PLAYER_ID = p.CAFC_PLAYER_ID)
+            WHERE pi.ID = %s
+        """.format(
+            current_wages_min_expr="pi.CURRENT_WAGES_MIN" if has_current_wages_min else "NULL",
+            current_wages_max_expr="pi.CURRENT_WAGES_MAX" if has_current_wages_max else "NULL",
+            expected_wages_min_expr="pi.EXPECTED_WAGES_MIN" if has_expected_wages_min else "NULL",
+            expected_wages_max_expr="pi.EXPECTED_WAGES_MAX" if has_expected_wages_max else "NULL",
+            intel_type_expr="pi.INTEL_TYPE" if has_intel_type else "'player_information'",
+            relationship_to_player_expr="pi.RELATIONSHIP_TO_PLAYER" if has_relationship_to_player else "NULL",
+            length_of_relationship_expr="pi.LENGTH_OF_RELATIONSHIP" if has_length_of_relationship else "NULL",
+            relevance_of_relationship_expr="pi.RELEVANCE_OF_RELATIONSHIP" if has_relevance_of_relationship else "NULL",
+            reference_rating_expr="pi.REFERENCE_RATING" if has_reference_rating else "NULL",
+        )
+    else:
+        sql = f"""
+            SELECT
+                pi.ID,
+                pi.CREATED_AT,
+                pi.CONTACT_NAME,
+                pi.CONTACT_ORGANISATION,
+                pi.DATE_OF_INFORMATION,
+                pi.CONTRACT_EXPIRY,
+                pi.CONTRACT_OPTIONS,
+                pi.POTENTIAL_DEAL_TYPE,
+                pi.TRANSFER_FEE,
+                pi.CURRENT_WAGES,
+                pi.EXPECTED_WAGES,
+                pi.CONVERSATION_NOTES,
+                pi.ACTION_REQUIRED,
+                {{current_wages_min_expr}},
+                {{current_wages_max_expr}},
+                {{expected_wages_min_expr}},
+                {{expected_wages_max_expr}},
+                {{intel_type_expr}},
+                {{relationship_to_player_expr}},
+                {{length_of_relationship_expr}},
+                {{relevance_of_relationship_expr}},
+                {{reference_rating_expr}}
+            FROM {core_table('player_information')} pi
+            WHERE pi.ID = %s
+        """.format(
+            current_wages_min_expr="pi.CURRENT_WAGES_MIN" if has_current_wages_min else "NULL",
+            current_wages_max_expr="pi.CURRENT_WAGES_MAX" if has_current_wages_max else "NULL",
+            expected_wages_min_expr="pi.EXPECTED_WAGES_MIN" if has_expected_wages_min else "NULL",
+            expected_wages_max_expr="pi.EXPECTED_WAGES_MAX" if has_expected_wages_max else "NULL",
+            intel_type_expr="pi.INTEL_TYPE" if has_intel_type else "'player_information'",
+            relationship_to_player_expr="pi.RELATIONSHIP_TO_PLAYER" if has_relationship_to_player else "NULL",
+            length_of_relationship_expr="pi.LENGTH_OF_RELATIONSHIP" if has_length_of_relationship else "NULL",
+            relevance_of_relationship_expr="pi.RELEVANCE_OF_RELATIONSHIP" if has_relevance_of_relationship else "NULL",
+            reference_rating_expr="pi.REFERENCE_RATING" if has_reference_rating else "NULL",
+        )
+
+    values = (intel_id,)
+
+    cursor.execute(sql, values)
+    report_data = cursor.fetchone()
+
+    if not report_data:
+        raise HTTPException(status_code=404, detail="Intel report not found")
+
+    if has_player_id:
+        # Split potential_deal_types back into a list
+        deal_types = report_data[8].split(",") if report_data[8] else []
+        intel_type = normalize_intel_type(report_data[19] if len(report_data) > 19 else None)
+        relationship_to_player = (
+            report_data[20].split(",") if len(report_data) > 20 and report_data[20] else []
+        )
+
+        intel_report = {
+            "intel_id": report_data[0],
+            "created_at": str(report_data[1]),
+            "player_name": report_data[2] if report_data[2] else "Unknown Player",
+            "contact_name": report_data[3],
+            "contact_organisation": report_data[4],
+            "date_of_information": str(report_data[5]),
+            "confirmed_contract_expiry": (
+                str(report_data[6]) if report_data[6] else None
+            ),
+            "contract_options": report_data[7],
+            "potential_deal_types": deal_types,
+            "transfer_fee": report_data[9],
+            "current_wages": format_numeric_range_for_response(report_data[15], report_data[16], report_data[10]),
+            "expected_wages": format_numeric_range_for_response(report_data[17], report_data[18], report_data[11]),
+            "conversation_notes": report_data[12],
+            "notes": report_data[12],
+            "recommendation": report_data[13],
+            "player_id": report_data[14],
+            "intel_type": intel_type,
+            "relationship_to_player": relationship_to_player,
+            "length_of_relationship": report_data[21] if len(report_data) > 21 else None,
+            "relevance_of_relationship": report_data[22] if len(report_data) > 22 else None,
+            "reference_rating": report_data[23] if len(report_data) > 23 else None,
+        }
+    else:
+        # Without PLAYER_ID column, offset indices by 1
+        deal_types = report_data[7].split(",") if report_data[7] else []
+        intel_type = normalize_intel_type(report_data[17] if len(report_data) > 17 else None)
+        relationship_to_player = (
+            report_data[18].split(",") if len(report_data) > 18 and report_data[18] else []
+        )
+
+        intel_report = {
+            "intel_id": report_data[0],
+            "created_at": str(report_data[1]),
+            "player_name": "Player Name Not Available",
+            "contact_name": report_data[2],
+            "contact_organisation": report_data[3],
+            "date_of_information": str(report_data[4]),
+            "confirmed_contract_expiry": (
+                str(report_data[5]) if report_data[5] else None
+            ),
+            "contract_options": report_data[6],
+            "potential_deal_types": deal_types,
+            "transfer_fee": report_data[8],
+            "current_wages": format_numeric_range_for_response(report_data[13], report_data[14], report_data[9]),
+            "expected_wages": format_numeric_range_for_response(report_data[15], report_data[16], report_data[10]),
+            "conversation_notes": report_data[11],
+            "notes": report_data[11],
+            "recommendation": report_data[12],
+            "intel_type": intel_type,
+            "relationship_to_player": relationship_to_player,
+            "length_of_relationship": report_data[19] if len(report_data) > 19 else None,
+            "relevance_of_relationship": report_data[20] if len(report_data) > 20 else None,
+            "reference_rating": report_data[21] if len(report_data) > 21 else None,
+        }
+
+    return intel_report
+
+
 @app.get("/intel_reports/{intel_id}")
 @offload_read
 def get_single_intel_report(
@@ -14319,186 +14495,227 @@ def get_single_intel_report(
     try:
         conn = get_snowflake_connection()
         cursor = conn.cursor()
-
-        # Check which columns exist (using cached schema)
-        has_player_id = has_column("player_information", "PLAYER_ID")
-        has_user_id = has_column("player_information", "USER_ID")
-        has_current_wages_min = has_column("player_information", "CURRENT_WAGES_MIN")
-        has_current_wages_max = has_column("player_information", "CURRENT_WAGES_MAX")
-        has_expected_wages_min = has_column("player_information", "EXPECTED_WAGES_MIN")
-        has_expected_wages_max = has_column("player_information", "EXPECTED_WAGES_MAX")
-        has_intel_type = has_column("player_information", "INTEL_TYPE")
-        has_relationship_to_player = has_column("player_information", "RELATIONSHIP_TO_PLAYER")
-        has_length_of_relationship = has_column("player_information", "LENGTH_OF_RELATIONSHIP")
-        has_relevance_of_relationship = has_column("player_information", "RELEVANCE_OF_RELATIONSHIP")
-        has_reference_rating = has_column("player_information", "REFERENCE_RATING")
-
-        if has_player_id:
-            sql = f"""
-                SELECT
-                    pi.ID,
-                    pi.CREATED_AT,
-                    p.PLAYERNAME,
-                    pi.CONTACT_NAME,
-                    pi.CONTACT_ORGANISATION,
-                    pi.DATE_OF_INFORMATION,
-                    pi.CONTRACT_EXPIRY,
-                    pi.CONTRACT_OPTIONS,
-                    pi.POTENTIAL_DEAL_TYPE,
-                    pi.TRANSFER_FEE,
-                    pi.CURRENT_WAGES,
-                    pi.EXPECTED_WAGES,
-                    pi.CONVERSATION_NOTES,
-                    pi.ACTION_REQUIRED,
-                    pi.PLAYER_ID,
-                    {{current_wages_min_expr}},
-                    {{current_wages_max_expr}},
-                    {{expected_wages_min_expr}},
-                    {{expected_wages_max_expr}},
-                    {{intel_type_expr}},
-                    {{relationship_to_player_expr}},
-                    {{length_of_relationship_expr}},
-                    {{relevance_of_relationship_expr}},
-                    {{reference_rating_expr}}
-                FROM {core_table('player_information')} pi
-                LEFT JOIN {read_table('players')} p ON (pi.PLAYER_ID = p.PLAYERID OR pi.PLAYER_ID = p.CAFC_PLAYER_ID)
-                WHERE pi.ID = %s
-            """.format(
-                current_wages_min_expr="pi.CURRENT_WAGES_MIN" if has_current_wages_min else "NULL",
-                current_wages_max_expr="pi.CURRENT_WAGES_MAX" if has_current_wages_max else "NULL",
-                expected_wages_min_expr="pi.EXPECTED_WAGES_MIN" if has_expected_wages_min else "NULL",
-                expected_wages_max_expr="pi.EXPECTED_WAGES_MAX" if has_expected_wages_max else "NULL",
-                intel_type_expr="pi.INTEL_TYPE" if has_intel_type else "'player_information'",
-                relationship_to_player_expr="pi.RELATIONSHIP_TO_PLAYER" if has_relationship_to_player else "NULL",
-                length_of_relationship_expr="pi.LENGTH_OF_RELATIONSHIP" if has_length_of_relationship else "NULL",
-                relevance_of_relationship_expr="pi.RELEVANCE_OF_RELATIONSHIP" if has_relevance_of_relationship else "NULL",
-                reference_rating_expr="pi.REFERENCE_RATING" if has_reference_rating else "NULL",
-            )
-        else:
-            sql = f"""
-                SELECT
-                    pi.ID,
-                    pi.CREATED_AT,
-                    pi.CONTACT_NAME,
-                    pi.CONTACT_ORGANISATION,
-                    pi.DATE_OF_INFORMATION,
-                    pi.CONTRACT_EXPIRY,
-                    pi.CONTRACT_OPTIONS,
-                    pi.POTENTIAL_DEAL_TYPE,
-                    pi.TRANSFER_FEE,
-                    pi.CURRENT_WAGES,
-                    pi.EXPECTED_WAGES,
-                    pi.CONVERSATION_NOTES,
-                    pi.ACTION_REQUIRED,
-                    {{current_wages_min_expr}},
-                    {{current_wages_max_expr}},
-                    {{expected_wages_min_expr}},
-                    {{expected_wages_max_expr}},
-                    {{intel_type_expr}},
-                    {{relationship_to_player_expr}},
-                    {{length_of_relationship_expr}},
-                    {{relevance_of_relationship_expr}},
-                    {{reference_rating_expr}}
-                FROM {core_table('player_information')} pi
-                WHERE pi.ID = %s
-            """.format(
-                current_wages_min_expr="pi.CURRENT_WAGES_MIN" if has_current_wages_min else "NULL",
-                current_wages_max_expr="pi.CURRENT_WAGES_MAX" if has_current_wages_max else "NULL",
-                expected_wages_min_expr="pi.EXPECTED_WAGES_MIN" if has_expected_wages_min else "NULL",
-                expected_wages_max_expr="pi.EXPECTED_WAGES_MAX" if has_expected_wages_max else "NULL",
-                intel_type_expr="pi.INTEL_TYPE" if has_intel_type else "'player_information'",
-                relationship_to_player_expr="pi.RELATIONSHIP_TO_PLAYER" if has_relationship_to_player else "NULL",
-                length_of_relationship_expr="pi.LENGTH_OF_RELATIONSHIP" if has_length_of_relationship else "NULL",
-                relevance_of_relationship_expr="pi.RELEVANCE_OF_RELATIONSHIP" if has_relevance_of_relationship else "NULL",
-                reference_rating_expr="pi.REFERENCE_RATING" if has_reference_rating else "NULL",
-            )
-
-        values = (intel_id,)
-
-        # Apply role-based filtering if USER_ID exists
-        if has_user_id and current_user.role == "scout":
-            sql += " AND pi.USER_ID = %s"
-            values = (intel_id, current_user.id)
-
-        cursor.execute(sql, values)
-        report_data = cursor.fetchone()
-
-        if not report_data:
-            raise HTTPException(status_code=404, detail="Intel report not found")
-
-        if has_player_id:
-            # Split potential_deal_types back into a list
-            deal_types = report_data[8].split(",") if report_data[8] else []
-            intel_type = normalize_intel_type(report_data[19] if len(report_data) > 19 else None)
-            relationship_to_player = (
-                report_data[20].split(",") if len(report_data) > 20 and report_data[20] else []
-            )
-
-            intel_report = {
-                "intel_id": report_data[0],
-                "created_at": str(report_data[1]),
-                "player_name": report_data[2] if report_data[2] else "Unknown Player",
-                "contact_name": report_data[3],
-                "contact_organisation": report_data[4],
-                "date_of_information": str(report_data[5]),
-                "confirmed_contract_expiry": (
-                    str(report_data[6]) if report_data[6] else None
-                ),
-                "contract_options": report_data[7],
-                "potential_deal_types": deal_types,
-                "transfer_fee": report_data[9],
-                "current_wages": format_numeric_range_for_response(report_data[15], report_data[16], report_data[10]),
-                "expected_wages": format_numeric_range_for_response(report_data[17], report_data[18], report_data[11]),
-                "conversation_notes": report_data[12],
-                "notes": report_data[12],
-                "recommendation": report_data[13],
-                "player_id": report_data[14],
-                "intel_type": intel_type,
-                "relationship_to_player": relationship_to_player,
-                "length_of_relationship": report_data[21] if len(report_data) > 21 else None,
-                "relevance_of_relationship": report_data[22] if len(report_data) > 22 else None,
-                "reference_rating": report_data[23] if len(report_data) > 23 else None,
-            }
-        else:
-            # Without PLAYER_ID column, offset indices by 1
-            deal_types = report_data[7].split(",") if report_data[7] else []
-            intel_type = normalize_intel_type(report_data[17] if len(report_data) > 17 else None)
-            relationship_to_player = (
-                report_data[18].split(",") if len(report_data) > 18 and report_data[18] else []
-            )
-
-            intel_report = {
-                "intel_id": report_data[0],
-                "created_at": str(report_data[1]),
-                "player_name": "Player Name Not Available",
-                "contact_name": report_data[2],
-                "contact_organisation": report_data[3],
-                "date_of_information": str(report_data[4]),
-                "confirmed_contract_expiry": (
-                    str(report_data[5]) if report_data[5] else None
-                ),
-                "contract_options": report_data[6],
-                "potential_deal_types": deal_types,
-                "transfer_fee": report_data[8],
-                "current_wages": format_numeric_range_for_response(report_data[13], report_data[14], report_data[9]),
-                "expected_wages": format_numeric_range_for_response(report_data[15], report_data[16], report_data[10]),
-                "conversation_notes": report_data[11],
-                "notes": report_data[11],
-                "recommendation": report_data[12],
-                "intel_type": intel_type,
-                "relationship_to_player": relationship_to_player,
-                "length_of_relationship": report_data[19] if len(report_data) > 19 else None,
-                "relevance_of_relationship": report_data[20] if len(report_data) > 20 else None,
-                "reference_rating": report_data[21] if len(report_data) > 21 else None,
-            }
-
-        return intel_report
-
+        return _fetch_intel_report(cursor, intel_id)
+    except HTTPException:
+        raise
     except Exception as e:
         logging.exception(e)
         raise HTTPException(
             status_code=500, detail=f"Error fetching single intel report: {e}"
         )
+    finally:
+        if conn:
+            conn.close()
+
+
+# --- Shareable Intel Report Links ---
+# Same model as the scout report links (/scout_reports/{id}/share), but in a
+# separate SHARED_INTEL_LINKS table so a token can never resolve to a scout
+# report with the same id. Only intel managers (Admin, Senior Manager) create
+# or revoke links; the Intel Reviewer role stays view-only.
+INTEL_SHARE_ROLES = [ROLE_ADMIN, ROLE_SENIOR_MANAGER]
+
+
+def _require_intel_share_role(current_user: User) -> None:
+    if current_user.role not in INTEL_SHARE_ROLES:
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied. Admin or Senior Manager role required to manage intel share links.",
+        )
+
+
+def _intel_share_url(token: str) -> str:
+    return f"{_resolve_frontend_url()}/shared-intel/{token}"
+
+
+@app.post("/intel_reports/{intel_id}/share")
+async def create_intel_share_link(
+    intel_id: int,
+    expires_days: Optional[int] = 30,
+    current_user: User = Depends(get_current_user),
+):
+    """Generate a public share link for an intel report (Admin / Senior Manager)."""
+    _require_intel_share_role(current_user)
+
+    conn = None
+    try:
+        conn = get_snowflake_connection()
+        cursor = conn.cursor()
+
+        cursor.execute(
+            f"SELECT ID FROM {core_table('player_information')} WHERE ID = %s", (intel_id,)
+        )
+        if not cursor.fetchone():
+            raise HTTPException(status_code=404, detail="Intel report not found")
+
+        share_url_base = _resolve_frontend_url()
+        share_token = str(uuid.uuid4())
+        expires_at = None
+        if expires_days and expires_days > 0:
+            expires_days = min(expires_days, 90)
+            expires_at = datetime.now() + timedelta(days=expires_days)
+
+        cursor.execute(
+            f"""
+            INSERT INTO {core_table('shared_intel_links')}
+            (INTEL_ID, SHARE_TOKEN, CREATED_BY, EXPIRES_AT, IS_ACTIVE)
+            VALUES (%s, %s, %s, %s, %s)
+            """,
+            (intel_id, share_token, current_user.id, expires_at, True),
+        )
+        conn.commit()
+
+        return {
+            "success": True,
+            "share_token": share_token,
+            "share_url": f"{share_url_base}/shared-intel/{share_token}",
+            "expires_at": str(expires_at) if expires_at else None,
+            "expires_days": expires_days,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.exception(e)
+        if conn:
+            conn.rollback()
+        raise HTTPException(status_code=500, detail=f"Error creating intel share link: {e}")
+    finally:
+        if conn:
+            conn.close()
+
+
+@app.get("/intel_reports/{intel_id}/shares")
+@offload_read
+def get_intel_share_links(intel_id: int, current_user: User = Depends(get_current_user)):
+    """List every share link made for an intel report (Admin / Senior Manager)."""
+    _require_intel_share_role(current_user)
+
+    conn = None
+    try:
+        conn = get_snowflake_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            f"""
+            SELECT
+                sl.SHARE_TOKEN,
+                sl.CREATED_AT,
+                sl.EXPIRES_AT,
+                sl.ACCESS_COUNT,
+                sl.LAST_ACCESSED,
+                sl.IS_ACTIVE,
+                COALESCE(TRIM(CONCAT(u.FIRSTNAME, ' ', u.LASTNAME)), u.USERNAME, 'Unknown') AS CREATED_BY_NAME
+            FROM {core_table('shared_intel_links')} sl
+            LEFT JOIN {core_table('users')} u ON sl.CREATED_BY = u.ID
+            WHERE sl.INTEL_ID = %s
+            ORDER BY sl.CREATED_AT DESC
+            """,
+            (intel_id,),
+        )
+        rows = cursor.fetchall()
+        links = [
+            {
+                "share_token": r[0],
+                "share_url": _intel_share_url(r[0]),
+                "created_at": str(r[1]),
+                "expires_at": str(r[2]) if r[2] else None,
+                "access_count": r[3],
+                "last_accessed": str(r[4]) if r[4] else None,
+                "is_active": r[5],
+                "created_by": r[6],
+            }
+            for r in rows
+        ]
+        return {"intel_id": intel_id, "links": links, "total_links": len(links)}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.exception(e)
+        raise HTTPException(status_code=500, detail=f"Error fetching intel share links: {e}")
+    finally:
+        if conn:
+            conn.close()
+
+
+@app.delete("/shared-intel/{token}")
+async def revoke_intel_share_link(token: str, current_user: User = Depends(get_current_user)):
+    """Revoke (deactivate) an intel share link (Admin / Senior Manager)."""
+    _require_intel_share_role(current_user)
+
+    conn = None
+    try:
+        conn = get_snowflake_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            f"SELECT 1 FROM {core_table('shared_intel_links')} WHERE SHARE_TOKEN = %s",
+            (token,),
+        )
+        if not cursor.fetchone():
+            raise HTTPException(status_code=404, detail="Share link not found")
+        cursor.execute(
+            f"UPDATE {core_table('shared_intel_links')} SET IS_ACTIVE = FALSE WHERE SHARE_TOKEN = %s",
+            (token,),
+        )
+        conn.commit()
+        return {"success": True, "message": "Share link has been revoked"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.exception(e)
+        if conn:
+            conn.rollback()
+        raise HTTPException(status_code=500, detail=f"Error revoking intel share link: {e}")
+    finally:
+        if conn:
+            conn.close()
+
+
+@app.get("/public/intel/{token}")
+@offload_read
+def get_public_intel_report(token: str):
+    """An intel report via a public share link. No authentication required."""
+    conn = None
+    try:
+        conn = get_snowflake_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            f"""
+            SELECT INTEL_ID, EXPIRES_AT, IS_ACTIVE
+            FROM {core_table('shared_intel_links')}
+            WHERE SHARE_TOKEN = %s
+            """,
+            (token,),
+        )
+        link = cursor.fetchone()
+        if not link:
+            raise HTTPException(status_code=404, detail="Share link not found")
+        intel_id, expires_at, is_active = link
+        if not is_active:
+            raise HTTPException(status_code=403, detail="This share link has been revoked")
+        if expires_at and datetime.now() > expires_at:
+            raise HTTPException(status_code=403, detail="This share link has expired")
+
+        intel_report = _fetch_intel_report(cursor, intel_id)
+
+        cursor.execute(
+            f"""
+            UPDATE {core_table('shared_intel_links')}
+            SET ACCESS_COUNT = ACCESS_COUNT + 1,
+                LAST_ACCESSED = CURRENT_TIMESTAMP
+            WHERE SHARE_TOKEN = %s
+            """,
+            (token,),
+        )
+        conn.commit()
+
+        # Internal ids are not needed on the public page.
+        intel_report.pop("player_id", None)
+        intel_report["is_shared_view"] = True
+        return intel_report
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.exception(e)
+        raise HTTPException(status_code=500, detail=f"Error fetching shared intel report: {e}")
     finally:
         if conn:
             conn.close()

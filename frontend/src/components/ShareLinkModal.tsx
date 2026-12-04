@@ -17,13 +17,30 @@ interface ShareLinkModalProps {
   show: boolean;
   onHide: () => void;
   reportId: number;
+  /** Which report the id belongs to. Intel links live in their own table. */
+  kind?: "scout" | "intel";
 }
+
+const SHARE_ENDPOINTS = {
+  scout: {
+    title: "Share Scout Report",
+    base: (id: number) => `/scout_reports/${id}`,
+    revoke: (token: string) => `/shared-reports/${token}`,
+  },
+  intel: {
+    title: "Share Intel Report",
+    base: (id: number) => `/intel_reports/${id}`,
+    revoke: (token: string) => `/shared-intel/${token}`,
+  },
+};
 
 const ShareLinkModal: React.FC<ShareLinkModalProps> = ({
   show,
   onHide,
   reportId,
+  kind = "scout",
 }) => {
+  const endpoints = SHARE_ENDPOINTS[kind];
   const [loading, setLoading] = useState(false);
   const [generatingLink, setGeneratingLink] = useState(false);
   const [existingLinks, setExistingLinks] = useState<ShareLink[]>([]);
@@ -44,13 +61,13 @@ const ShareLinkModal: React.FC<ShareLinkModalProps> = ({
       setCopySuccess(false);
       setError(null);
     }
-  }, [show, reportId]);
+  }, [show, reportId, kind]);
 
   const fetchExistingLinks = async () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await axiosInstance.get(`/scout_reports/${reportId}/shares`);
+      const response = await axiosInstance.get(`${endpoints.base(reportId)}/shares`);
       setExistingLinks(response.data.links || []);
     } catch (err: any) {
       console.error("Error fetching share links:", err);
@@ -65,7 +82,7 @@ const ShareLinkModal: React.FC<ShareLinkModalProps> = ({
     setError(null);
     setCopySuccess(false);
     try {
-      const response = await axiosInstance.post(`/scout_reports/${reportId}/share`, {
+      const response = await axiosInstance.post(`${endpoints.base(reportId)}/share`, {
         expires_days: 30, // Default 30 days
       });
       setNewShareUrl(response.data.share_url);
@@ -92,7 +109,7 @@ const ShareLinkModal: React.FC<ShareLinkModalProps> = ({
     }
 
     try {
-      await axiosInstance.delete(`/shared-reports/${token}`);
+      await axiosInstance.delete(endpoints.revoke(token));
       // Refresh links list
       fetchExistingLinks();
       // Clear new share URL if it matches the revoked token
@@ -113,7 +130,7 @@ const ShareLinkModal: React.FC<ShareLinkModalProps> = ({
   return (
     <Modal show={show} onHide={onHide} size="lg">
       <Modal.Header closeButton>
-        <Modal.Title>Share Scout Report</Modal.Title>
+        <Modal.Title>{endpoints.title}</Modal.Title>
       </Modal.Header>
 
       <Modal.Body>

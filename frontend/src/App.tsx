@@ -21,6 +21,7 @@ const PersonalAnalyticsPage = lazy(() => import('./pages/PersonalAnalyticsPage')
 const PlayerListsPage = lazy(() => import('./pages/PlayerListsPage'));
 const KanbanPage = lazy(() => import('./pages/KanbanPage'));
 const SharedReportPage = lazy(() => import('./pages/SharedReportPage'));
+const SharedIntelReportPage = lazy(() => import('./pages/SharedIntelReportPage'));
 const AgentLandingPage = lazy(() => import('./pages/agents/AgentLandingPage'));
 const AgentLoginPage = lazy(() => import('./pages/agents/AgentLoginPage'));
 const AgentRegisterPage = lazy(() => import('./pages/agents/AgentRegisterPage'));
@@ -294,7 +295,7 @@ const ScoutAppKeepAlive: React.FC = () => {
 // Conditional navbar wrapper - only show navbar if not on shared report page
 const ConditionalNavbar: React.FC = () => {
   const location = useLocation();
-  const isSharedReportPage = location.pathname.startsWith('/shared-report/');
+  const isSharedReportPage = location.pathname.startsWith('/shared-report/') || location.pathname.startsWith('/shared-intel/');
   const isAgentPortalPage = location.pathname.startsWith('/agents');
   const isStyleTilePage = location.pathname.startsWith('/design/style-tile');
   const isLoginPage = location.pathname === '/login';
@@ -327,6 +328,7 @@ function App() {
             <Route path="/agents/submissions/:id/edit" element={<AgentRoute><AgentEditSubmissionPage /></AgentRoute>} />
             {/* Public route for shared reports - no authentication required */}
             <Route path="/shared-report/:token" element={<SharedReportPage />} />
+            <Route path="/shared-intel/:token" element={<SharedIntelReportPage />} />
             {/* Design system Phase 0 style tile -- provisional, review-only, no auth */}
             <Route path="/design/style-tile" element={<StyleTilePage />} />
             <Route
