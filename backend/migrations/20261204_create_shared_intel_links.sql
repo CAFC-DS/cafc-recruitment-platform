@@ -1,0 +1,24 @@
+-- Shareable public links for intel reports (CAFC_DB.CORE.PLAYER_INFORMATION).
+-- Kept apart from SHARED_REPORT_LINKS on purpose: /public/report/{token}
+-- looks REPORT_ID up in SCOUT_REPORTS, so an intel id stored there would open
+-- whichever scout report shares that id.
+--
+-- Run ONCE, by a person, with a role that has CREATE TABLE on CAFC_DB.CORE
+-- (DEV_ROLE owns the CORE app tables). The app does not create this itself.
+-- RUN 2026-12-04 in CAFC_DB.CORE (as DEV_ROLE). Not created in RECRUITMENT_TEST.PUBLIC.
+USE SCHEMA CAFC_DB.CORE;
+
+CREATE TABLE IF NOT EXISTS SHARED_INTEL_LINKS (
+    ID             NUMBER AUTOINCREMENT PRIMARY KEY,
+    INTEL_ID       NUMBER NOT NULL,          -- PLAYER_INFORMATION.ID
+    SHARE_TOKEN    VARCHAR(255) NOT NULL UNIQUE,
+    CREATED_BY     NUMBER NOT NULL,          -- users.ID
+    CREATED_AT     TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP,
+    EXPIRES_AT     TIMESTAMP_NTZ,
+    ACCESS_COUNT   NUMBER DEFAULT 0,
+    LAST_ACCESSED  TIMESTAMP_NTZ,
+    IS_ACTIVE      BOOLEAN DEFAULT TRUE
+);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE SHARED_INTEL_LINKS TO ROLE APP_ROLE;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE SHARED_INTEL_LINKS TO ROLE DEV_ROLE;

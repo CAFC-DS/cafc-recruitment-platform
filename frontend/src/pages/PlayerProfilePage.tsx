@@ -592,6 +592,7 @@ const PlayerProfilePage: React.FC = () => {
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareReportId, setShareReportId] = useState<number | null>(null);
+  const [shareReportKind, setShareReportKind] = useState<"scout" | "intel">("scout");
 
   // Scout report edit/delete state
   const [editScoutReportId, setEditScoutReportId] = useState<number | null>(null);
@@ -1504,6 +1505,22 @@ const PlayerProfilePage: React.FC = () => {
     }
   };
 
+  // Intel rows share through their own endpoints (and only intel managers may
+  // share them); everything else uses the scout report links.
+  const isIntelReportRow = (report: { report_type?: string | null }) => {
+    const type = report.report_type?.toLowerCase();
+    return type === "intel" || type === "intel report";
+  };
+
+  const canShareReport = (report: { report_type?: string | null }) =>
+    isIntelReportRow(report) ? canManageIntel : canGenerateShareLinks;
+
+  const openShareModal = (report: { report_id: number; report_type?: string | null }) => {
+    setShareReportKind(isIntelReportRow(report) ? "intel" : "scout");
+    setShareReportId(report.report_id);
+    setShowShareModal(true);
+  };
+
   const handleOpenReportModal = async (reportId: number) => {
     setLoadingReportId(reportId);
     try {
@@ -2358,13 +2375,10 @@ const PlayerProfilePage: React.FC = () => {
                                   <Eye size={13} />
                                 )}
                               </Button>
-                              {canGenerateShareLinks && (
+                              {canShareReport(report) && (
                                 <Button
                                   size="sm"
-                                  onClick={() => {
-                                    setShareReportId(report.report_id);
-                                    setShowShareModal(true);
-                                  }}
+                                  onClick={() => openShareModal(report)}
                                   title="Generate shareable link"
                                   className="btn-action-circle ms-1"
                                 >
@@ -2584,13 +2598,10 @@ const PlayerProfilePage: React.FC = () => {
                                   <Eye size={13} />
                                 )}
                               </Button>
-                              {canGenerateShareLinks && (
+                              {canShareReport(report) && (
                                 <Button
                                   size="sm"
-                                  onClick={() => {
-                                    setShareReportId(report.report_id);
-                                    setShowShareModal(true);
-                                  }}
+                                  onClick={() => openShareModal(report)}
                                   title="Generate shareable link"
                                   className="btn-action-circle"
                                 >
@@ -3801,6 +3812,7 @@ const PlayerProfilePage: React.FC = () => {
           show={showShareModal}
           onHide={() => setShowShareModal(false)}
           reportId={shareReportId}
+          kind={shareReportKind}
         />
       )}
 
