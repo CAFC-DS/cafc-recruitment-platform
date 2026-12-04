@@ -63,7 +63,7 @@ const ScoutAppPage: React.FC<{ active?: boolean }> = ({ active = true }) => {
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err.response?.data?.detail || "Could not load the scout app. Please try again later.");
+        setError(err.response?.data?.detail || "Could not load Player I.D. Please try again later.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -116,7 +116,7 @@ const ScoutAppPage: React.FC<{ active?: boolean }> = ({ active = true }) => {
   if (error || !link) {
     return (
       <div className="container py-4">
-        <Alert variant="info">{error || "The scout app is not available."}</Alert>
+        <Alert variant="info">{error || "Player I.D is not available."}</Alert>
       </div>
     );
   }
@@ -127,7 +127,7 @@ const ScoutAppPage: React.FC<{ active?: boolean }> = ({ active = true }) => {
       <div ref={frameAreaRef}>
         <iframe
           ref={frameRef}
-          title="CAFC scout app"
+          title="CAFC Player I.D"
           src={link.url}
           style={{ width: "100%", height, border: 0, display: "block" }}
         />

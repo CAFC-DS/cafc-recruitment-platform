@@ -3666,7 +3666,7 @@ SCOUT_APP_ROLES = [ROLE_ADMIN, ROLE_SENIOR_MANAGER]
 
 def require_scout_app_user(current_user: User = Depends(require_internal_user)) -> User:
     if current_user.role not in SCOUT_APP_ROLES:
-        raise HTTPException(status_code=403, detail="Scout app access required")
+        raise HTTPException(status_code=403, detail="Player I.D access required")
     return current_user
 
 
@@ -3685,7 +3685,7 @@ def scout_app_bucket_client():
 def get_scout_app_link(current_user: User = Depends(require_scout_app_user)):
     """Presigned link to the latest published scout app. Never log the URL or keys."""
     if not all(os.getenv(name) for name in SCOUT_APP_BUCKET_ENV):
-        raise HTTPException(status_code=503, detail="Scout app storage is not configured.")
+        raise HTTPException(status_code=503, detail="Player I.D storage is not configured.")
     bucket = os.getenv("BUCKET")
     client = scout_app_bucket_client()
     try:
@@ -3695,17 +3695,17 @@ def get_scout_app_link(current_user: User = Depends(require_scout_app_user)):
         if code in ("NoSuchKey", "404"):
             raise HTTPException(
                 status_code=503,
-                detail="The scout app has not been published yet. It refreshes weekly on Sundays.",
+                detail="Player I.D has not been published yet. It refreshes weekly on Sundays.",
             )
         logging.error("Scout app: reading latest.json failed (%s)", code)
-        raise HTTPException(status_code=502, detail="Could not reach scout app storage.")
+        raise HTTPException(status_code=502, detail="Could not reach Player I.D storage.")
     except (BotoCoreError, ValueError) as e:
         logging.error("Scout app: reading latest.json failed (%s)", type(e).__name__)
-        raise HTTPException(status_code=502, detail="Could not reach scout app storage.")
+        raise HTTPException(status_code=502, detail="Could not reach Player I.D storage.")
 
     run_id = latest.get("run_id") if isinstance(latest, dict) else None
     if not run_id:
-        raise HTTPException(status_code=503, detail="The scout app has not been published yet.")
+        raise HTTPException(status_code=503, detail="Player I.D has not been published yet.")
     url = client.generate_presigned_url(
         "get_object",
         Params={"Bucket": bucket, "Key": f"published/{run_id}/cafc_scout.html"},
