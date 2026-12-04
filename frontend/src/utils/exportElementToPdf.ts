@@ -13,9 +13,8 @@ const resolveBackground = (element: HTMLElement): string => {
 };
 
 /**
- * Capture a DOM element and save it as an A4 portrait PDF, flowing onto as
- * many pages as it needs. Text-heavy reports (intel notes) stay readable this
- * way instead of being shrunk to fit one page.
+ * Capture a DOM element and save it as a single-page A4 portrait PDF. Content
+ * taller than the page is shrunk to fit, so very long notes get small text.
  *
  * The page background follows the element's theme (white in light mode, the
  * dark surface in dark mode) so light-on-dark text is not lost on white.
@@ -43,38 +42,25 @@ export const exportElementToPdf = async (
   const contentWidth = pageWidth - margin * 2;
   const contentHeight = pageHeight - margin * 2;
 
-  // Canvas pixels per mm once the capture is scaled to the page width.
-  const pxPerMm = canvas.width / contentWidth;
-  const pageSlicePx = Math.floor(contentHeight * pxPerMm);
+  // Scale the whole capture to fit one page: full width unless that would run
+  // past the bottom, in which case shrink to the page height instead.
+  const widthAtFullWidth = contentWidth;
+  const heightAtFullWidth = (canvas.height / canvas.width) * contentWidth;
+  const scale = heightAtFullWidth > contentHeight ? contentHeight / heightAtFullWidth : 1;
+  const imgWidth = widthAtFullWidth * scale;
+  const imgHeight = heightAtFullWidth * scale;
 
-  let offsetPx = 0;
-  let first = true;
-  while (offsetPx < canvas.height) {
-    const slicePx = Math.min(pageSlicePx, canvas.height - offsetPx);
-    const slice = document.createElement("canvas");
-    slice.width = canvas.width;
-    slice.height = slicePx;
-    const ctx = slice.getContext("2d");
-    if (!ctx) throw new Error("Canvas 2D context unavailable");
-    ctx.fillStyle = background;
-    ctx.fillRect(0, 0, slice.width, slice.height);
-    ctx.drawImage(canvas, 0, offsetPx, canvas.width, slicePx, 0, 0, canvas.width, slicePx);
-
-    if (!first) pdf.addPage();
-    pdf.setFillColor(background);
-    pdf.rect(0, 0, pageWidth, pageHeight, "F");
-    pdf.addImage(
-      // JPEG keeps a one-page report to a few hundred KB (PNG was ~8 MB) so it can be emailed.
-      slice.toDataURL("image/jpeg", 0.92),
-      "JPEG",
-      margin,
-      margin,
-      contentWidth,
-      slicePx / pxPerMm,
-    );
-    first = false;
-    offsetPx += slicePx;
-  }
+  pdf.setFillColor(background);
+  pdf.rect(0, 0, pageWidth, pageHeight, "F");
+  pdf.addImage(
+    // JPEG keeps the file to a few hundred KB (PNG was ~8 MB) so it can be emailed.
+    canvas.toDataURL("image/jpeg", 0.92),
+    "JPEG",
+    (pageWidth - imgWidth) / 2,
+    margin,
+    imgWidth,
+    imgHeight,
+  );
 
   pdf.save(fileName);
 };
