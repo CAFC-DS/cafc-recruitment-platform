@@ -1,4 +1,38 @@
-import { DuplicatePlayerCandidate, Recommendation, RecommendationFormValues } from '../types/recommendations';
+import {
+  AgreementType,
+  ContractOption,
+  DuplicatePlayerCandidate,
+  PotentialDealType,
+  Recommendation,
+  RecommendationFormValues,
+} from '../types/recommendations';
+
+// Keep in step with ALLOWED_AGREEMENT_TYPES / ALLOWED_CONTRACT_OPTIONS /
+// ALLOWED_POTENTIAL_DEAL_TYPES in backend/main.py.
+export const AGREEMENT_TYPE_OPTIONS: AgreementType[] = [
+  'Exclusive/Registered Player Agreement',
+  'Mandate (Player)',
+  'Mandate (Selling Club)',
+  'None',
+];
+
+export const CONTRACT_OPTION_OPTIONS: ContractOption[] = [
+  'None',
+  '+1 Club',
+  '+1 Player',
+  '+1 Mutual',
+  '+2 Club',
+  '+2 Player',
+  '+2 Mutual',
+  'Other',
+];
+
+export const POTENTIAL_DEAL_OPTIONS: PotentialDealType[] = [
+  'Free',
+  'Permanent Transfer',
+  'Loan',
+  'Loan with Option',
+];
 
 export const getToday = () => new Date().toISOString().slice(0, 10);
 
@@ -69,6 +103,12 @@ const splitMultiValueField = (value?: string | string[] | null) => {
   return value.split(',').map((part) => part.trim()).filter(Boolean);
 };
 
+// Older submissions can hold options that have since been retired (e.g.
+// "Player Agreement/Mandate"). The dropdown can't show or untick those and the
+// backend rejects them, so drop them when loading a submission for editing.
+const keepCurrentOptions = <T extends string>(value: string | string[] | null | undefined, options: T[]): T[] =>
+  splitMultiValueField(value).filter((part): part is T => (options as string[]).includes(part));
+
 const toDateInputValue = (value?: string | null) => value ? value.slice(0, 10) : '';
 
 const toRangeFieldValue = (
@@ -98,10 +138,10 @@ export const mapRecommendationToFormValues = (item: Recommendation): Recommendat
   player_manual_squad: '',
   recommended_position: splitMultiValueField(item.recommended_position),
   transfermarkt_link: item.transfermarkt_link || '',
-  agreement_type: splitMultiValueField(item.agreement_type) as RecommendationFormValues['agreement_type'],
+  agreement_type: keepCurrentOptions(item.agreement_type, AGREEMENT_TYPE_OPTIONS),
   confirmed_contract_expiry: toDateInputValue(item.confirmed_contract_expiry),
-  contract_options: splitMultiValueField(item.contract_options) as RecommendationFormValues['contract_options'],
-  potential_deal_type: splitMultiValueField(item.potential_deal_type) as RecommendationFormValues['potential_deal_type'],
+  contract_options: keepCurrentOptions(item.contract_options, CONTRACT_OPTION_OPTIONS),
+  potential_deal_type: keepCurrentOptions(item.potential_deal_type, POTENTIAL_DEAL_OPTIONS),
   transfer_fee: toRangeFieldValue(item.transfer_fee_min, item.transfer_fee_max, item.transfer_fee),
   current_wages_per_week: toRangeFieldValue(
     item.current_wages_per_week_min,

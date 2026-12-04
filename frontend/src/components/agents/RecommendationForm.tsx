@@ -2,14 +2,16 @@ import React, { useEffect, useState } from 'react';
 import {
   AgentPlayerSearchResult,
   AgentProfile,
-  AgreementType,
-  ContractOption,
   DuplicatePlayerCandidate,
-  PotentialDealType,
   RecommendationFormValues,
   WageBasis,
 } from '../../types/recommendations';
 import { agentRecommendationsService } from '../../services/agentRecommendationsService';
+import {
+  AGREEMENT_TYPE_OPTIONS,
+  CONTRACT_OPTION_OPTIONS,
+  POTENTIAL_DEAL_OPTIONS,
+} from '../../utils/agentRecommendationForm';
 
 interface RecommendationFormProps {
   values: RecommendationFormValues;
@@ -104,31 +106,6 @@ const DuplicateCandidateInterstitial: React.FC<{
   </div>
   );
 };
-
-const AGREEMENT_TYPE_OPTIONS: AgreementType[] = [
-  'Exclusive/Registered Player Agreement',
-  'Mandate (Player)',
-  'Mandate (Selling Club)',
-  'None',
-];
-
-const CONTRACT_OPTION_OPTIONS: ContractOption[] = [
-  'None',
-  '+1 Club',
-  '+1 Player',
-  '+1 Mutual',
-  '+2 Club',
-  '+2 Player',
-  '+2 Mutual',
-  'Other',
-];
-
-const POTENTIAL_DEAL_OPTIONS: PotentialDealType[] = [
-  'Free',
-  'Permanent Transfer',
-  'Loan',
-  'Loan with Option',
-];
 
 const WAGE_BASIS_OPTIONS: WageBasis[] = ['Gross', 'Net'];
 
