@@ -480,7 +480,7 @@ const AppNavbar: React.FC = () => {
                 )}
                 {canAccessScoutApp && (
                   <Nav.Link as={Link} to="/scout-app" className="d-flex align-items-center gap-1 text-nowrap">
-                    <Radar size={16} /> Scout app
+                    <Radar size={16} /> Player I.D
                   </Nav.Link>
                 )}
                 {canAccessAnalytics && (
