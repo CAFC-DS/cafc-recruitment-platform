@@ -18,6 +18,13 @@ import Select from "react-select";
 import { Player } from "../types/Player";
 import { useTheme } from "../contexts/ThemeContext";
 import { getReactSelectStyles } from "../utils/reactSelectTheme";
+import ZeroAttributeWarningModal from "./ZeroAttributeWarningModal";
+import {
+  ZeroAttributeItem,
+  describeQueuedReport,
+  findReportsWithZeroAttributes,
+  getZeroAttributes,
+} from "../utils/zeroAttributes";
 
 // "FC Luzern · 20 yrs" — helps tell apart players who share a name.
 const playerSearchDetails = (player: Player): string =>
@@ -81,7 +88,13 @@ const ScoutingAssessmentModal: React.FC<ScoutingAssessmentModalProps> = ({
   const [assessmentType, setAssessmentType] = useState<
     "Player Assessment" | "Flag" | "Clips" | null
   >(null);
-  const [showWarningModal, setShowWarningModal] = useState(false);
+  // Warning shown when attributes are still graded 0. "queue" = Add to Queue,
+  // "submitAll" = Submit All, "update" = saving an edited report.
+  const [zeroWarning, setZeroWarning] = useState<{
+    mode: "queue" | "submitAll" | "update";
+    items: ZeroAttributeItem[];
+    total: number;
+  } | null>(null);
   const [loading, setLoading] = useState(false);
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
@@ -471,8 +484,33 @@ const ScoutingAssessmentModal: React.FC<ScoutingAssessmentModalProps> = ({
     setPositionAttributes([]);
   };
 
-  // Add current report to queue
+  // Attributes on the current form still graded 0 (Player Assessments only)
+  const currentZeroAttributes = getZeroAttributes({
+    assessmentType,
+    attributeScores,
+    positionAttributes,
+  });
+  const currentReportLabel = describeQueuedReport({
+    player: selectedPlayer,
+    formData,
+  });
+
+  // Add to Queue: warn first if any attributes are still graded 0
   const handleAddToQueue = () => {
+    if (!selectedPlayer || !assessmentType) return;
+    if (currentZeroAttributes.length > 0) {
+      setZeroWarning({
+        mode: "queue",
+        items: [{ label: currentReportLabel, zeros: currentZeroAttributes }],
+        total: 1,
+      });
+      return;
+    }
+    addCurrentToQueue();
+  };
+
+  // Add current report to queue
+  const addCurrentToQueue = () => {
     if (!selectedPlayer || !assessmentType) return;
 
     const queuedReport: QueuedReport = {
@@ -657,8 +695,27 @@ const ScoutingAssessmentModal: React.FC<ScoutingAssessmentModalProps> = ({
     }
   };
 
-  // Submit All - adds current report to queue if valid, then batch submits
+  // Submit All: warn first if the current form or any queued report has
+  // attributes still graded 0
   const handleSubmitAll = async () => {
+    const includeCurrent = Boolean(isFormValid() && selectedPlayer && assessmentType);
+    const items = findReportsWithZeroAttributes(reportQueue, (r) => describeQueuedReport(r));
+    if (includeCurrent && currentZeroAttributes.length > 0) {
+      items.push({ label: currentReportLabel, zeros: currentZeroAttributes });
+    }
+    if (items.length > 0) {
+      setZeroWarning({
+        mode: "submitAll",
+        items,
+        total: reportQueue.length + (includeCurrent ? 1 : 0),
+      });
+      return;
+    }
+    await submitAll();
+  };
+
+  // Submit All - adds current report to queue if valid, then batch submits
+  const submitAll = async () => {
     // If current form is valid, add it to queue first
     if (isFormValid() && selectedPlayer && assessmentType) {
       const queuedReport: QueuedReport = {
@@ -1191,7 +1248,7 @@ const ScoutingAssessmentModal: React.FC<ScoutingAssessmentModalProps> = ({
         setToastMessage("Scout report submitted successfully!");
       }
 
-      setShowWarningModal(false);
+      setZeroWarning(null);
       setToastVariant("success");
       setShowToast(true);
 
@@ -1221,11 +1278,12 @@ const ScoutingAssessmentModal: React.FC<ScoutingAssessmentModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (
-      assessmentType === "Player Assessment" &&
-      Object.values(attributeScores).some((score) => score === 0)
-    ) {
-      setShowWarningModal(true);
+    if (currentZeroAttributes.length > 0) {
+      setZeroWarning({
+        mode: "update",
+        items: [{ label: currentReportLabel, zeros: currentZeroAttributes }],
+        total: 1,
+      });
     } else {
       handleConfirmSubmit();
     }
@@ -1501,6 +1559,14 @@ const ScoutingAssessmentModal: React.FC<ScoutingAssessmentModalProps> = ({
                         {report.assessmentType}
                         {report.formData.performanceScore && ` - Score: ${report.formData.performanceScore}`}
                       </div>
+                      {(() => {
+                        const zeros = getZeroAttributes(report);
+                        return zeros.length > 0 ? (
+                          <div className="text-danger small" title={zeros.join(", ")}>
+                            ⚠ {zeros.length} attribute{zeros.length === 1 ? "" : "s"} graded 0
+                          </div>
+                        ) : null;
+                      })()}
                     </div>
                     <div>
                       <Button size="sm" variant="outline-primary" onClick={() => handleEditQueued(report.id)}>
@@ -1813,11 +1879,26 @@ const ScoutingAssessmentModal: React.FC<ScoutingAssessmentModalProps> = ({
             )}
             {!loadingAttributes && positionAttributes.length > 0 && (
               <Row className="mb-3">
-                {positionAttributes.map((attr) => (
+                {positionAttributes.map((attr) => {
+                  const isZero = !attributeScores[attr];
+                  return (
                   <Col md={6} key={attr}>
-                    <Form.Group controlId={`attribute_${attr}`}>
+                    <Form.Group
+                      controlId={`attribute_${attr}`}
+                      className="rounded px-2 pt-1 mb-1"
+                      style={
+                        isZero
+                          ? {
+                              backgroundColor: theme.isDark
+                                ? "rgba(220, 53, 69, 0.15)"
+                                : "#fdecee",
+                              border: "1px solid rgba(220, 53, 69, 0.35)",
+                            }
+                          : { border: "1px solid transparent" }
+                      }
+                    >
                       <OverlayTrigger placement="top" overlay={renderTooltip}>
-                        <Form.Label>
+                        <Form.Label className={isZero ? "text-danger" : undefined}>
                           {attr} ({attributeScores[attr] || 0}){" "}
                           <span className="text-danger">*</span>
                         </Form.Label>
@@ -1835,7 +1916,8 @@ const ScoutingAssessmentModal: React.FC<ScoutingAssessmentModalProps> = ({
                       />
                     </Form.Group>
                   </Col>
-                ))}
+                  );
+                })}
               </Row>
             )}
             {formData.purposeOfAssessment === "Loan Report" && (
@@ -2209,6 +2291,12 @@ const ScoutingAssessmentModal: React.FC<ScoutingAssessmentModalProps> = ({
           </>
         )}
 
+        {currentZeroAttributes.length > 0 && (
+          <div className="text-danger small mb-2" title={currentZeroAttributes.join(", ")}>
+            ⚠ {currentZeroAttributes.length} attribute
+            {currentZeroAttributes.length === 1 ? "" : "s"} still graded 0
+          </div>
+        )}
         <div className="d-flex justify-content-between align-items-center">
           <div>
             <Button
@@ -2285,36 +2373,51 @@ const ScoutingAssessmentModal: React.FC<ScoutingAssessmentModalProps> = ({
         <Modal.Body>{renderContent()}</Modal.Body>
       </Modal>
 
-      <Modal show={showWarningModal} onHide={() => setShowWarningModal(false)}>
-        <Modal.Header
-          closeButton
-          style={{ backgroundColor: "#000000", color: "white" }}
-          className="modal-header-dark"
-        >
-          <Modal.Title>Warning</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          One or more attribute scores are 0. Are you sure you want to continue?
-        </Modal.Body>
-        <Modal.Footer>
-          <Button
-            variant="secondary"
-            onClick={() => setShowWarningModal(false)}
-            disabled={loading}
-          >
-            Cancel
-          </Button>
-          <Button variant="primary" onClick={handleConfirmSubmit} disabled={loading}>
-            {loading ? (
-              <>
-                <Spinner animation="border" size="sm" /> Submitting...
-              </>
-            ) : (
-              "Continue"
-            )}
-          </Button>
-        </Modal.Footer>
-      </Modal>
+      <ZeroAttributeWarningModal
+        show={zeroWarning !== null}
+        title={
+          zeroWarning?.mode === "submitAll"
+            ? `Submit ${zeroWarning.total} report${zeroWarning.total === 1 ? "" : "s"}?`
+            : "Some attributes are graded 0"
+        }
+        intro={
+          !zeroWarning
+            ? ""
+            : zeroWarning.mode === "submitAll" && zeroWarning.total > 1
+              ? `${zeroWarning.items.length} of these reports ${
+                  zeroWarning.items.length === 1 ? "has" : "have"
+                } attributes graded 0:`
+              : `This report for ${zeroWarning.items[0]?.label ?? "this player"} has ${
+                  zeroWarning.items[0]?.zeros.length ?? 0
+                } attribute${zeroWarning.items[0]?.zeros.length === 1 ? "" : "s"} graded 0:`
+        }
+        items={zeroWarning?.items ?? []}
+        footnote={
+          zeroWarning?.mode === "submitAll"
+            ? "Check these were graded on purpose before submitting."
+            : "If that's intentional, you can still carry on."
+        }
+        confirmLabel={
+          zeroWarning?.mode === "queue"
+            ? "Add anyway"
+            : zeroWarning?.mode === "update"
+              ? "Update anyway"
+              : "Submit anyway"
+        }
+        cancelLabel="Go back and fix"
+        loading={zeroWarning?.mode === "update" && loading}
+        onCancel={() => setZeroWarning(null)}
+        onConfirm={() => {
+          const mode = zeroWarning?.mode;
+          if (mode === "update") {
+            handleConfirmSubmit();
+            return;
+          }
+          setZeroWarning(null);
+          if (mode === "queue") addCurrentToQueue();
+          if (mode === "submitAll") submitAll();
+        }}
+      />
 
       <ToastContainer
         position="top-end"

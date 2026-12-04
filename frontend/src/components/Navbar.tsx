@@ -14,6 +14,13 @@ import {
   Toast,
   ToastContainer,
 } from "react-bootstrap";
+import ZeroAttributeWarningModal from "./ZeroAttributeWarningModal";
+import {
+  ZeroAttributeItem,
+  describeQueuedReport,
+  findReportsWithZeroAttributes,
+  getZeroAttributes,
+} from "../utils/zeroAttributes";
 import {
   Goal,
   FileSearch,
@@ -138,14 +145,27 @@ const AppNavbar: React.FC = () => {
   // State for batch submission
   const [submittingBatch, setSubmittingBatch] = useState(false);
 
-  // Handler to submit all queued reports
+  // Queued reports with attributes still graded 0, shown before Submit All
+  const [zeroWarningItems, setZeroWarningItems] = useState<ZeroAttributeItem[] | null>(null);
+
+  // Handler to submit all queued reports: warn about 0 grades first
   const handleBatchSubmit = async () => {
     if (queuedReports.length === 0) return;
+
+    const items = findReportsWithZeroAttributes(queuedReports, (r: any) => describeQueuedReport(r));
+    if (items.length > 0) {
+      setZeroWarningItems(items);
+      return;
+    }
 
     if (!window.confirm(`Submit all ${queuedReports.length} queued reports?`)) {
       return;
     }
 
+    await submitQueuedReports();
+  };
+
+  const submitQueuedReports = async () => {
     setSubmittingBatch(true);
     let successCount = 0;
     let failCount = 0;
@@ -876,6 +896,14 @@ const AppNavbar: React.FC = () => {
                           {report.assessmentType}
                           {report.formData.performanceScore && ` - Score: ${report.formData.performanceScore}`}
                         </div>
+                        {(() => {
+                          const zeros = getZeroAttributes(report);
+                          return zeros.length > 0 ? (
+                            <div className="text-danger small" title={zeros.join(", ")}>
+                              ⚠ {zeros.length} attribute{zeros.length === 1 ? "" : "s"} graded 0
+                            </div>
+                          ) : null;
+                        })()}
                       </div>
                       <div>
                         <Button
@@ -955,6 +983,27 @@ const AppNavbar: React.FC = () => {
           </Button>
         </Modal.Footer>
       </Modal>
+
+      <ZeroAttributeWarningModal
+        show={zeroWarningItems !== null}
+        title={`Submit ${queuedReports.length} report${queuedReports.length === 1 ? "" : "s"}?`}
+        intro={
+          queuedReports.length === 1
+            ? `This report for ${zeroWarningItems?.[0]?.label ?? "this player"} has attributes graded 0:`
+            : `${zeroWarningItems?.length ?? 0} of these reports ${
+                zeroWarningItems?.length === 1 ? "has" : "have"
+              } attributes graded 0:`
+        }
+        items={zeroWarningItems ?? []}
+        footnote="Check these were graded on purpose before submitting."
+        confirmLabel="Submit anyway"
+        cancelLabel="Go back and fix"
+        onCancel={() => setZeroWarningItems(null)}
+        onConfirm={() => {
+          setZeroWarningItems(null);
+          submitQueuedReports();
+        }}
+      />
 
       {/* Toast Notification */}
       <ToastContainer position="top-end" className="p-3" style={{ position: "fixed", zIndex: 9999 }}>
