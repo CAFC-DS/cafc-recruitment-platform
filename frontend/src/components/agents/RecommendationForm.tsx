@@ -452,39 +452,33 @@ const RecommendationForm: React.FC<RecommendationFormProps> = ({
             </div>
           </div>
           <div className="agent-portal-surface-muted" style={{ maxWidth: 360 }}>
-            Registered as {profile?.firstname || profile?.agent_name || 'Agent'}. Saved profile details still take precedence when your submission is stored.
+            Registered as {profile?.firstname || profile?.agent_name || 'Agent'}. Contact details and the submission date are set from your account and can't be changed.
           </div>
         </div>
 
         <div className="agent-portal-form-grid agent-portal-form-grid-4" style={{ marginBottom: '1.5rem' }}>
           <div>
             <label className="agent-portal-label">Agent Name</label>
-            <input className="agent-portal-input" value={values.agent_name} onChange={(event) => onChange('agent_name', event.target.value)} />
+            <input className="agent-portal-input" value={values.agent_name} readOnly />
           </div>
           <div>
             <label className="agent-portal-label">Agency</label>
-            <input className="agent-portal-input" value={values.agency} onChange={(event) => onChange('agency', event.target.value)} />
+            <input className="agent-portal-input" value={values.agency} readOnly />
           </div>
           <div>
             <label className="agent-portal-label">Agent Email</label>
-            <input className="agent-portal-input" value={values.agent_email} onChange={(event) => onChange('agent_email', event.target.value)} />
+            <input className="agent-portal-input" value={values.agent_email} readOnly />
           </div>
           <div>
             <label className="agent-portal-label">Agent Number</label>
-            <input className="agent-portal-input" value={values.agent_number} onChange={(event) => onChange('agent_number', event.target.value)} />
+            <input className="agent-portal-input" value={values.agent_number} readOnly />
           </div>
         </div>
 
         <div className="agent-portal-form-grid" style={{ marginBottom: '1.75rem' }}>
           <div>
-            <label className="agent-portal-label">Date *</label>
-            <input
-              type="date"
-              className="agent-portal-input"
-              value={values.submission_date}
-              onChange={(event) => onChange('submission_date', event.target.value)}
-              required
-            />
+            <label className="agent-portal-label">Date</label>
+            <input type="date" className="agent-portal-input" value={values.submission_date} readOnly />
           </div>
         </div>
 

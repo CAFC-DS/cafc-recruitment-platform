@@ -2720,7 +2720,7 @@ def prepare_agent_recommendation_payload(
     agency: Optional[str],
     agent_email: str,
     agent_number: Optional[str],
-    submission_date: str,
+    submission_date: Optional[str],
     player_name: str,
     player_date_of_birth: Optional[str],
     recommended_position: Optional[str],
@@ -2799,8 +2799,6 @@ def prepare_agent_recommendation_payload(
         normalized_expected_wages_currency = None
     if normalized_current_wages_min is None and normalized_expected_wages_min is None:
         normalized_wage_basis = None
-    if not submission_date:
-        raise HTTPException(status_code=400, detail="Submission date is required")
     if not player_name or not player_name.strip():
         raise HTTPException(status_code=400, detail="Player name is required")
     if not normalized_recommended_position:
@@ -2826,7 +2824,9 @@ def prepare_agent_recommendation_payload(
     resolved_agent_email = profile[3] if profile and profile[3] else (current_user.email or agent_email.strip().lower())
     resolved_agent_number = profile[4] if profile and profile[4] else fallback_agent_number
     confirmed_expiry = datetime.strptime(confirmed_contract_expiry, "%Y-%m-%d").date() if confirmed_contract_expiry else None
-    submitted_date = datetime.strptime(submission_date, "%Y-%m-%d").date() if submission_date else datetime.utcnow().date()
+    # The server stamps the submitted date. Any date the client sends is ignored,
+    # so an agent can't back- or forward-date a submission.
+    submitted_date = datetime.utcnow().date()
     player_dob = datetime.strptime(player_date_of_birth, "%Y-%m-%d").date() if player_date_of_birth else None
 
     return {
@@ -4131,7 +4131,7 @@ async def create_agent_recommendation(
     agency: Optional[str] = Form(None),
     agent_email: str = Form(...),
     agent_number: Optional[str] = Form(None),
-    submission_date: str = Form(...),
+    submission_date: Optional[str] = Form(None),
     player_name: str = Form(...),
     player_date_of_birth: Optional[str] = Form(None),
     recommended_position: Optional[str] = Form(None),
@@ -4418,7 +4418,7 @@ async def resubmit_agent_recommendation(
     agency: Optional[str] = Form(None),
     agent_email: str = Form(...),
     agent_number: Optional[str] = Form(None),
-    submission_date: str = Form(...),
+    submission_date: Optional[str] = Form(None),
     player_name: str = Form(...),
     player_date_of_birth: Optional[str] = Form(None),
     recommended_position: Optional[str] = Form(None),
@@ -4487,7 +4487,7 @@ async def update_agent_recommendation(
     agency: Optional[str] = Form(None),
     agent_email: str = Form(...),
     agent_number: Optional[str] = Form(None),
-    submission_date: str = Form(...),
+    submission_date: Optional[str] = Form(None),
     player_name: str = Form(...),
     player_date_of_birth: Optional[str] = Form(None),
     recommended_position: Optional[str] = Form(None),
@@ -4595,7 +4595,6 @@ async def update_agent_recommendation(
             "AGENCY": recommendation_payload["AGENCY"],
             "AGENT_EMAIL": recommendation_payload["AGENT_EMAIL"],
             "AGENT_NUMBER": recommendation_payload["AGENT_NUMBER"],
-            "DATE": recommendation_payload["DATE"],
             "PLAYER_NAME": recommendation_payload["PLAYER_NAME"],
             "TRANSFERMARKT_LINK": recommendation_payload["TRANSFERMARKT_LINK"],
             "AGREEMENT_TYPE": recommendation_payload["AGREEMENT_TYPE"],

@@ -45,3 +45,24 @@ test('resubmission preserves existing positions and allows them to be updated', 
   fireEvent.click(screen.getByRole('button', { name: /RB ✓/ }));
   expect(screen.getByRole('button', { name: /LB.*▾/ })).toBeInTheDocument();
 });
+
+test('agent details and submission date at the top of the form are read-only', () => {
+  const values = {
+    ...getInitialRecommendationFormValues(),
+    agent_name: 'Agent Smith',
+    agency: 'Example Agency',
+    agent_email: 'agent@example.com',
+    agent_number: '+447700900000',
+    submission_date: '2026-12-11',
+  };
+  render(<RecommendationForm
+    values={values}
+    profile={null}
+    loading={false}
+    onSubmit={(event) => event.preventDefault()}
+    onChange={jest.fn()}
+  />);
+  for (const value of ['Agent Smith', 'Example Agency', 'agent@example.com', '+447700900000', '2026-12-11']) {
+    expect(screen.getByDisplayValue(value)).toHaveAttribute('readonly');
+  }
+});
