@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { OverlayTrigger, Popover } from "react-bootstrap";
 import axiosInstance from "../../axiosInstance";
 import { useTheme } from "../../contexts/ThemeContext";
-import { getDataScoreBandStyle } from "../../utils/colorUtils";
+import { cafcStyleFit, getCafcStyleStyle, getDataScoreBandStyle } from "../../utils/colorUtils";
 import "./PlayerDataScore.css";
 
 interface DataScoreRow {
@@ -74,13 +74,15 @@ const GiMove: React.FC<{ cafc: CafcStyle }> = ({ cafc }) => {
   );
 };
 
-/** CAFC Style on the profile header: style fit to the Charlton brief, not quality, so no CH band colour. */
-export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle }> = ({ cafc }) => (
+/** CAFC Style on the profile header: style fit to the Charlton brief (0–100), not quality, so its own colours. */
+export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle }> = ({ cafc }) => {
+  const { theme } = useTheme();
+  return (
   <div className="info-row">
     <span className="info-label">CAFC Style</span>
     <div className="d-flex align-items-center gap-2 flex-wrap">
-      <span className="data-score-box data-score-box-md cafc-style-box"
-            title={`${cafc.value.toFixed(1)}: style fit to the Charlton brief, 0–100, from IMPECT data. Not a quality score.`}>
+      <span className="data-score-box data-score-box-md" style={getCafcStyleStyle(cafc.value, theme.isDark)}
+            title={`${cafc.value.toFixed(1)} (${cafcStyleFit(cafc.value).toLowerCase()}): style fit to the Charlton brief, 0–100, from IMPECT data; 60 or more fits the brief. Not a quality score.`}>
         {Math.round(cafc.value)}
       </span>
       <span className="data-score-band">
@@ -92,7 +94,8 @@ export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle }> = ({ cafc }) => (
       </span>
     </div>
   </div>
-);
+  );
+};
 
 /** The data-scoring app's CH index for the profile header (weekly, from its Railway bucket). */
 const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {

@@ -66,12 +66,7 @@
   text-align: right;
 }
 
-/* CAFC Style: a 0–100 fit score, not on the CH scale, so a neutral box rather than a band colour. */
-.cafc-style-box {
-  box-shadow: inset 0 0 0 1.5px currentColor;
-  opacity: 0.9;
-}
-
+/* CAFC Style: colours from getCafcStyleStyle (its own blue, 0–100 scale). */
 .cafc-gi {
   font-size: 0.75rem;
   font-weight: 600;

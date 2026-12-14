@@ -206,3 +206,34 @@ export const getDataScoreBandStyle = (band: number | null | undefined, isDark: b
   if (band === 1) return { boxShadow: `inset 0 0 0 1.5px ${ink3}`, fontWeight: 700 };
   return { color: band == null ? ink3 : undefined, fontWeight: 500 };
 };
+
+/**
+ * CAFC Style colours: its own blue, so it is never read on the data score's
+ * Championship scale. Style fit runs 0–100 and 60 is where the scout app counts
+ * an attribute as meeting the brief: 80+ strong fit, 60–79 fits the brief,
+ * 40–59 partial (filled screens of one blue), under 40 an outlined box.
+ */
+const CAFC_STYLE_STEPS: Record<"light" | "dark", { min: number; bg: string; ink: string }[]> = {
+  light: [
+    { min: 80, bg: "#1D3F73", ink: "#FFFFFF" },
+    { min: 60, bg: "#3D68A8", ink: "#FFFFFF" },
+    { min: 40, bg: "#A9C1E3", ink: "#151A1E" },
+  ],
+  dark: [
+    { min: 80, bg: "#B5CCF0", ink: "#0E1214" },
+    { min: 60, bg: "#7097D1", ink: "#0E1214" },
+    { min: 40, bg: "#2E4A72", ink: "#E6EBE8" },
+  ],
+};
+
+export const cafcStyleFit = (value: number): string =>
+  value >= 80 ? "Strong fit" : value >= 60 ? "Fits the brief" : value >= 40 ? "Partial fit" : "Weak fit";
+
+export const getCafcStyleStyle = (value: number | null | undefined, isDark: boolean): CSSProperties => {
+  const ink3 = isDark ? "#97A1A6" : "#646C72";
+  if (value == null) return { color: ink3, fontWeight: 500 };
+  const rounded = Math.round(value); // the box shows the rounded score, so colour by it
+  const step = CAFC_STYLE_STEPS[isDark ? "dark" : "light"].find(s => rounded >= s.min);
+  if (step) return { backgroundColor: step.bg, color: step.ink, fontWeight: 700 };
+  return { boxShadow: `inset 0 0 0 1.5px ${ink3}`, fontWeight: 700 };
+};
