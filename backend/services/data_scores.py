@@ -41,6 +41,13 @@ MAX_CATS, MAX_METRICS = 5, 4
 OPTIONAL_NUMBERS = ("team", "teamRel", "pCh", "pPl", "pSucc", "avail", "availN", "best")
 OPTIONAL_TEXT = ("name",)
 MAX_PROFILES = 6
+# CAFC Style (published from 13 Dec 2026): style fit to the Charlton brief, 0-100, one score per role of the position
+# (d-meta cafc[position] lists the roles: striker has CF Target and CF In Behind). cafcCore is the IMPECT score shown;
+# cafcFull adds SkillCorner game intelligence (GI) and counts only when cafcFullStatus is "ok", as in the scout app.
+# Optional, so an older page still loads.
+CAFC_COLUMNS = ("cafcCore", "cafcFull", "cafcFullStatus")
+MAX_ROLES = 3
+GI_OK = "ok"
 SIMILAR_COUNT = 6
 RECENT_SEASONS = 3  # similar players over a career stretch: each player's last three seasons at the position
 # Similar players come only from leagues with SkillCorner game intelligence data, so every name offered can be followed
@@ -146,6 +153,10 @@ class ScoreIndex:
         self.profiles = {}  # d-meta profiles: position key -> [{name, desc}]
         self.similar_pool = {}  # position_key code -> rows of each regular's latest season, for similar players
         self.recent_pool = {}  # position_key code -> [(player, profile over his last RECENT_SEASONS seasons)]
+        self.cafc_core = array("f")  # MAX_ROLES per row, NaN for no score
+        self.cafc_full = array("f")
+        self.cafc_status = array("I")  # code of cafcFullStatus ("" when missing)
+        self.cafc_roles = {}  # d-meta cafc: position key -> [role label] in cafcCore order
 
     def _code(self, word):
         if word not in self.codes:
@@ -162,6 +173,9 @@ class ScoreIndex:
         for k in self.TEXT:
             self.text[k].append(self._code(values.get(k) or ""))
         self.fit.extend(_fixed(values.get("fit"), MAX_PROFILES))
+        self.cafc_core.extend(_fixed(values.get("cafcCore"), MAX_ROLES))
+        self.cafc_full.extend(_fixed(values.get("cafcFull"), MAX_ROLES))
+        self.cafc_status.append(self._code(values.get("cafcFullStatus") or ""))
         self.position_key.append(self._code(values.get("position_key")))
         self.cat_ch.extend(_fixed(values.get("catCh"), MAX_CATS))
         for target, key in ((self.metric_ch, "mCh"), (self.metric_value, "mVal")):
@@ -419,6 +433,33 @@ class ScoreIndex:
             out.append(row)
         return out
 
+    def cafc_style(self, player_id, season=None):
+        """The player's best CAFC Style role in `season` (the data score's headline season), or in his latest season
+        with a CAFC Style score when that season has none: the highest IMPECT score across every role of every position
+        he played that season. gi is the same role's score with game intelligence, only when cafcFullStatus is ok."""
+        rows = sorted(self.by_player.get(player_id, ()), key=lambda i: (-self.numbers["t"][i], -self.numbers["min"][i]))
+        candidates = []
+        for i in rows:
+            labels = self.cafc_roles.get(self.words[self.position_key[i]]) or []
+            for r in range(min(len(labels), MAX_ROLES)):
+                core = self.cafc_core[i * MAX_ROLES + r]
+                if not math.isnan(core):
+                    candidates.append((i, r, labels[r], core))
+        if not candidates:
+            return None
+        seasons = {self.words[self.text["season"][i]] for i, *_ in candidates}
+        pick = season if season in seasons else self.words[self.text["season"][candidates[0][0]]]
+        i, r, label, core = max((c for c in candidates if self.words[self.text["season"][c[0]]] == pick), key=lambda c: c[3])
+        status = self.words[self.cafc_status[i]] or None
+        full = self.cafc_full[i * MAX_ROLES + r]
+        gi = None
+        if status == GI_OK and not math.isnan(full):
+            gi = {"value": _num(full), "delta": round(_num(full) - _num(core), 1)}
+        minutes = self.numbers["min"][i]
+        return {"value": _num(core), "role": label, "position": self.words[self.text["position"][i]],
+                "season": pick, "min": None if math.isnan(minutes) else int(minutes),
+                "gi_status": status, "gi": gi}
+
     def __len__(self):
         return len(self.by_player)
 
@@ -471,7 +512,8 @@ def parse_page(html):
     index = ScoreIndex()
     index.positions = {key: {"label": spec.get("label", key), "categories": spec.get("categories") or [],
                              "metrics": None} for key, spec in meta["positions"].items()}
-    technical = [k for k in TECHNICAL + OPTIONAL_NUMBERS + OPTIONAL_TEXT + ("fit",) if k in columns]
+    technical = [k for k in TECHNICAL + OPTIONAL_NUMBERS + OPTIONAL_TEXT + ("fit",) + CAFC_COLUMNS if k in columns]
+    index.cafc_roles = {k: [r.get("label") or r.get("role", "") for r in v] for k, v in (meta.get("cafc") or {}).items()}
     index.profiles = {k: [{"name": p.get("name", ""), "desc": p.get("desc", "")} for p in v]
                       for k, v in (meta.get("profiles") or {}).items()}
     for position in meta["positions"]:  # one position at a time keeps the peak small
@@ -553,8 +595,10 @@ class DataScores:
                 for r in index.rows(int(impect_id))]
         rows.sort(key=_headline_order)
         if not rows:
-            return {"available": False, "message": "No data score for this player.", "run": run, "headline": None, "rows": []}
-        return {"available": True, "message": None, "run": run, "headline": rows[0], "rows": rows}
+            return {"available": False, "message": "No data score for this player.", "run": run, "headline": None, "rows": [],
+                    "cafc": None}
+        return {"available": True, "message": None, "run": run, "headline": rows[0], "rows": rows,
+                "cafc": index.cafc_style(int(impect_id), rows[0]["season"])}
 
     def technical_for_player(self, impect_id):
         """Every scored season x position for the technical data tab, headline first, with category and metric

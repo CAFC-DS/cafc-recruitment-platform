@@ -58,3 +58,39 @@ test("renders nothing when there is no score or the request is refused", async (
   await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
   expect(refused.container).toBeEmptyDOMElement();
 });
+
+const cafc = (gi: { value: number; delta: number } | null, status: string | null = gi ? "ok" : "no_skillcorner") => ({
+  value: 74.5, role: "CF In Behind", position: "Striker", season: "25/26", min: 2500, gi_status: status, gi,
+});
+const withCafc = (style: ReturnType<typeof cafc> | null) => ({ ...response(row(110.2, 4, "Strong starter")), cafc: style });
+
+test("shows the CAFC Style score under the data score with its best role", async () => {
+  get.mockResolvedValue({ data: withCafc(cafc(null)) });
+  render(<PlayerDataScore playerId="external_7" />);
+  expect(await screen.findByText("CAFC Style")).toBeInTheDocument();
+  expect(screen.getByText("75")).toBeInTheDocument();
+  expect(screen.getByText("CF In Behind · 25/26 · 2500 min")).toBeInTheDocument();
+  expect(screen.queryByText(/GI/)).not.toBeInTheDocument();
+});
+
+test("an arrow shows which way game intelligence moves the score", async () => {
+  get.mockResolvedValue({ data: withCafc(cafc({ value: 69, delta: -5.5 })) });
+  const { unmount } = render(<PlayerDataScore playerId="external_7" />);
+  const down = await screen.findByText("▼ GI 69");
+  expect(down).toHaveAttribute("title", "With SkillCorner game intelligence: 69.0 (−5.5). The score shown is IMPECT only.");
+  unmount();
+  get.mockResolvedValue({ data: withCafc(cafc({ value: 81.8, delta: 7.3 })) });
+  const up = render(<PlayerDataScore playerId="external_8" />);
+  expect(await screen.findByText("▲ GI 82")).toHaveClass("cafc-gi-up");
+  up.unmount();
+  get.mockResolvedValue({ data: withCafc(cafc({ value: 74.5, delta: 0 })) });
+  render(<PlayerDataScore playerId="external_9" />);
+  expect(await screen.findByText("= GI 75")).toHaveAttribute("title", expect.stringContaining("(no change)"));
+});
+
+test("no CAFC Style row when the player has no CAFC Style score", async () => {
+  get.mockResolvedValue({ data: withCafc(null) });
+  render(<PlayerDataScore playerId="external_7" />);
+  expect(await screen.findByText("Data Score")).toBeInTheDocument();
+  expect(screen.queryByText("CAFC Style")).not.toBeInTheDocument();
+});

@@ -65,3 +65,20 @@
 .data-score-table .num {
   text-align: right;
 }
+
+/* CAFC Style: a 0–100 fit score, not on the CH scale, so a neutral box rather than a band colour. */
+.cafc-style-box {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  opacity: 0.9;
+}
+
+.cafc-gi {
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.cafc-gi-up { color: #2a7360; }
+.cafc-gi-down { color: #b4413c; }
+.cafc-gi-level { opacity: 0.7; }
