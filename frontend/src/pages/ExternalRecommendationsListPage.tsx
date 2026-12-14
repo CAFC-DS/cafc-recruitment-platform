@@ -780,7 +780,7 @@ const ExternalRecommendationsListPage: React.FC = () => {
                           <GradeChip score={item.avg_performance_score} decimals={1} size="sm" />
                         ) : null}
                         {item.data_score ? <ListDataScore score={item.data_score} size="sm" /> : null}
-                        <ListCafcStyle cafc={item.data_score?.cafc} size="sm" hideEmpty />
+                        <ListCafcStyle cafc={item.data_score?.cafc} size="sm" hideEmpty label />
                       </div>
                       {item.previous_recommendation_id ? (
                         <OverlayTrigger

@@ -43,3 +43,11 @@ test("the CSV export gets the score, the position and role, and the GI score", (
   expect(cafcStyleCells({ ...striker, roles: 1, role: "Winger", position: "Winger", gi: null })).toEqual(["74.5", "Winger", "N/A"]);
   expect(cafcStyleCells(null)).toEqual(["N/A", "N/A", "N/A"]);
 });
+
+test("the label tags the box as Style where it sits beside the data score", () => {
+  const { unmount } = render(<ListCafcStyle cafc={striker} size="sm" label />);
+  expect(screen.getByText("Style")).toHaveClass("cafc-style-label");
+  unmount();
+  render(<ListCafcStyle cafc={striker} />);
+  expect(screen.queryByText("Style")).not.toBeInTheDocument();
+});

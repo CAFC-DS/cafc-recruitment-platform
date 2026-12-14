@@ -19,10 +19,11 @@ const explain = (cafc: CafcStyle): string[] => [
 ];
 
 /**
+ * label: a small "Style" tag, for cells where it sits beside the data score with no column header to tell them apart.
  * A row's CAFC Style score beside its data score: the profile's blue 0–100 box and GI arrow, the detail on hover.
  * cafc is null when the player has no CAFC Style score: a dash, or nothing with hideEmpty.
  */
-const ListCafcStyle: React.FC<{ cafc?: CafcStyle | null; size?: "sm" | "md"; hideEmpty?: boolean }> = ({ cafc, size = "md", hideEmpty = false }) => {
+const ListCafcStyle: React.FC<{ cafc?: CafcStyle | null; size?: "sm" | "md"; hideEmpty?: boolean; label?: boolean }> = ({ cafc, size = "md", hideEmpty = false, label = false }) => {
   const id = useId();
   const { theme } = useTheme();
   if (!cafc) {
@@ -41,6 +42,7 @@ const ListCafcStyle: React.FC<{ cafc?: CafcStyle | null; size?: "sm" | "md"; hid
       }
     >
       <span className="d-inline-flex align-items-center gap-1 flex-shrink-0" tabIndex={0} aria-label={`CAFC Style ${Math.round(cafc.value)}`}>
+        {label && <small className="cafc-style-label">Style</small>}
         <span className={`data-score-box data-score-box-${size}`} style={getCafcStyleStyle(cafc.value, theme.isDark)}>
           {Math.round(cafc.value)}
         </span>
