@@ -15,6 +15,9 @@ export interface PlayerListFilters {
   maxScore: string;
   minDataScore: string;
   maxDataScore: string;
+  // CAFC Style (IMPECT, 0-100), compared with the whole number shown.
+  minStyleScore: string;
+  maxStyleScore: string;
   minAge: string;
   maxAge: string;
   minReports: string;
@@ -31,7 +34,7 @@ export interface PlayerListFilters {
   showFavourites?: boolean;
 }
 
-type ScoreKey = "minScore" | "maxScore" | "minDataScore" | "maxDataScore";
+type ScoreKey = "minScore" | "maxScore" | "minDataScore" | "maxDataScore" | "minStyleScore" | "maxStyleScore";
 type ScoreLimits = { min?: number; max?: number; step: number; placeholder: string };
 
 const SCORE_HINT = "Players without that score are hidden while its range is set.";
@@ -88,7 +91,7 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
   const onClearFilters = () => {
     setDraftFilters({
       playerName: "", position: "", club: "", competition: [],
-      minScore: "", maxScore: "", minDataScore: "", maxDataScore: "", minAge: "", maxAge: "", minReports: "",
+      minScore: "", maxScore: "", minDataScore: "", maxDataScore: "", minStyleScore: "", maxStyleScore: "", minAge: "", maxAge: "", minReports: "",
       maxReports: "", stages: [], archivedReasons: [], initialReasons: [],
       recencyMonths: "", addedFrom: "", addedTo: "",
     });
@@ -118,6 +121,7 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
   const filterId = useId();
   const activeCount = [filters.playerName, filters.position, filters.club,
     filters.competition.length, filters.minScore || filters.maxScore, filters.minDataScore || filters.maxDataScore,
+    filters.minStyleScore || filters.maxStyleScore,
     filters.minAge || filters.maxAge, filters.minReports || filters.maxReports,
     filters.stages.length, filters.recencyMonths, filters.addedFrom || filters.addedTo, showArchived,
     filters.showSummerTransfers === false, filters.showFavourites === false,
@@ -129,6 +133,7 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
   const appliedFilterCount = [appliedFilters.playerName, appliedFilters.position, appliedFilters.club,
     appliedFilters.competition.length, appliedFilters.minScore || appliedFilters.maxScore,
     appliedFilters.minDataScore || appliedFilters.maxDataScore,
+    appliedFilters.minStyleScore || appliedFilters.maxStyleScore,
     appliedFilters.minAge || appliedFilters.maxAge, appliedFilters.minReports || appliedFilters.maxReports,
     appliedFilters.stages.length, appliedFilters.recencyMonths, appliedFilters.addedFrom || appliedFilters.addedTo, appliedShowArchived,
     appliedFilters.showSummerTransfers === false, appliedFilters.showFavourites === false,
@@ -145,6 +150,7 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
     if (appliedFilters.minAge || appliedFilters.maxAge) addChip(`Age ${appliedFilters.minAge || "Any"}–${appliedFilters.maxAge || "Any"}`, () => appliedOnFilterChange({ minAge: "", maxAge: "" }));
     if (appliedFilters.minScore || appliedFilters.maxScore) addChip(`Performance score ${appliedFilters.minScore || "Any"}–${appliedFilters.maxScore || "Any"}`, () => appliedOnFilterChange({ minScore: "", maxScore: "" }));
     if (appliedFilters.minDataScore || appliedFilters.maxDataScore) addChip(`Data score ${appliedFilters.minDataScore || "Any"}–${appliedFilters.maxDataScore || "Any"}`, () => appliedOnFilterChange({ minDataScore: "", maxDataScore: "" }));
+    if (appliedFilters.minStyleScore || appliedFilters.maxStyleScore) addChip(`CAFC Style ${appliedFilters.minStyleScore || "Any"}–${appliedFilters.maxStyleScore || "Any"}`, () => appliedOnFilterChange({ minStyleScore: "", maxStyleScore: "" }));
     if (appliedFilters.minReports || appliedFilters.maxReports) addChip(`Reports ${appliedFilters.minReports || "Any"}–${appliedFilters.maxReports || "Any"}`, () => appliedOnFilterChange({ minReports: "", maxReports: "" }));
     if (appliedFilters.recencyMonths) addChip(`Last ${appliedFilters.recencyMonths} months`, () => appliedOnFilterChange({ recencyMonths: "" }));
     const formatAdded = (d?: string) => d ? new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "Any";
@@ -181,6 +187,7 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
             <section aria-labelledby={`${filterId}-scores`}><h3 id={`${filterId}-scores`}>Scores</h3>
               {scoreField("Performance score", "minScore", "maxScore", { min: 1, max: 10, step: 0.1, placeholder: "Any" })}
               {scoreField("Data score", "minDataScore", "maxDataScore", { step: 1, placeholder: "Any" })}
+              {scoreField("CAFC Style", "minStyleScore", "maxStyleScore", { min: 0, max: 100, step: 1, placeholder: "Any" })}
               <p className="filter-drawer__hint">{SCORE_HINT}</p>
             </section>
             <section aria-labelledby={`${filterId}-reports`}><h3 id={`${filterId}-reports`}>Reports</h3>
@@ -323,7 +330,7 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
             </Col>
           </Row>
 
-          {/* Row 2: Performance Score, Age Range, Last Reported */}
+          {/* Row 2: Performance, Data and CAFC Style scores; then Age Range, Last Reported */}
           <Row className="mb-3">
             <Col md={4}>
               <Form.Group>
@@ -342,6 +349,16 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
                   <Form.Control size="sm" type="number" step={1} aria-label="Minimum data score" placeholder="Min" value={filters.minDataScore} onChange={e => onFilterChange({ minDataScore: e.target.value })} />
                   <span className="range-separator">to</span>
                   <Form.Control size="sm" type="number" step={1} aria-label="Maximum data score" placeholder="Max" value={filters.maxDataScore} onChange={e => onFilterChange({ maxDataScore: e.target.value })} />
+                </div>
+              </Form.Group>
+            </Col>
+            <Col md={4}>
+              <Form.Group>
+                <Form.Label className="small fw-bold" title="Style fit to the Charlton brief, 0–100">CAFC Style</Form.Label>
+                <div className="range-inputs">
+                  <Form.Control size="sm" type="number" min={0} max={100} step={1} aria-label="Minimum cafc style" placeholder="Min" value={filters.minStyleScore} onChange={e => onFilterChange({ minStyleScore: e.target.value })} />
+                  <span className="range-separator">to</span>
+                  <Form.Control size="sm" type="number" min={0} max={100} step={1} aria-label="Maximum cafc style" placeholder="Max" value={filters.maxStyleScore} onChange={e => onFilterChange({ maxStyleScore: e.target.value })} />
                 </div>
               </Form.Group>
             </Col>

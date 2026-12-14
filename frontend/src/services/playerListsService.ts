@@ -202,6 +202,8 @@ export interface PlayerListFilters {
   maxScore?: number;
   minDataScore?: number;
   maxDataScore?: number;
+  minStyleScore?: number;
+  maxStyleScore?: number;
   minReports?: number;
   maxReports?: number;
   stages?: string; // Comma-separated
@@ -237,6 +239,8 @@ export const getAllListsWithDetails = async (
     if (filters.maxScore !== undefined) params.append("max_score", filters.maxScore.toString());
     if (filters.minDataScore !== undefined) params.append("min_data_score", filters.minDataScore.toString());
     if (filters.maxDataScore !== undefined) params.append("max_data_score", filters.maxDataScore.toString());
+    if (filters.minStyleScore !== undefined) params.append("min_style_score", filters.minStyleScore.toString());
+    if (filters.maxStyleScore !== undefined) params.append("max_style_score", filters.maxStyleScore.toString());
     if (filters.minReports !== undefined) params.append("min_reports", filters.minReports.toString());
     if (filters.maxReports !== undefined) params.append("max_reports", filters.maxReports.toString());
     if (filters.stages) params.append("stages", filters.stages);

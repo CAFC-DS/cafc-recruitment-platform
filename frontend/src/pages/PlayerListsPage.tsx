@@ -232,6 +232,8 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
     maxScore: "",
     minDataScore: "",
     maxDataScore: "",
+    minStyleScore: "",
+    maxStyleScore: "",
     minAge: "",
     maxAge: "",
     minReports: "",
@@ -472,6 +474,8 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
       if (filters.maxScore) apiFilters.maxScore = parseFloat(filters.maxScore);
       if (filters.minDataScore) apiFilters.minDataScore = parseFloat(filters.minDataScore);
       if (filters.maxDataScore) apiFilters.maxDataScore = parseFloat(filters.maxDataScore);
+      if (filters.minStyleScore) apiFilters.minStyleScore = parseFloat(filters.minStyleScore);
+      if (filters.maxStyleScore) apiFilters.maxStyleScore = parseFloat(filters.maxStyleScore);
 
       // Handle stages array
       if (filters.stages.length > 0) {
@@ -525,6 +529,8 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
       maxScore: "",
       minDataScore: "",
       maxDataScore: "",
+      minStyleScore: "",
+      maxStyleScore: "",
       minAge: "",
       maxAge: "",
       minReports: "",
@@ -1797,6 +1803,7 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
                 filters.competition.length > 0 && `Competitions: ${filters.competition.join(", ")}`,
                 (filters.minScore || filters.maxScore) && `Performance score: ${filters.minScore || "Any"}–${filters.maxScore || "Any"}`,
                 (filters.minDataScore || filters.maxDataScore) && `Data score: ${filters.minDataScore || "Any"}–${filters.maxDataScore || "Any"}`,
+                (filters.minStyleScore || filters.maxStyleScore) && `CAFC Style: ${filters.minStyleScore || "Any"}–${filters.maxStyleScore || "Any"}`,
                 (filters.minAge || filters.maxAge) && `Age: ${filters.minAge || "Any"}–${filters.maxAge || "Any"}`,
                 (filters.minReports || filters.maxReports) && `Reports: ${filters.minReports || "Any"}–${filters.maxReports || "Any"}`,
                 filters.recencyMonths && `Last ${filters.recencyMonths} months`,

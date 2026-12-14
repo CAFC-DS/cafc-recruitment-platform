@@ -18483,6 +18483,8 @@ def get_all_lists_with_details(
     performance_scores: Optional[str] = None,  # Comma-separated whole scores: "5,9" (matches the rounded average)
     min_data_score: Optional[float] = None,  # Data score as shown in the table: a whole number
     max_data_score: Optional[float] = None,
+    min_style_score: Optional[float] = None,  # CAFC Style (IMPECT, 0-100) as shown in the table: a whole number
+    max_style_score: Optional[float] = None,
     min_reports: Optional[int] = None,
     max_reports: Optional[int] = None,
     stages: Optional[str] = None,  # Comma-separated: "Stage 1,Stage 2"
@@ -19010,6 +19012,14 @@ def get_all_lists_with_details(
                 math.floor(data_score["value"] + 0.5) if data_score else None,
                 min_data_score,
                 max_data_score,
+            ):
+                continue
+            # CAFC Style filter: the same whole number, from the style score the data score carries
+            style = data_score.get("cafc") if data_score else None
+            if not score_in_range(
+                math.floor(style["value"] + 0.5) if style else None,
+                min_style_score,
+                max_style_score,
             ):
                 continue
 
