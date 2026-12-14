@@ -65,11 +65,11 @@ const GiMove: React.FC<{ cafc: CafcStyle }> = ({ cafc }) => {
   if (!cafc.gi) return null;
   const { value, delta } = cafc.gi;
   const dir = delta > 0 ? "up" : delta < 0 ? "down" : "level";
-  const change = delta === 0 ? "no change" : `${delta > 0 ? "+" : "−"}${Math.abs(delta).toFixed(1)}`;
-  const title = `With SkillCorner game intelligence: ${value.toFixed(1)} (${change}). The score shown is IMPECT only.`;
+  const change = delta === 0 ? "same as the IMPECT score" : `${delta > 0 ? "+" : "−"}${Math.abs(delta).toFixed(1)} vs the IMPECT score`;
+  const title = `CAFC Style with SkillCorner game intelligence: ${value.toFixed(1)} (${change}). A separate score, not an amount to add.`;
   return (
     <span className={`cafc-gi cafc-gi-${dir}`} title={title} aria-label={title}>
-      {dir === "up" ? "▲" : dir === "down" ? "▼" : "="} GI {Math.round(value)}
+      {dir === "up" ? "▲" : dir === "down" ? "▼" : "="} With GI: {Math.round(value)}
     </span>
   );
 };

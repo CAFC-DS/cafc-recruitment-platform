@@ -10,6 +10,7 @@ import { internalRecommendationsService } from '../services/internalRecommendati
 import { getRecommendationStatusConfig } from '../utils/agentRecommendationStatus';
 import GradeChip from '../components/GradeChip';
 import ListDataScore from '../components/PlayerLists/ListDataScore';
+import ListCafcStyle from '../components/PlayerLists/ListCafcStyle';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useTheme } from '../contexts/ThemeContext';
 import { getStageBgColor, getStageTextColor } from '../styles/playerLists.theme';
@@ -779,6 +780,7 @@ const ExternalRecommendationsListPage: React.FC = () => {
                           <GradeChip score={item.avg_performance_score} decimals={1} size="sm" />
                         ) : null}
                         {item.data_score ? <ListDataScore score={item.data_score} size="sm" /> : null}
+                        <ListCafcStyle cafc={item.data_score?.cafc} size="sm" hideEmpty label />
                       </div>
                       {item.previous_recommendation_id ? (
                         <OverlayTrigger

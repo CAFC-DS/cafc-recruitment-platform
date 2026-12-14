@@ -89,9 +89,9 @@ def test_list_score_is_career_then_ch_index_then_none(tmp_path):
     source.write_text(page(rows))
     scores = DataScores(env={"DATA_SCORES_FILE": str(source)})
     assert scores.list_score(7) == {"kind": "career", "value": 112.5, "band": 4, "band_name": "Strong starter",
-                                    "position": "DM", "season": "25/26", "seasons": 1, "min": 1800}
+                                    "position": "DM", "season": "25/26", "seasons": 1, "min": 1800, "cafc": None}
     assert scores.list_score(9) == {"kind": "ch_index", "value": 96.4, "band": 1, "band_name": "Squad level",
-                                    "position": "AM", "season": "26/27", "seasons": None, "min": 120}
+                                    "position": "AM", "season": "26/27", "seasons": None, "min": 120, "cafc": None}
     assert scores.list_score(10) is None
     assert scores.list_score(999) is None
     assert scores.list_score(None) is None
@@ -571,3 +571,10 @@ def test_cafc_style_falls_back_to_the_latest_season_that_has_one():
 def test_a_page_without_cafc_style_still_loads(tmp_path):
     result = cafc_scores(tmp_path, page(ROWS)).for_player(7)
     assert result["available"] and result["cafc"] is None
+
+
+def test_list_score_carries_the_cafc_style_score_the_profile_shows(tmp_path):
+    scores = cafc_scores(tmp_path, cafc_page(CAFC_ROWS, CAFC_ROLES))
+    assert scores.list_score(7)["cafc"] == scores.for_player(7)["cafc"]
+    assert scores.list_score(7)["cafc"]["role"] == "CF In Behind"
+    assert scores.list_score(11)["cafc"] is None

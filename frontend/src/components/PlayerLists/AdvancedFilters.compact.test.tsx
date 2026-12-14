@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { AdvancedFilters, PlayerListFilters } from './AdvancedFilters';
-const filters: PlayerListFilters = { playerName: '', position: '', club: '', competition: [], minScore: '', maxScore: '', minDataScore: '', maxDataScore: '', minAge: '', maxAge: '', minReports: '', maxReports: '', stages: [], archivedReasons: [], initialReasons: [], recencyMonths: '' };
+const filters: PlayerListFilters = { playerName: '', position: '', club: '', competition: [], minScore: '', maxScore: '', minDataScore: '', maxDataScore: '', minStyleScore: '', maxStyleScore: '', minAge: '', maxAge: '', minReports: '', maxReports: '', stages: [], archivedReasons: [], initialReasons: [], recencyMonths: '' };
 beforeEach(() => {
   Object.defineProperty(window, 'matchMedia', { writable: true, value: jest.fn().mockImplementation(query => ({ matches: false, media: query, onchange: null, addListener: jest.fn(), removeListener: jest.fn(), addEventListener: jest.fn(), removeEventListener: jest.fn(), dispatchEvent: jest.fn() })) });
 });
@@ -93,4 +93,28 @@ test('the score ranges accept decimals and a data score, and show as removable f
   expect(onFilterChange).toHaveBeenCalledWith({minScore:'', maxScore:''});
   fireEvent.click(screen.getByRole('button', {name:'Remove filter Data score 100–Any'}));
   expect(onFilterChange).toHaveBeenCalledWith({minDataScore:'', maxDataScore:''});
+});
+
+test('the CAFC Style range sits with the scores on its 0–100 scale and shows as a removable filter', () => {
+  const onFilterChange = jest.fn();
+  const { unmount } = render(<AdvancedFilters {...props} onFilterChange={onFilterChange} showFilters filters={{...filters, minStyleScore:'60', maxStyleScore:'85'}} />);
+  expect(screen.getByLabelText('Minimum cafc style')).toHaveValue(60);
+  expect(screen.getByLabelText('Minimum cafc style')).toHaveAttribute('min','0');
+  expect(screen.getByLabelText('Maximum cafc style')).toHaveAttribute('max','100');
+  expect(screen.getByRole('button', {name:'Filters (1)'})).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', {name:'Remove filter CAFC Style 60–85'}));
+  expect(onFilterChange).toHaveBeenCalledWith({minStyleScore:'', maxStyleScore:''});
+  unmount();
+  const apply = jest.fn();
+  render(<AdvancedFilters {...props} onFilterChange={apply} />);
+  fireEvent.change(screen.getByLabelText('Maximum cafc style'), {target:{value:'40'}});
+  fireEvent.click(screen.getByRole('button', {name:'Apply filters'}));
+  expect(apply).toHaveBeenCalledWith({...filters, maxStyleScore:'40'});
+});
+
+test('the full filter panel has the CAFC Style range beside the data score', () => {
+  const onFilterChange = jest.fn();
+  render(<AdvancedFilters {...props} compact={false} onFilterChange={onFilterChange} />);
+  expect(screen.getByText('CAFC Style')).toBeInTheDocument();
+  expect(screen.getByLabelText('Minimum cafc style')).toHaveAttribute('max','100');
 });

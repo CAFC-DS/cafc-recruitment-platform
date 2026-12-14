@@ -1,4 +1,4 @@
-"""Lists filter on average performance score (decimals) and on data score."""
+"""Lists filter on average performance score (decimals), on data score and on CAFC Style."""
 import asyncio
 import os
 import sys
@@ -21,7 +21,10 @@ def test_score_in_range_handles_decimals_and_missing_scores():
     assert not main.score_in_range(None, 1, None)
 
 
-def _fetch(**filters):
+STYLE = {"value": 63.6, "role": "CB", "roles": 1, "position": "CB", "season": "25/26", "min": 3000, "gi_status": None, "gi": None}
+
+
+def _fetch(style=STYLE, **filters):
     """Runs the endpoint with two players; the database layer is faked by query text."""
     rows = {
         "lists": [(1, "RCB", None, 1, None, None, None, None, None)],
@@ -55,7 +58,8 @@ def _fetch(**filters):
         recency_months=None, include_archived=False, include_flags=False, category="first_team",
     )
     defaults.update(filters)
-    score = {"kind": "career", "value": 103.4, "band": 3, "band_name": "Starter", "position": "CB", "season": "25/26", "seasons": 3, "min": 3000}
+    score = {"kind": "career", "value": 103.4, "band": 3, "band_name": "Starter", "position": "CB", "season": "25/26", "seasons": 3, "min": 3000,
+             "cafc": style}
     with patch.object(main, "get_snowflake_connection", return_value=connection), \
          patch.object(main, "ensure_player_lists_category_column"), \
          patch.object(main.data_scores, "list_score", side_effect=lambda pid: score if pid == 7 else None):
@@ -83,3 +87,13 @@ def test_data_score_range_uses_the_whole_number_shown_and_hides_players_without_
     assert _fetch(min_data_score=104) == []
     assert _fetch(max_data_score=102) == []
     assert "Unscored" not in _fetch(min_data_score=1)
+
+
+def test_style_range_uses_the_whole_number_shown_and_hides_players_without_one():
+    assert _fetch(min_style_score=64, max_style_score=64) == ["Scored"]  # 63.6 shows as 64
+    assert _fetch(min_style_score=65) == []
+    assert _fetch(max_style_score=63) == []
+    assert _fetch(min_style_score=1) == ["Scored"]  # Unscored has no data score, so no style score either
+    # a data score but no CAFC Style score: kept with no bound, dropped once one is set
+    assert _fetch(style=None) == ["Scored", "Unscored"]
+    assert _fetch(style=None, max_style_score=100) == []

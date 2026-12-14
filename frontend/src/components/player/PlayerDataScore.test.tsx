@@ -77,16 +77,16 @@ test("shows the CAFC Style score under the data score with its best role", async
 test("an arrow shows which way game intelligence moves the score", async () => {
   get.mockResolvedValue({ data: withCafc(cafc({ value: 69, delta: -5.5 })) });
   const { unmount } = render(<PlayerDataScore playerId="external_7" />);
-  const down = await screen.findByText("▼ GI 69");
-  expect(down).toHaveAttribute("title", "With SkillCorner game intelligence: 69.0 (−5.5). The score shown is IMPECT only.");
+  const down = await screen.findByText("▼ With GI: 69");
+  expect(down).toHaveAttribute("title", "CAFC Style with SkillCorner game intelligence: 69.0 (−5.5 vs the IMPECT score). A separate score, not an amount to add.");
   unmount();
   get.mockResolvedValue({ data: withCafc(cafc({ value: 81.8, delta: 7.3 })) });
   const up = render(<PlayerDataScore playerId="external_8" />);
-  expect(await screen.findByText("▲ GI 82")).toHaveClass("cafc-gi-up");
+  expect(await screen.findByText("▲ With GI: 82")).toHaveClass("cafc-gi-up");
   up.unmount();
   get.mockResolvedValue({ data: withCafc(cafc({ value: 74.5, delta: 0 })) });
   render(<PlayerDataScore playerId="external_9" />);
-  expect(await screen.findByText("= GI 75")).toHaveAttribute("title", expect.stringContaining("(no change)"));
+  expect(await screen.findByText("= With GI: 75")).toHaveAttribute("title", expect.stringContaining("(same as the IMPECT score)"));
 });
 
 test("no CAFC Style row when the player has no CAFC Style score", async () => {

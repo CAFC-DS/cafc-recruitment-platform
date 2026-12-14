@@ -70,6 +70,7 @@ import {
 } from "../services/playerListsService";
 import GradeChip from "../components/GradeChip";
 import ListDataScore from "../components/PlayerLists/ListDataScore";
+import ListCafcStyle from "../components/PlayerLists/ListCafcStyle";
 import ScoutingTypeBadge from "../components/ScoutingTypeBadge";
 import {
   Goal,
@@ -123,7 +124,7 @@ interface PlayerList {
   avg_performance_score: number | null;
 }
 
-type SortField = "name" | "age" | "club" | "stage" | "score" | "dataScore" | "reports" | "lastReport" | "favorites" | "decisions";
+type SortField = "name" | "age" | "club" | "stage" | "score" | "dataScore" | "cafcStyle" | "reports" | "lastReport" | "favorites" | "decisions";
 type SortDirection = "asc" | "desc";
 type SaveProgressState = "idle" | "saving" | "refetching" | "success" | "error";
 
@@ -231,6 +232,8 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
     maxScore: "",
     minDataScore: "",
     maxDataScore: "",
+    minStyleScore: "",
+    maxStyleScore: "",
     minAge: "",
     maxAge: "",
     minReports: "",
@@ -471,6 +474,8 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
       if (filters.maxScore) apiFilters.maxScore = parseFloat(filters.maxScore);
       if (filters.minDataScore) apiFilters.minDataScore = parseFloat(filters.minDataScore);
       if (filters.maxDataScore) apiFilters.maxDataScore = parseFloat(filters.maxDataScore);
+      if (filters.minStyleScore) apiFilters.minStyleScore = parseFloat(filters.minStyleScore);
+      if (filters.maxStyleScore) apiFilters.maxStyleScore = parseFloat(filters.maxStyleScore);
 
       // Handle stages array
       if (filters.stages.length > 0) {
@@ -524,6 +529,8 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
       maxScore: "",
       minDataScore: "",
       maxDataScore: "",
+      minStyleScore: "",
+      maxStyleScore: "",
       minAge: "",
       maxAge: "",
       minReports: "",
@@ -667,6 +674,10 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
         case "dataScore":
           aVal = a.data_score?.value ?? 0;
           bVal = b.data_score?.value ?? 0;
+          break;
+        case "cafcStyle":
+          aVal = a.data_score?.cafc?.value ?? -1;
+          bVal = b.data_score?.cafc?.value ?? -1;
           break;
         case "reports":
           aVal = a.report_count;
@@ -1745,6 +1756,7 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
                     <option value="stage">Stage</option>
                     <option value="score">Score</option>
                     <option value="dataScore">Data score</option>
+                    <option value="cafcStyle">CAFC Style</option>
                     <option value="reports">Reports</option>
                     <option value="favorites">Favorites</option>
                     <option value="decisions">Decisions</option>
@@ -1791,6 +1803,7 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
                 filters.competition.length > 0 && `Competitions: ${filters.competition.join(", ")}`,
                 (filters.minScore || filters.maxScore) && `Performance score: ${filters.minScore || "Any"}–${filters.maxScore || "Any"}`,
                 (filters.minDataScore || filters.maxDataScore) && `Data score: ${filters.minDataScore || "Any"}–${filters.maxDataScore || "Any"}`,
+                (filters.minStyleScore || filters.maxStyleScore) && `CAFC Style: ${filters.minStyleScore || "Any"}–${filters.maxStyleScore || "Any"}`,
                 (filters.minAge || filters.maxAge) && `Age: ${filters.minAge || "Any"}–${filters.maxAge || "Any"}`,
                 (filters.minReports || filters.maxReports) && `Reports: ${filters.minReports || "Any"}–${filters.maxReports || "Any"}`,
                 filters.recencyMonths && `Last ${filters.recencyMonths} months`,
@@ -1850,6 +1863,9 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
                         </th>
                         <th onClick={() => handleSort("dataScore")} style={{ cursor: "pointer" }}>
                           Data {sortField === "dataScore" && (sortDirection === "asc" ? "↑" : "↓")}
+                        </th>
+                        <th onClick={() => handleSort("cafcStyle")} style={{ cursor: "pointer" }} title="CAFC Style: style fit to the Charlton brief, 0–100">
+                          Style {sortField === "cafcStyle" && (sortDirection === "asc" ? "↑" : "↓")}
                         </th>
                         <th onClick={() => handleSort("reports")} style={{ cursor: "pointer" }}>
                           Reports {sortField === "reports" && (sortDirection === "asc" ? "↑" : "↓")}
@@ -2093,6 +2109,9 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
                             </td>
                             <td>
                               <ListDataScore score={player.data_score} />
+                            </td>
+                            <td>
+                              <ListCafcStyle cafc={player.data_score?.cafc} />
                             </td>
                             <td>
                               <div className="d-inline-flex align-items-center gap-2">
