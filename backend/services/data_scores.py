@@ -637,8 +637,11 @@ class DataScores:
         value = head["rel"] if kind == "career" else head["ch"]
         if value is None:
             return None
+        # cafc: the CAFC Style score as the profile shows it (best role in the headline season), riding along with
+        # the data score so it reaches exactly the places and roles that see the data score.
         return {"kind": kind, "value": value, "band": band(value), "band_name": band_name(band(value)),
-                "position": head["position"], "season": head["season"], "seasons": head["relN"], "min": head["min"]}
+                "position": head["position"], "season": head["season"], "seasons": head["relN"], "min": head["min"],
+                "cafc": index.cafc_style(int(impect_id), head["season"])}
 
 
 data_scores = DataScores()

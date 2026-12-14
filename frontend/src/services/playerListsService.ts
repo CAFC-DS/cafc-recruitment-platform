@@ -4,8 +4,8 @@
  * Centralized API service for all player list operations.
  * Handles API calls, caching, and error handling.
  */
-
 import axiosInstance from "../axiosInstance";
+import type { CafcStyle } from "../components/player/PlayerDataScore";
 
 // ========== Type Definitions ==========
 
@@ -30,8 +30,15 @@ export interface ClubMove {
   first_new_club_appearance: string | null;
 }
 
+/** The CAFC Style export cells: score, position (and role where there is a choice), GI score or N/A. */
+export const cafcStyleCells = (cafc?: CafcStyle | null): (string | number)[] =>
+  cafc
+    ? [cafc.value.toFixed(1), `${cafc.position}${cafc.roles > 1 ? ` · ${cafc.role}` : ""}`, cafc.gi ? cafc.gi.value.toFixed(1) : "N/A"]
+    : ["N/A", "N/A", "N/A"];
+
 export interface ListDataScore {
   kind: "career" | "ch_index";
+  cafc?: CafcStyle | null; // CAFC Style, as the profile shows it; null when the player has none
   value: number;
   band: number | null;
   band_name: string | null;
@@ -563,6 +570,9 @@ export const exportPlayersToCSV = (players: PlayerInList[], filename: string = "
     "Avg Score",
     "Data Score",
     "Data Score Type",
+    "CAFC Style",
+    "CAFC Style Role",
+    "CAFC Style with GI",
     "Reports",
     "Live Reports",
     "Video Reports",
@@ -580,6 +590,7 @@ export const exportPlayersToCSV = (players: PlayerInList[], filename: string = "
     player.avg_performance_score?.toFixed(1) || "N/A",
     player.data_score ? Math.round(player.data_score.value) : "N/A",
     player.data_score ? (player.data_score.kind === "career" ? "Career" : "CH index") : "N/A",
+    ...cafcStyleCells(player.data_score?.cafc),
     player.report_count,
     player.live_reports,
     player.video_reports,
