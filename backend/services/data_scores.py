@@ -456,7 +456,8 @@ class ScoreIndex:
         if status == GI_OK and not math.isnan(full):
             gi = {"value": _num(full), "delta": round(_num(full) - _num(core), 1)}
         minutes = self.numbers["min"][i]
-        return {"value": _num(core), "role": label, "position": self.words[self.text["position"][i]],
+        roles = len(self.cafc_roles.get(self.words[self.position_key[i]]) or [])
+        return {"value": _num(core), "role": label, "roles": roles, "position": self.words[self.text["position"][i]],
                 "season": pick, "min": None if math.isnan(minutes) else int(minutes),
                 "gi_status": status, "gi": gi}
 

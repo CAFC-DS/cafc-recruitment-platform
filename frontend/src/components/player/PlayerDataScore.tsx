@@ -31,6 +31,7 @@ interface DataScoreRow {
 export interface CafcStyle {
   value: number;
   role: string;
+  roles: number; // roles the position has in the Charlton brief; the role is named only when there is a choice
   position: string;
   season: string;
   min: number | null;
@@ -82,9 +83,12 @@ export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle }> = ({ cafc }) => (
             title={`${cafc.value.toFixed(1)}: style fit to the Charlton brief, 0–100, from IMPECT data. Not a quality score.`}>
         {Math.round(cafc.value)}
       </span>
+      <span className="data-score-band">
+        {cafc.position}{cafc.roles > 1 ? ` · ${cafc.role}` : ""}
+      </span>
       <GiMove cafc={cafc} />
       <span className="data-score-context">
-        {cafc.role} · {cafc.season}{cafc.min != null ? ` · ${cafc.min} min` : ""}
+        {cafc.roles > 1 ? `Best of ${cafc.roles} roles · ` : ""}{cafc.season}{cafc.min != null ? ` · ${cafc.min} min at ${cafc.position.toLowerCase()}` : ""}
       </span>
     </div>
   </div>

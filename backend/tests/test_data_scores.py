@@ -549,7 +549,7 @@ def cafc_scores(tmp_path, html):
 def test_cafc_style_is_the_best_role_of_the_headline_season_across_positions(tmp_path):
     cafc = cafc_scores(tmp_path, cafc_page(CAFC_ROWS, CAFC_ROLES)).for_player(7)["cafc"]
     # CF In Behind 74.5 beats CF Target 61.2 and his 400 minutes at CB (71); 24/25's 95 is an older season
-    assert cafc == {"value": 74.5, "role": "CF In Behind", "position": "STRIKER", "season": "25/26", "min": 2500,
+    assert cafc == {"value": 74.5, "role": "CF In Behind", "roles": 2, "position": "STRIKER", "season": "25/26", "min": 2500,
                     "gi_status": "ok", "gi": {"value": 69.0, "delta": -5.5}}
 
 
@@ -564,7 +564,7 @@ def test_cafc_style_gi_goes_up_stays_level_or_is_left_out():
 
 def test_cafc_style_falls_back_to_the_latest_season_that_has_one():
     no_gi = parse_page(cafc_page(CAFC_ROWS, CAFC_ROLES)).cafc_style(12, "25/26")
-    assert no_gi == {"value": 66.0, "role": "CB", "position": "CB", "season": "24/25", "min": 1500,
+    assert no_gi == {"value": 66.0, "role": "CB", "roles": 1, "position": "CB", "season": "24/25", "min": 1500,
                      "gi_status": "no_skillcorner", "gi": None}
 
 
