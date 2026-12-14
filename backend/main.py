@@ -12191,6 +12191,43 @@ def select_metric_season(available_pairs, competition=None, season=None):
     )
 
 
+def _season_end(season) -> tuple:
+    """Rough end of a season label: "2026" ends late 2026, "26/27" mid-2027.
+    Only a tie-break for seasons without match dates."""
+    text = str(season or "")
+    match = re.fullmatch(r"(\d{2}|\d{4})/(\d{2}|\d{4})", text)
+    if match:
+        return (2000 + int(match.group(2)) % 100, 6)
+    if re.fullmatch(r"\d{4}", text):
+        return (int(text), 11)
+    return (0, 0)
+
+
+def order_position_pairs(rows):
+    """Competition-seasons for the pitch map, the default first.
+
+    `rows` are (competition, season, seconds, last_match_datetime). The latest
+    season is the one holding the player's most recent match (labels mix
+    calendar "2026" and split "26/27" seasons, so they cannot be sorted as
+    text); within it, the competition with the most minutes comes first.
+    Older seasons follow, most recent first, each by minutes.
+    """
+    seasons = {}
+    for competition, season, seconds, last_match in rows:
+        current = seasons.get(season)
+        if last_match is not None and (current is None or last_match > current):
+            seasons[season] = last_match
+        else:
+            seasons.setdefault(season, current)
+    def season_key(season):
+        last = seasons.get(season)
+        return (last is not None, last.isoformat() if hasattr(last, "isoformat") else str(last or ""), _season_end(season))
+    ranked = sorted(seasons, key=season_key, reverse=True)
+    rank = {season: index for index, season in enumerate(ranked)}
+    ordered = sorted(rows, key=lambda row: (rank[row[1]], -float(row[2] or 0), str(row[0])))
+    return [{"competition": row[0], "season": row[1]} for row in ordered]
+
+
 PITCH_CENTRAL_POSITIONS = {
     "CENTRAL_DEFENDER", "DEFENSE_MIDFIELD", "CENTRAL_MIDFIELD",
     "ATTACKING_MIDFIELD", "CENTER_FORWARD",
@@ -12412,23 +12449,37 @@ def get_player_position_history(
             return {"available": False, "message": "Position history is unavailable for this player.", "filters": {"available": []}, "positions": [], "heatmap": None}
 
         source_player_id = int(player_data[0])
+        # Minutes per competition-season (event spans per period) and the date
+        # of the player's last match in it, to open on the latest season.
         cursor.execute(
             """
-            SELECT DISTINCT i."COMPETITION.NAME", i.SEASON
-            FROM CAFC_DB.IMPECT_RAW.EVENTS e
-            JOIN CAFC_DB.IMPECT_RAW.ITERATIONS i ON i.ID = e.ITERATION_ID
-            WHERE e.PLAYER_ID = %s AND e.PLAYER_POSITION IS NOT NULL
-            ORDER BY i.SEASON DESC, i."COMPETITION.NAME"
+            WITH spans AS (
+                SELECT i."COMPETITION.NAME" AS comp, i.SEASON AS season, e.MATCH_ID AS match_id,
+                       MAX(e.GAME_TIME_IN_SEC) - MIN(e.GAME_TIME_IN_SEC) AS span
+                FROM CAFC_DB.IMPECT_RAW.EVENTS e
+                JOIN CAFC_DB.IMPECT_RAW.ITERATIONS i ON i.ID = e.ITERATION_ID
+                WHERE e.PLAYER_ID = %s AND e.PLAYER_POSITION IS NOT NULL
+                GROUP BY 1, 2, 3, e.PERIOD_ID
+            ), matches AS (
+                SELECT comp, season, match_id, SUM(span) AS seconds FROM spans GROUP BY 1, 2, 3
+            )
+            SELECT m.comp, m.season, SUM(m.seconds), MAX(mi.MATCH_DATETIME)
+            FROM matches m
+            LEFT JOIN (
+                SELECT MATCH_ID, MAX(MATCH_DATETIME) AS MATCH_DATETIME
+                FROM CAFC_DB.IMPECT_RAW.MATCH_INFO GROUP BY 1
+            ) mi ON mi.MATCH_ID = m.match_id
+            GROUP BY 1, 2
             """,
             (source_player_id,),
         )
-        available_pairs = [{"competition": row[0], "season": row[1]} for row in cursor.fetchall()]
+        available_pairs = order_position_pairs(cursor.fetchall())
         if not available_pairs:
             return {"available": False, "message": "No position history is available.", "filters": {"available": []}, "positions": [], "heatmap": None}
 
         selected = select_metric_season(available_pairs, competition, season)
         competition, season = selected["competition"], selected["season"]
-        cache_key = f"player_position_history_v5_{source_player_id}_{competition}_{season}"
+        cache_key = f"player_position_history_v6_{source_player_id}_{competition}_{season}"
         cached = get_cache(cache_key)
         if cached is not None:
             return cached
