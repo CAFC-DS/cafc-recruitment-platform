@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { OverlayTrigger, Popover } from "react-bootstrap";
 import axiosInstance from "../../axiosInstance";
 import { useTheme } from "../../contexts/ThemeContext";
-import { getDataScoreBandStyle } from "../../utils/colorUtils";
+import { cafcStyleFit, getCafcStyleStyle, getDataScoreBandStyle } from "../../utils/colorUtils";
 import "./PlayerDataScore.css";
 
 interface DataScoreRow {
@@ -27,12 +27,25 @@ interface DataScoreRow {
   rel_band_name: string | null;
 }
 
+/** Style fit to the Charlton brief (0–100), the player's best role. gi: the same role with SkillCorner game intelligence. */
+export interface CafcStyle {
+  value: number;
+  role: string;
+  roles: number; // roles the position has in the Charlton brief; the role is named only when there is a choice
+  position: string;
+  season: string;
+  min: number | null;
+  gi_status: string | null;
+  gi: { value: number; delta: number } | null;
+}
+
 interface DataScoreResponse {
   available: boolean;
   message: string | null;
   run: { run_id: string; built_at: string | null } | null;
   headline: DataScoreRow | null;
   rows: DataScoreRow[];
+  cafc?: CafcStyle | null;
 }
 
 const fmt = (v: number | null, decimals = 0) => (v == null ? "—" : decimals > 0 ? v.toFixed(decimals) : String(Math.round(v)));
@@ -44,6 +57,43 @@ export const DataScoreBox: React.FC<{ value: number | null; band: number | null;
     <span className={`data-score-box data-score-box-${size}`} style={getDataScoreBandStyle(band, theme.isDark)}>
       {fmt(value, decimals)}
     </span>
+  );
+};
+
+/** Which way game intelligence moves the score: an arrow, or "=" when it leaves it where it is. */
+const GiMove: React.FC<{ cafc: CafcStyle }> = ({ cafc }) => {
+  if (!cafc.gi) return null;
+  const { value, delta } = cafc.gi;
+  const dir = delta > 0 ? "up" : delta < 0 ? "down" : "level";
+  const change = delta === 0 ? "no change" : `${delta > 0 ? "+" : "−"}${Math.abs(delta).toFixed(1)}`;
+  const title = `With SkillCorner game intelligence: ${value.toFixed(1)} (${change}). The score shown is IMPECT only.`;
+  return (
+    <span className={`cafc-gi cafc-gi-${dir}`} title={title} aria-label={title}>
+      {dir === "up" ? "▲" : dir === "down" ? "▼" : "="} GI {Math.round(value)}
+    </span>
+  );
+};
+
+/** CAFC Style on the profile header: style fit to the Charlton brief (0–100), not quality, so its own colours. */
+export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle }> = ({ cafc }) => {
+  const { theme } = useTheme();
+  return (
+  <div className="info-row">
+    <span className="info-label">CAFC Style</span>
+    <div className="d-flex align-items-center gap-2 flex-wrap">
+      <span className="data-score-box data-score-box-md" style={getCafcStyleStyle(cafc.value, theme.isDark)}
+            title={`${cafc.value.toFixed(1)} (${cafcStyleFit(cafc.value).toLowerCase()}): style fit to the Charlton brief, 0–100, from IMPECT data; 60 or more fits the brief. Not a quality score.`}>
+        {Math.round(cafc.value)}
+      </span>
+      <span className="data-score-band">
+        {cafc.position}{cafc.roles > 1 ? ` · ${cafc.role}` : ""}
+      </span>
+      <GiMove cafc={cafc} />
+      <span className="data-score-context">
+        {cafc.roles > 1 ? `Best of ${cafc.roles} roles · ` : ""}{cafc.season}{cafc.min != null ? ` · ${cafc.min} min at ${cafc.position.toLowerCase()}` : ""}
+      </span>
+    </div>
+  </div>
   );
 };
 
@@ -98,6 +148,7 @@ const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
   );
 
   return (
+    <>
     <div className="info-row">
       <span className="info-label">Data Score</span>
       <div className="d-flex align-items-center gap-2 flex-wrap">
@@ -123,6 +174,8 @@ const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
         </OverlayTrigger>
       </div>
     </div>
+    {data!.cafc && <PlayerCafcStyle cafc={data!.cafc} />}
+    </>
   );
 };
 

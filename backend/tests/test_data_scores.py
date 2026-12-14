@@ -507,3 +507,67 @@ def test_a_league_too_small_even_over_three_seasons_has_no_box_but_says_how_many
     own = row["reference"]["own"]
     assert (own["missing"], own["n"], own["season"]) == (True, 16, "21/22–23/24")
     assert all(c["own"] is None for c in row["categories"])
+
+
+# CAFC Style: the page's optional cafcCore / cafcFull / cafcFullStatus columns, roles named in d-meta cafc.
+CAFC_COLUMNS = COLUMNS + ["cafcCore", "cafcFull", "cafcFullStatus"]
+
+
+def cafc_page(positions, roles):
+    meta = {"columns": CAFC_COLUMNS, "positions": {p: {"label": p.upper()} for p in positions},
+            "cafc": {p: [{"role": label.lower(), "label": label} for label in labels] for p, labels in roles.items()}}
+    body = [blob("meta", meta)]
+    for p, rows in positions.items():
+        body.append(blob(p, [[r[i] for r in rows] for i in range(len(CAFC_COLUMNS))]))
+    return "<html>" + "".join(body) + "</html>"
+
+
+def base(pid, season, minutes, t):
+    return [pid, "A", "Club A", "Championship", season, 25, minutes, 105.0, 100, 110, 104, 98, 110, t, 104.0, 2]
+
+
+CAFC_ROWS = {
+    "striker": [base(7, "25/26", 2500, 2026.0) + [[61.24, 74.5], [70.0, 69.0], "ok"],    # best role CF In Behind, GI down
+                base(7, "24/25", 3000, 2025.0) + [[90.0, 95.0], [99.0, 99.0], "ok"],     # older season: ignored
+                base(8, "25/26", 2000, 2026.0) + [[55.0, 40.0], [62.3, 41.0], "ok"],     # GI up
+                base(9, "25/26", 2000, 2026.0) + [[50.0, None], [50.0, None], "ok"],     # GI equal
+                base(10, "25/26", 2000, 2026.0) + [[48.0, 47.0], [80.0, 80.0], "partial"],  # under 450 GI minutes: no GI
+                base(11, "25/26", 2000, 2026.0) + [None, None, None],                    # no CAFC Style row
+                base(12, "25/26", 2000, 2026.0) + [None, None, None]],
+    "cb": [base(12, "24/25", 1500, 2025.0) + [[66.0], [None], "no_skillcorner"],        # only an older season has one
+           base(7, "25/26", 400, 2026.0) + [[71.0], [90.0], "no_skillcorner"]],        # another position, same season
+}
+CAFC_ROLES = {"striker": ["CF Target", "CF In Behind"], "cb": ["CB"]}
+
+
+def cafc_scores(tmp_path, html):
+    source = tmp_path / "cafc_scout.html"
+    source.write_text(html)
+    return DataScores(env={"DATA_SCORES_FILE": str(source)})
+
+
+def test_cafc_style_is_the_best_role_of_the_headline_season_across_positions(tmp_path):
+    cafc = cafc_scores(tmp_path, cafc_page(CAFC_ROWS, CAFC_ROLES)).for_player(7)["cafc"]
+    # CF In Behind 74.5 beats CF Target 61.2 and his 400 minutes at CB (71); 24/25's 95 is an older season
+    assert cafc == {"value": 74.5, "role": "CF In Behind", "roles": 2, "position": "STRIKER", "season": "25/26", "min": 2500,
+                    "gi_status": "ok", "gi": {"value": 69.0, "delta": -5.5}}
+
+
+def test_cafc_style_gi_goes_up_stays_level_or_is_left_out():
+    index = parse_page(cafc_page(CAFC_ROWS, CAFC_ROLES))
+    assert index.cafc_style(8, "25/26")["gi"] == {"value": 62.3, "delta": 7.3}  # GI for the role shown, CF Target
+    assert index.cafc_style(9, "25/26")["gi"] == {"value": 50.0, "delta": 0.0}
+    partial = index.cafc_style(10, "25/26")
+    assert partial["value"] == 48.0 and partial["gi_status"] == "partial" and partial["gi"] is None
+    assert index.cafc_style(11, "25/26") is None
+
+
+def test_cafc_style_falls_back_to_the_latest_season_that_has_one():
+    no_gi = parse_page(cafc_page(CAFC_ROWS, CAFC_ROLES)).cafc_style(12, "25/26")
+    assert no_gi == {"value": 66.0, "role": "CB", "roles": 1, "position": "CB", "season": "24/25", "min": 1500,
+                     "gi_status": "no_skillcorner", "gi": None}
+
+
+def test_a_page_without_cafc_style_still_loads(tmp_path):
+    result = cafc_scores(tmp_path, page(ROWS)).for_player(7)
+    assert result["available"] and result["cafc"] is None
