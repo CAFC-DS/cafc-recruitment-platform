@@ -38,7 +38,7 @@ export const cafcStyleCells = (cafc?: CafcStyle | null): (string | number)[] =>
 
 export interface ListDataScore {
   kind: "career" | "ch_index";
-  cafc?: CafcStyle | null; // CAFC Style, as the profile shows it; null when the player has none
+  cafc?: CafcStyle | null; // CAFC Style Score, as the profile shows it; null when the player has none
   value: number;
   band: number | null;
   band_name: string | null;
@@ -574,9 +574,9 @@ export const exportPlayersToCSV = (players: PlayerInList[], filename: string = "
     "Avg Score",
     "Data Score",
     "Data Score Type",
-    "CAFC Style",
+    "CAFC Style Score",
     "CAFC Style Role",
-    "CAFC Style with GI",
+    "CAFC Style Score with GI",
     "Reports",
     "Live Reports",
     "Video Reports",

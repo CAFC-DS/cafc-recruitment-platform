@@ -16,7 +16,7 @@ test("the box takes the profile's blue step, the arrow GI's direction, the hover
   expect(screen.getByText("▼")).toHaveClass("cafc-gi-down");
   fireEvent.mouseOver(box);
   const tip = await screen.findByRole("tooltip");
-  expect(tip).toHaveTextContent("CAFC Style 74.5 · Fits the brief");
+  expect(tip).toHaveTextContent("CAFC Style Score 74.5 · Fits the brief");
   expect(tip).toHaveTextContent("Striker · CF In Behind (best of 2 roles)");
   expect(tip).toHaveTextContent("With SkillCorner GI: 69.0 (−5.5)");
 });
@@ -31,7 +31,7 @@ test("level GI shows =, no GI shows no arrow", () => {
 
 test("no CAFC Style score: a dash, or nothing where the cell hides empties", () => {
   const { container, unmount } = render(<ListCafcStyle cafc={null} />);
-  expect(screen.getByTitle("No CAFC Style score")).toHaveTextContent("—");
+  expect(screen.getByTitle("No CAFC Style Score")).toHaveTextContent("—");
   unmount();
   const hidden = render(<ListCafcStyle cafc={undefined} hideEmpty />);
   expect(hidden.container).toBeEmptyDOMElement();

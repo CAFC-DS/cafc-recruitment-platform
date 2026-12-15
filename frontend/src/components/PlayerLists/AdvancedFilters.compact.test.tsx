@@ -98,16 +98,16 @@ test('the score ranges accept decimals and a data score, and show as removable f
 test('the CAFC Style range sits with the scores on its 0–100 scale and shows as a removable filter', () => {
   const onFilterChange = jest.fn();
   const { unmount } = render(<AdvancedFilters {...props} onFilterChange={onFilterChange} showFilters filters={{...filters, minStyleScore:'60', maxStyleScore:'85'}} />);
-  expect(screen.getByLabelText('Minimum cafc style')).toHaveValue(60);
-  expect(screen.getByLabelText('Minimum cafc style')).toHaveAttribute('min','0');
-  expect(screen.getByLabelText('Maximum cafc style')).toHaveAttribute('max','100');
+  expect(screen.getByLabelText('Minimum cafc style score')).toHaveValue(60);
+  expect(screen.getByLabelText('Minimum cafc style score')).toHaveAttribute('min','0');
+  expect(screen.getByLabelText('Maximum cafc style score')).toHaveAttribute('max','100');
   expect(screen.getByRole('button', {name:'Filters (1)'})).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', {name:'Remove filter CAFC Style 60–85'}));
+  fireEvent.click(screen.getByRole('button', {name:'Remove filter CAFC Style Score 60–85'}));
   expect(onFilterChange).toHaveBeenCalledWith({minStyleScore:'', maxStyleScore:''});
   unmount();
   const apply = jest.fn();
   render(<AdvancedFilters {...props} onFilterChange={apply} />);
-  fireEvent.change(screen.getByLabelText('Maximum cafc style'), {target:{value:'40'}});
+  fireEvent.change(screen.getByLabelText('Maximum cafc style score'), {target:{value:'40'}});
   fireEvent.click(screen.getByRole('button', {name:'Apply filters'}));
   expect(apply).toHaveBeenCalledWith({...filters, maxStyleScore:'40'});
 });
@@ -115,6 +115,6 @@ test('the CAFC Style range sits with the scores on its 0–100 scale and shows a
 test('the full filter panel has the CAFC Style range beside the data score', () => {
   const onFilterChange = jest.fn();
   render(<AdvancedFilters {...props} compact={false} onFilterChange={onFilterChange} />);
-  expect(screen.getByText('CAFC Style')).toBeInTheDocument();
-  expect(screen.getByLabelText('Minimum cafc style')).toHaveAttribute('max','100');
+  expect(screen.getByText('CAFC Style Score')).toBeInTheDocument();
+  expect(screen.getByLabelText('Minimum cafc style score')).toHaveAttribute('max','100');
 });
