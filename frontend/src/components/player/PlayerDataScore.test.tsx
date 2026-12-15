@@ -26,7 +26,8 @@ test("shows the career score in the scout app's band colour", async () => {
   expect(get).toHaveBeenCalledWith("/players/external_7/data-scores");
   expect(box).toHaveStyle({ backgroundColor: "#0B4A3B", color: "#FFFFFF" });
   expect(screen.getByText("Elite")).toBeInTheDocument();
-  expect(screen.getByText("Career · Centre-back · 3 seasons")).toBeInTheDocument();
+  expect(screen.getByText("Career Data Score")).toBeInTheDocument();
+  expect(screen.getByText("Centre-back · 3 seasons")).toBeInTheDocument();
 });
 
 test("uses the dark palette and the outlined squad-level box", async () => {
@@ -46,6 +47,8 @@ test("falls back to the CH index when there is no career score", async () => {
   expect((await screen.findAllByText("110"))[0]).toHaveStyle({ backgroundColor: "#2A7360", color: "#FFFFFF" });
   expect(screen.getByText("Strong starter")).toBeInTheDocument();
   expect(screen.getByText("CH index · Centre-back · 25/26 · 3000 min")).toBeInTheDocument();
+  expect(screen.getByText("Data Score")).toBeInTheDocument(); // a season's CH index is not a career score
+  expect(screen.queryByText("Career Data Score")).not.toBeInTheDocument();
 });
 
 test("renders nothing when there is no score or the request is refused", async () => {
@@ -93,7 +96,7 @@ test("an arrow shows which way game intelligence moves the score", async () => {
 test("no CAFC Style row when the player has no CAFC Style score", async () => {
   get.mockResolvedValue({ data: withCafc(null) });
   render(<PlayerDataScore playerId="external_7" />);
-  expect(await screen.findByText("Data Score")).toBeInTheDocument();
+  expect(await screen.findByText("Career Data Score")).toBeInTheDocument();
   expect(screen.queryByText("CAFC Style")).not.toBeInTheDocument();
 });
 
@@ -135,7 +138,7 @@ test("other positions say the season, that it is secondary, its share, CH and st
   get.mockResolvedValue({ data: { ...response(row(101, 3, "Starter")), other_positions: [secondary], history: [seasonRow({}), secondary] } });
   render(<PlayerDataScore playerId="external_68313" />);
   const line = await screen.findByTestId("other-position");
-  expect(line).toHaveTextContent("Full-back / wing-back2026 · secondary (26%, 698 min)CH117.3Style80▲ 81");
+  expect(line).toHaveTextContent("Full-back / wing-backCH117.3Style80▲ 812026 · secondary (26%, 698 min)");
   expect(screen.getByText("Other positions")).toBeInTheDocument();
 });
 

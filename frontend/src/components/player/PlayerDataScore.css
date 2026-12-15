@@ -102,3 +102,24 @@
   --bs-popover-max-width: 600px;
   max-width: 600px;
 }
+
+/* Each score: box, label and GI on one line; its grey detail and ⓘ underneath. */
+.score-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.score-main {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.score-sub {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  line-height: 1.25;
+}
+.score-sub .info-icon { font-size: 0.8rem; }

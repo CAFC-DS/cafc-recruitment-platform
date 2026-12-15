@@ -114,15 +114,11 @@ export const OtherPositions: React.FC<{ rows: SeasonPosition[] }> = ({ rows }) =
   return (
     <div className="info-row">
       <span className="info-label">Other positions</span>
-      <div className="d-flex flex-column gap-1">
+      <div className="d-flex flex-column gap-2">
         {rows.map((r) => (
-          <div key={`${r.season}-${r.position}`} className="d-flex align-items-center gap-2 flex-wrap other-position"
-               data-testid="other-position">
+          <div key={`${r.season}-${r.position}`} className="score-stack other-position" data-testid="other-position">
             <span className="data-score-band">{r.position}</span>
-            <span className="data-score-context">
-              {r.season} · secondary ({r.share != null ? `${Math.round(r.share)}%` : "—"}
-              {r.position_min != null ? `, ${r.position_min} min` : ""})
-            </span>
+            <div className="score-main text-nowrap">
             <span className="d-inline-flex align-items-center gap-1 text-nowrap">
               <span className="data-score-context">CH</span>
               <DataScoreBox value={r.ch} band={r.band} size="sm" decimals={1} />
@@ -137,6 +133,11 @@ export const OtherPositions: React.FC<{ rows: SeasonPosition[] }> = ({ rows }) =
                 <GiArrow gi={r.cafc.gi} />
               </span>
             )}
+            </div>
+            <div className="score-sub data-score-context">
+              {r.season} · secondary ({r.share != null ? `${Math.round(r.share)}%` : "—"}
+              {r.position_min != null ? `, ${r.position_min} min` : ""})
+            </div>
           </div>
         ))}
       </div>
@@ -203,7 +204,8 @@ export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle; history?: SeasonPositi
   return (
   <div className="info-row">
     <span className="info-label">CAFC Style</span>
-    <div className="d-flex align-items-center gap-2 flex-wrap">
+    <div className="score-stack">
+     <div className="score-main">
       <span className="data-score-box data-score-box-md" style={getCafcStyleStyle(cafc.value, theme.isDark)}
             title={`${cafc.value.toFixed(1)} (${cafcStyleFit(cafc.value).toLowerCase()}): style fit to the Charlton brief, 0–100, from IMPECT data; 60 or more fits the brief. Not a quality score.`}>
         {Math.round(cafc.value)}
@@ -212,14 +214,17 @@ export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle; history?: SeasonPositi
         {cafc.position}{cafc.roles > 1 ? ` · ${cafc.role}` : ""}
       </span>
       <GiMove cafc={cafc} />
+     </div>
+     <div className="score-sub">
       <span className="data-score-context">
         {cafc.roles > 1 ? `Best of ${cafc.roles} roles · ` : ""}{cafc.season}{cafc.min != null ? ` · ${cafc.min} min at ${cafc.position.toLowerCase()}` : ""}
       </span>
       {history.length > 0 && (
-        <OverlayTrigger placement="right" trigger={["hover", "focus"]} overlay={popover}>
+        <OverlayTrigger placement="bottom" trigger={["hover", "focus"]} overlay={popover}>
           <span className="info-icon" tabIndex={0} aria-label="Seasons and positions">ⓘ</span>
         </OverlayTrigger>
       )}
+     </div>
     </div>
   </div>
   );
@@ -278,28 +283,24 @@ const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
   return (
     <>
     <div className="info-row">
-      <span className="info-label">Data Score</span>
-      <div className="d-flex align-items-center gap-2 flex-wrap">
-        {hasCareer ? (
-          <>
-            <DataScoreBox value={head.rel} band={head.rel_band} />
-            <span className="data-score-band">{head.rel_band_name}</span>
-            <span className="data-score-context">
-              Career · {head.position}{head.relN != null ? ` · ${head.relN} season${head.relN === 1 ? "" : "s"}` : ""}
-            </span>
-          </>
-        ) : (
-          <>
-            <DataScoreBox value={head.ch} band={head.band} />
-            <span className="data-score-band">{head.band_name ?? "No current score"}</span>
-            <span className="data-score-context">
-              CH index · {head.position} · {head.season}{head.min != null ? ` · ${head.min} min` : ""}
-            </span>
-          </>
-        )}
-        <OverlayTrigger placement="right" trigger={["hover", "focus"]} overlay={popover}>
-          <span className="info-icon" tabIndex={0} aria-label="Data score detail">ⓘ</span>
-        </OverlayTrigger>
+      {/* No career score yet: the season's CH index stands in, so the label does not say Career. */}
+      <span className="info-label">{hasCareer ? "Career Data Score" : "Data Score"}</span>
+      <div className="score-stack">
+        <div className="score-main">
+          {hasCareer
+            ? <><DataScoreBox value={head.rel} band={head.rel_band} /><span className="data-score-band">{head.rel_band_name}</span></>
+            : <><DataScoreBox value={head.ch} band={head.band} /><span className="data-score-band">{head.band_name ?? "No current score"}</span></>}
+        </div>
+        <div className="score-sub">
+          <span className="data-score-context">
+            {hasCareer
+              ? <>{head.position}{head.relN != null ? ` · ${head.relN} season${head.relN === 1 ? "" : "s"}` : ""}</>
+              : <>CH index · {head.position} · {head.season}{head.min != null ? ` · ${head.min} min` : ""}</>}
+          </span>
+          <OverlayTrigger placement="bottom" trigger={["hover", "focus"]} overlay={popover}>
+            <span className="info-icon" tabIndex={0} aria-label="Data score detail">ⓘ</span>
+          </OverlayTrigger>
+        </div>
       </div>
     </div>
     {data!.cafc && <PlayerCafcStyle cafc={data!.cafc} history={data!.history ?? []} />}
