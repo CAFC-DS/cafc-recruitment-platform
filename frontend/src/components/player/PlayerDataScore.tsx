@@ -123,17 +123,19 @@ export const OtherPositions: React.FC<{ rows: SeasonPosition[] }> = ({ rows }) =
               {r.season} · secondary ({r.share != null ? `${Math.round(r.share)}%` : "—"}
               {r.position_min != null ? `, ${r.position_min} min` : ""})
             </span>
-            <span className="data-score-context">CH</span>
-            <DataScoreBox value={r.ch} band={r.band} size="sm" decimals={1} />
+            <span className="d-inline-flex align-items-center gap-1 text-nowrap">
+              <span className="data-score-context">CH</span>
+              <DataScoreBox value={r.ch} band={r.band} size="sm" decimals={1} />
+            </span>
             {r.cafc && (
-              <>
+              <span className="d-inline-flex align-items-center gap-1 text-nowrap">
                 <span className="data-score-context">Style</span>
                 <span className="data-score-box data-score-box-sm" style={getCafcStyleStyle(r.cafc.value, theme.isDark)}
                       title={`${r.cafc.value.toFixed(1)} (${cafcStyleFit(r.cafc.value).toLowerCase()}) as ${r.cafc.role}`}>
                   {Math.round(r.cafc.value)}
                 </span>
                 <GiArrow gi={r.cafc.gi} />
-              </>
+              </span>
             )}
           </div>
         ))}
@@ -187,7 +189,7 @@ export const SeasonsPositionsTable: React.FC<{ rows: SeasonPosition[] }> = ({ ro
 export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle; history?: SeasonPosition[] }> = ({ cafc, history = [] }) => {
   const { theme } = useTheme();
   const popover = (
-    <Popover id="cafc-style-popover" className="data-score-popover">
+    <Popover id="cafc-style-popover" className="data-score-popover cafc-history-popover">
       <Popover.Body>
         <div className="data-score-popover-note">
           Every season and position with a score, newest first. Secondary: a position he played 10%+ of his events at
