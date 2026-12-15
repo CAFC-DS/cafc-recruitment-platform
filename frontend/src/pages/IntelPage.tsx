@@ -1,3 +1,4 @@
+import IntelCardFacts from "../components/IntelCardFacts";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   Container,
@@ -926,36 +927,7 @@ const IntelPage: React.FC = () => {
 
                           <Row className="align-items-center">
                             <Col xs={6}>
-                              <div>
-                                <small
-                                  className="text-muted d-block mb-1"
-                                  style={{ fontSize: "0.75rem", lineHeight: "1.2" }}
-                                >
-                                  <span className="fw-semibold">
-                                    {isReferenceForm(report) ? "Relationship:" : "Deal Types:"}
-                                  </span>{" "}
-                                  {isReferenceForm(report)
-                                    ? report.relationship_to_player?.length
-                                      ? report.relationship_to_player.join(", ")
-                                      : "—"
-                                    : hasRecommendation(report)
-                                      ? formatDealTypes(report.potential_deal_types)
-                                      : "—"}
-                                </small>
-                                <small
-                                  className="text-muted d-block"
-                                  style={{ fontSize: "0.75rem", lineHeight: "1.2" }}
-                                >
-                                  <span className="fw-semibold">
-                                    {isReferenceForm(report) ? "Length:" : "Contract Expiry:"}
-                                  </span>{" "}
-                                  {isReferenceForm(report)
-                                    ? report.length_of_relationship || "—"
-                                    : hasRecommendation(report) && report.confirmed_contract_expiry
-                                      ? new Date(report.confirmed_contract_expiry).toLocaleDateString("en-GB")
-                                      : "—"}
-                                </small>
-                              </div>
+                              <IntelCardFacts report={report} referenceDetails />
                             </Col>
 
                             <Col xs={6} className="text-end">

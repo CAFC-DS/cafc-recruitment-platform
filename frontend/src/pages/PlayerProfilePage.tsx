@@ -1,3 +1,4 @@
+import IntelCardFacts from "../components/IntelCardFacts";
 import React, { useState, useEffect, useMemo, lazy, Suspense } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
@@ -3115,24 +3116,7 @@ const PlayerProfilePage: React.FC = () => {
 
                                   <Row className="align-items-center">
                                     <Col xs={6}>
-                                      <div>
-                                        <small
-                                          className="text-muted d-block mb-1"
-                                          style={{ fontSize: "0.75rem", lineHeight: "1.2" }}
-                                        >
-                                          <span className="fw-semibold">Deal Types:</span>{" "}
-                                          {isGeneralNoteIntel(intel) ? "—" : formatDealTypes(intel.potential_deal_types)}
-                                        </small>
-                                        <small
-                                          className="text-muted d-block"
-                                          style={{ fontSize: "0.75rem", lineHeight: "1.2" }}
-                                        >
-                                          <span className="fw-semibold">Contract Expiry:</span>{" "}
-                                          {!isGeneralNoteIntel(intel) && intel.confirmed_contract_expiry
-                                            ? new Date(intel.confirmed_contract_expiry).toLocaleDateString("en-GB")
-                                            : "—"}
-                                        </small>
-                                      </div>
+                                      <IntelCardFacts report={intel} />
                                     </Col>
 
                                     <Col xs={6} className="text-end">
