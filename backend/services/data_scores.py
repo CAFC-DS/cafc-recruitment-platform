@@ -157,6 +157,10 @@ class ScoreIndex:
         self.cafc_full = array("f")
         self.cafc_status = array("I")  # code of cafcFullStatus ("" when missing)
         self.cafc_roles = {}  # d-meta cafc: position key -> [role label] in cafcCore order
+        # Secondary positions (d-secondary_<pos>): a position he played 10%+ of his events at with 400+ minutes there,
+        # scored but kept out of every pool. Held apart from the rows above so nothing that reads by_player (the
+        # headline, the list score, the technical tab, similar players, references) can ever pick one up.
+        self.secondary = {}  # player -> [row dict]
 
     def _code(self, word):
         if word not in self.codes:
@@ -461,6 +465,42 @@ class ScoreIndex:
                 "season": pick, "min": None if math.isnan(minutes) else int(minutes),
                 "gi_status": status, "gi": gi}
 
+    def best_role(self, position_key, cores, fulls, status):
+        """{value, role, roles, gi} for the highest IMPECT-only score among a row's roles, or None."""
+        labels = self.cafc_roles.get(position_key) or []
+        scored = [(r, cores[r]) for r in range(min(len(labels), len(cores))) if cores[r] is not None and not math.isnan(cores[r])]
+        if not scored:
+            return None
+        r, core = max(scored, key=lambda c: c[1])
+        full = fulls[r] if r < len(fulls) else None
+        gi = None
+        if status == GI_OK and full is not None and not math.isnan(full):
+            gi = {"value": _num(full), "delta": round(_num(full) - _num(core), 1)}
+        return {"value": _num(core), "role": labels[r], "roles": len(labels), "gi": gi}
+
+    def history(self, player_id):
+        """Every season and position he has a score at, own positions and secondary ones, newest first."""
+        out = []
+        for i in self.by_player.get(player_id, ()):
+            key = self.words[self.position_key[i]]
+            cores = [self.cafc_core[i * MAX_ROLES + r] for r in range(MAX_ROLES)]
+            fulls = [self.cafc_full[i * MAX_ROLES + r] for r in range(MAX_ROLES)]
+            minutes, ch = self.numbers["min"][i], self.numbers["ch"][i]
+            out.append({
+                "season": self.words[self.text["season"][i]], "t": self.numbers["t"][i],
+                "league": self.words[self.text["league"][i]], "club": self.words[self.text["club"][i]],
+                "position": self.words[self.text["position"][i]], "kind": "primary",
+                "min": None if math.isnan(minutes) else int(minutes), "share": None, "position_min": None,
+                "ch": None if math.isnan(ch) else _num(ch),
+                "cafc": self.best_role(key, cores, fulls, self.words[self.cafc_status[i]] or None),
+            })
+        out.extend(dict(row) for row in self.secondary.get(player_id, ()))
+        for row in out:
+            row["band"] = band(row["ch"])
+            row["band_name"] = band_name(row["band"])
+        out.sort(key=lambda r: (-(r["t"] or 0), r["kind"] != "primary", -(r["position_min"] or r["min"] or 0)))
+        return out
+
     def __len__(self):
         return len(self.by_player)
 
@@ -518,6 +558,10 @@ def parse_page(html):
     index.profiles = {k: [{"name": p.get("name", ""), "desc": p.get("desc", "")} for p in v]
                       for k, v in (meta.get("profiles") or {}).items()}
     for position in meta["positions"]:  # one position at a time keeps the peak small
+        secondary = blobs.pop(f"secondary_{position}", None)
+        if secondary is not None and "sec" in columns:
+            label = meta["positions"].get(position, {}).get("label", position)
+            _add_secondary(index, position, label, _blob(secondary), columns)
         if position not in blobs:  # listed but not packaged, like goalkeepers
             continue
         cols = _blob(blobs.pop(position))
@@ -533,6 +577,24 @@ def parse_page(html):
             index.add(int(player_id), values)
         index.build_reference(start, len(index.numbers["t"]))
     return index
+
+
+def _add_secondary(index, position, label, cols, columns):
+    """Rows of a d-secondary_<pos> blob into index.secondary only (see ScoreIndex.secondary)."""
+    get = lambda k: cols[columns[k]] if k in columns else [None] * len(cols[columns["id"]])  # noqa: E731
+    ids, sec = cols[columns["id"]], cols[columns["sec"]]
+    seasons, ts, leagues, clubs, mins, chs = (get(k) for k in ("season", "t", "league", "club", "min", "ch"))
+    cores, fulls, statuses = (get(k) for k in CAFC_COLUMNS)
+    for i, player_id in enumerate(ids):
+        share, there = (sec[i] or [None, None])[:2]
+        nan_list = lambda v: [math.nan if x is None else float(x) for x in (v or [])]  # noqa: E731
+        index.secondary.setdefault(int(player_id), []).append({
+            "season": seasons[i], "t": ts[i], "league": leagues[i], "club": clubs[i], "position": label,
+            "kind": "secondary", "min": None if mins[i] is None else int(mins[i]),
+            "share": share, "position_min": None if there is None else int(there),
+            "ch": None if chs[i] is None else _num(chs[i]),
+            "cafc": index.best_role(position, nan_list(cores[i]), nan_list(fulls[i]), statuses[i] or None),
+        })
 
 
 class DataScores:
@@ -598,8 +660,13 @@ class DataScores:
         if not rows:
             return {"available": False, "message": "No data score for this player.", "run": run, "headline": None, "rows": [],
                     "cafc": None}
+        history = index.history(int(impect_id))
         return {"available": True, "message": None, "run": run, "headline": rows[0], "rows": rows,
-                "cafc": index.cafc_style(int(impect_id), rows[0]["season"])}
+                "cafc": index.cafc_style(int(impect_id), rows[0]["season"]),
+                # secondary positions in the headline season, and every season x position (near misses are not in
+                # the packaged page, so they are not listed)
+                "other_positions": [r for r in history if r["kind"] == "secondary" and r["season"] == rows[0]["season"]],
+                "history": history}
 
     def technical_for_player(self, impect_id):
         """Every scored season x position for the technical data tab, headline first, with category and metric
