@@ -356,9 +356,9 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
               <Form.Group>
                 <Form.Label className="small fw-bold" title="Style fit to the Charlton brief, 0–100">CAFC Style Score</Form.Label>
                 <div className="range-inputs">
-                  <Form.Control size="sm" type="number" min={0} max={100} step={1} aria-label="Minimum cafc style" placeholder="Min" value={filters.minStyleScore} onChange={e => onFilterChange({ minStyleScore: e.target.value })} />
+                  <Form.Control size="sm" type="number" min={0} max={100} step={1} aria-label="Minimum cafc style score" placeholder="Min" value={filters.minStyleScore} onChange={e => onFilterChange({ minStyleScore: e.target.value })} />
                   <span className="range-separator">to</span>
-                  <Form.Control size="sm" type="number" min={0} max={100} step={1} aria-label="Maximum cafc style" placeholder="Max" value={filters.maxStyleScore} onChange={e => onFilterChange({ maxStyleScore: e.target.value })} />
+                  <Form.Control size="sm" type="number" min={0} max={100} step={1} aria-label="Maximum cafc style score" placeholder="Max" value={filters.maxStyleScore} onChange={e => onFilterChange({ maxStyleScore: e.target.value })} />
                 </div>
               </Form.Group>
             </Col>
