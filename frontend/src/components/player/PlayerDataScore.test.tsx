@@ -1,4 +1,5 @@
 import React from "react";
+import "@testing-library/jest-dom";
 import { render, screen, waitFor } from "@testing-library/react";
 import axiosInstance from "../../axiosInstance";
 import PlayerDataScore from "./PlayerDataScore";
@@ -118,4 +119,50 @@ test("CAFC Style has its own blue steps on the 0–100 scale, never the data sco
   get.mockResolvedValue({ data: withCafc({ ...cafc(null), value: 90 }) });
   render(<PlayerDataScore playerId="external_7" />);
   expect(await screen.findByText("90")).toHaveStyle({ backgroundColor: "#B5CCF0", color: "#0E1214" });
+});
+
+const seasonRow = (over: Record<string, unknown>) => ({
+  season: "2026", league: "Liga Profesional", club: "Club B", position: "Centre-back", kind: "primary", min: 2600,
+  share: null, position_min: null, ch: 101.0, band: 3, band_name: "Starter",
+  cafc: { value: 40.0, role: "CB", roles: 1, gi: null }, ...over,
+});
+const secondary = seasonRow({
+  position: "Full-back / wing-back", kind: "secondary", share: 26.4, position_min: 698, ch: 117.3, band: 5, band_name: "Elite",
+  cafc: { value: 79.5, role: "FB", roles: 1, gi: { value: 81.0, delta: 1.5 } },
+});
+
+test("other positions say the season, that it is secondary, its share, CH and style", async () => {
+  get.mockResolvedValue({ data: { ...response(row(101, 3, "Starter")), other_positions: [secondary], history: [seasonRow({}), secondary] } });
+  render(<PlayerDataScore playerId="external_68313" />);
+  const line = await screen.findByTestId("other-position");
+  expect(line).toHaveTextContent("Full-back / wing-back2026 · secondary (26%, 698 min)CH117.3Style80▲ 81");
+  expect(screen.getByText("Other positions")).toBeInTheDocument();
+});
+
+test("seasons & positions lists own and secondary rows, newest first, and folds long histories", async () => {
+  const history = [
+    seasonRow({ season: "26/27", position: "Defensive midfielder", min: 1386, ch: 103.7, cafc: { value: 16.5, role: "DM", roles: 1, gi: { value: 20.5, delta: 4.0 } } }),
+    seasonRow({ season: "25/26", position: "Attacking midfielder", min: 2953, ch: 109.1 }),
+    seasonRow({ season: "25/26", position: "Winger", kind: "secondary", share: 15.5, position_min: 572, ch: 106.6, cafc: null }),
+    seasonRow({ season: "24/25" }), seasonRow({ season: "23/24" }), seasonRow({ season: "22/23" }),
+  ];
+  get.mockResolvedValue({ data: { ...response(row(103.7, 3, "Starter")), other_positions: [], history } });
+  render(<PlayerDataScore playerId="external_67813" />);
+  await screen.findByText("Seasons & positions");
+  expect(screen.queryByText("Other positions")).not.toBeInTheDocument();
+  const rows = () => document.querySelectorAll(".seasons-positions-table tbody tr");
+  expect(rows()).toHaveLength(5);
+  expect(rows()[0]).toHaveTextContent("26/27Defensive midfielderClub B1386103.717▲ 21");
+  expect(rows()[2]).toHaveTextContent("25/26Winger secondary 16%Club B572106.6—");
+  expect(rows()[2]).toHaveClass("is-secondary");
+  screen.getByRole("button", { name: "Show all 6" }).click();
+  await waitFor(() => expect(rows()).toHaveLength(6));
+});
+
+test("an older response without history shows neither section", async () => {
+  get.mockResolvedValue({ data: response(row(101, 3, "Starter")) });
+  render(<PlayerDataScore playerId="external_1" />);
+  await screen.findAllByText("101");
+  expect(screen.queryByText("Seasons & positions")).not.toBeInTheDocument();
+  expect(screen.queryByText("Other positions")).not.toBeInTheDocument();
 });

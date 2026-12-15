@@ -578,3 +578,74 @@ def test_list_score_carries_the_cafc_style_score_the_profile_shows(tmp_path):
     assert scores.list_score(7)["cafc"] == scores.for_player(7)["cafc"]
     assert scores.list_score(7)["cafc"]["role"] == "CF In Behind"
     assert scores.list_score(11)["cafc"] is None
+
+
+SEC_COLUMNS = CAFC_COLUMNS + ["sec"]
+
+
+def secondary_page(own, secondary, roles):
+    """A page with d-<pos> rows (sec null) and d-secondary_<pos> rows (sec = [share %, minutes there])."""
+    meta = {"columns": SEC_COLUMNS, "positions": {p: {"label": p.upper()} for p in set(own) | set(secondary)},
+            "cafc": {p: [{"role": label.lower(), "label": label} for label in labels] for p, labels in roles.items()}}
+    body = [blob("meta", meta)]
+    for prefix, tables in (("", own), ("secondary_", secondary)):
+        for p, rows in tables.items():
+            body.append(blob(prefix + p, [[r[i] for r in rows] for i in range(len(SEC_COLUMNS))]))
+    return "<html>" + "".join(body) + "</html>"
+
+
+def sec_row(pid, season, minutes, t, ch, core, full, status, sec=None):
+    row = base(pid, season, minutes, t)
+    row[7] = ch
+    return row + [core, full, status, sec]
+
+
+SEC_OWN = {
+    "cb": [sec_row(5, "2026", 2600, 2026.5, 101.0, [40.0], [None], "no_skillcorner"),
+           sec_row(5, "2025", 2400, 2025.5, 99.0, [35.0], [None], "no_skillcorner")],
+    "dm": [sec_row(6, "26/27", 1386, 2027.0, 103.7, [16.5], [20.5], "ok"),
+           sec_row(6, "25/26", 2953, 2026.0, 109.1, [12.0], [None], "no_skillcorner")],
+}
+SEC_SECONDARY = {
+    # a huge CH index and many minutes: the headline must still be his own position
+    "fbwb": [sec_row(5, "2026", 2600, 2026.5, 117.3, [79.5], [81.0], "ok", [26.4, 698])],
+    "winger": [sec_row(6, "25/26", 2953, 2026.0, 106.6, [25.0], [None], "no_skillcorner", [15.5, 572])],
+}
+SEC_ROLES = {"cb": ["CB"], "dm": ["DM"], "fbwb": ["FB"], "winger": ["Winger"]}
+
+
+def test_secondary_rows_never_reach_the_headline_list_score_or_style(tmp_path):
+    scores = cafc_scores(tmp_path, secondary_page(SEC_OWN, SEC_SECONDARY, SEC_ROLES))
+    out = scores.for_player(5)
+    assert (out["headline"]["position"], out["headline"]["ch"]) == ("CB", 101.0)
+    assert [r["position"] for r in out["rows"]] == ["CB", "CB"]
+    assert out["cafc"]["value"] == 40.0 and out["cafc"]["position"] == "CB"
+    listed = scores.list_score(5)
+    assert listed["position"] == "CB" and listed["cafc"]["value"] == 40.0
+    assert scores.technical_for_player(5)["rows"][0]["position"] == "CB"
+
+
+def test_other_positions_are_the_headline_seasons_secondary_rows(tmp_path):
+    out = cafc_scores(tmp_path, secondary_page(SEC_OWN, SEC_SECONDARY, SEC_ROLES)).for_player(5)
+    assert out["other_positions"] == [{
+        "season": "2026", "t": 2026.5, "league": "Championship", "club": "Club A", "position": "FBWB",
+        "kind": "secondary", "min": 2600, "share": 26.4, "position_min": 698, "ch": 117.3, "band": 5, "band_name": "Elite",
+        "cafc": {"value": 79.5, "role": "FB", "roles": 1, "gi": {"value": 81.0, "delta": 1.5}},
+    }]
+    # secondary rows from an older season are history, not other positions
+    assert cafc_scores(tmp_path, secondary_page(SEC_OWN, SEC_SECONDARY, SEC_ROLES)).for_player(6)["other_positions"] == []
+
+
+def test_history_lists_every_season_and_position_newest_first(tmp_path):
+    history = cafc_scores(tmp_path, secondary_page(SEC_OWN, SEC_SECONDARY, SEC_ROLES)).for_player(6)["history"]
+    assert [(r["season"], r["position"], r["kind"]) for r in history] == [
+        ("26/27", "DM", "primary"), ("25/26", "DM", "primary"), ("25/26", "WINGER", "secondary")]
+    assert history[0]["cafc"] == {"value": 16.5, "role": "DM", "roles": 1, "gi": {"value": 20.5, "delta": 4.0}}
+    assert (history[2]["share"], history[2]["position_min"], history[2]["cafc"]["gi"]) == (15.5, 572, None)
+
+
+def test_a_page_without_secondary_blobs_has_an_own_position_history(tmp_path):
+    out = cafc_scores(tmp_path, cafc_page(CAFC_ROWS, CAFC_ROLES)).for_player(7)
+    assert out["other_positions"] == []
+    assert [(r["season"], r["position"], r["kind"]) for r in out["history"]] == [
+        ("25/26", "STRIKER", "primary"), ("25/26", "CB", "primary"), ("24/25", "STRIKER", "primary")]

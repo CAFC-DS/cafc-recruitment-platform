@@ -87,3 +87,14 @@
   opacity: 0.65;
   margin-left: 0.25rem;
 }
+
+/* Secondary positions and the seasons & positions table (data-scoring's secondary positions). */
+.seasons-positions-table td { padding-top: 0.1rem; padding-bottom: 0.1rem; }
+.seasons-positions-table tr.is-secondary td { opacity: 0.85; }
+.secondary-tag {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  opacity: 0.7;
+}
+.seasons-positions-more { font-size: 0.75rem; }
