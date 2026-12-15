@@ -84,7 +84,7 @@ const GiMove: React.FC<{ cafc: CafcStyle }> = ({ cafc }) => {
   const { value, delta } = cafc.gi;
   const dir = delta > 0 ? "up" : delta < 0 ? "down" : "level";
   const change = delta === 0 ? "same as the IMPECT score" : `${delta > 0 ? "+" : "−"}${Math.abs(delta).toFixed(1)} vs the IMPECT score`;
-  const title = `CAFC Style with SkillCorner game intelligence: ${value.toFixed(1)} (${change}). A separate score, not an amount to add.`;
+  const title = `CAFC Style Score with SkillCorner game intelligence: ${value.toFixed(1)} (${change}). A separate score, not an amount to add.`;
   return (
     <span className={`cafc-gi cafc-gi-${dir}`} title={title} aria-label={title}>
       {dir === "up" ? "▲" : dir === "down" ? "▼" : "="} With GI: {Math.round(value)}
@@ -203,7 +203,7 @@ export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle; history?: SeasonPositi
   );
   return (
   <div className="info-row">
-    <span className="info-label">CAFC Style</span>
+    <span className="info-label">CAFC Style Score</span>
     <div className="score-stack">
      <div className="score-main">
       <span className="data-score-box data-score-box-md" style={getCafcStyleStyle(cafc.value, theme.isDark)}

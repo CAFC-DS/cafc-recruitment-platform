@@ -137,7 +137,7 @@ const AgentContactsPage: React.FC = () => {
                 <th style={{ width: '7%' }}>Age</th>
                 {showScores ? <th style={{ width: '11%' }}>Performance</th> : null}
                 {showScores ? <th style={{ width: '10%' }}>Data score</th> : null}
-                {showScores ? <th style={{ width: '8%' }} title="CAFC Style: style fit to the Charlton brief, 0–100">Style</th> : null}
+                {showScores ? <th style={{ width: '8%' }} title="CAFC Style Score: style fit to the Charlton brief, 0–100">Style</th> : null}
                 <th style={{ width: '14%' }}>Submitted</th>
                 <th>Status</th>
               </tr>
@@ -155,7 +155,7 @@ const AgentContactsPage: React.FC = () => {
                     <td>{rec.data_score ? <ListDataScore score={rec.data_score} size="sm" /> : <span className="agent-contacts-dash" title="No data score">—</span>}</td>
                   ) : null}
                   {showScores ? (
-                    <td>{rec.data_score?.cafc ? <ListCafcStyle cafc={rec.data_score.cafc} size="sm" /> : <span className="agent-contacts-dash" title="No CAFC Style score">—</span>}</td>
+                    <td>{rec.data_score?.cafc ? <ListCafcStyle cafc={rec.data_score.cafc} size="sm" /> : <span className="agent-contacts-dash" title="No CAFC Style Score">—</span>}</td>
                   ) : null}
                   <td>{formatDate(rec.submitted_at)}</td>
                   <td><SubmissionStatusBadge status={rec.status} short /></td>

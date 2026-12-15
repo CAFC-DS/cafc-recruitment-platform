@@ -27,7 +27,7 @@ const ListCafcStyle: React.FC<{ cafc?: CafcStyle | null; size?: "sm" | "md"; hid
   const id = useId();
   const { theme } = useTheme();
   if (!cafc) {
-    return hideEmpty ? null : <span className="text-muted" title="No CAFC Style score">—</span>;
+    return hideEmpty ? null : <span className="text-muted" title="No CAFC Style Score">—</span>;
   }
   const dir = giDirection(cafc);
   return (
@@ -36,12 +36,12 @@ const ListCafcStyle: React.FC<{ cafc?: CafcStyle | null; size?: "sm" | "md"; hid
       trigger={["hover", "focus"]}
       overlay={
         <Tooltip id={`list-cafc-style-${id}`}>
-          <strong>CAFC Style {cafc.value.toFixed(1)} · {cafcStyleFit(cafc.value)}</strong>
+          <strong>CAFC Style Score {cafc.value.toFixed(1)} · {cafcStyleFit(cafc.value)}</strong>
           {explain(cafc).map((line) => <div key={line}>{line}</div>)}
         </Tooltip>
       }
     >
-      <span className="d-inline-flex align-items-center gap-1 flex-shrink-0" tabIndex={0} aria-label={`CAFC Style ${Math.round(cafc.value)}`}>
+      <span className="d-inline-flex align-items-center gap-1 flex-shrink-0" tabIndex={0} aria-label={`CAFC Style Score ${Math.round(cafc.value)}`}>
         {label && <small className="cafc-style-label">Style</small>}
         <span className={`data-score-box data-score-box-${size}`} style={getCafcStyleStyle(cafc.value, theme.isDark)}>
           {Math.round(cafc.value)}

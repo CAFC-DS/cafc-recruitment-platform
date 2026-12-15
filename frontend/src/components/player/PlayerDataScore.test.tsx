@@ -71,7 +71,7 @@ const withCafc = (style: ReturnType<typeof cafc> | null) => ({ ...response(row(1
 test("shows the CAFC Style score under the data score with its best role", async () => {
   get.mockResolvedValue({ data: withCafc(cafc(null)) });
   render(<PlayerDataScore playerId="external_7" />);
-  expect(await screen.findByText("CAFC Style")).toBeInTheDocument();
+  expect(await screen.findByText("CAFC Style Score")).toBeInTheDocument();
   expect(screen.getByText("75")).toHaveStyle({ backgroundColor: "#3D68A8", color: "#FFFFFF" }); // 60–79: fits the brief
   expect(screen.getByText("Striker · CF In Behind")).toBeInTheDocument();
   expect(screen.getByText("Best of 2 roles · 25/26 · 2500 min at striker")).toBeInTheDocument();
@@ -82,7 +82,7 @@ test("an arrow shows which way game intelligence moves the score", async () => {
   get.mockResolvedValue({ data: withCafc(cafc({ value: 69, delta: -5.5 })) });
   const { unmount } = render(<PlayerDataScore playerId="external_7" />);
   const down = await screen.findByText("▼ With GI: 69");
-  expect(down).toHaveAttribute("title", "CAFC Style with SkillCorner game intelligence: 69.0 (−5.5 vs the IMPECT score). A separate score, not an amount to add.");
+  expect(down).toHaveAttribute("title", "CAFC Style Score with SkillCorner game intelligence: 69.0 (−5.5 vs the IMPECT score). A separate score, not an amount to add.");
   unmount();
   get.mockResolvedValue({ data: withCafc(cafc({ value: 81.8, delta: 7.3 })) });
   const up = render(<PlayerDataScore playerId="external_8" />);
@@ -97,7 +97,7 @@ test("no CAFC Style row when the player has no CAFC Style score", async () => {
   get.mockResolvedValue({ data: withCafc(null) });
   render(<PlayerDataScore playerId="external_7" />);
   expect(await screen.findByText("Career Data Score")).toBeInTheDocument();
-  expect(screen.queryByText("CAFC Style")).not.toBeInTheDocument();
+  expect(screen.queryByText("CAFC Style Score")).not.toBeInTheDocument();
 });
 
 test("a position with one role is named without repeating the role", async () => {
