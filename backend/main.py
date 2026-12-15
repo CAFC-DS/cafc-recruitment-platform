@@ -12206,14 +12206,15 @@ def _season_end(season) -> tuple:
 def order_position_pairs(rows):
     """Competition-seasons for the pitch map, the default first.
 
-    `rows` are (competition, season, seconds, last_match_datetime). The latest
-    season is the one holding the player's most recent match (labels mix
-    calendar "2026" and split "26/27" seasons, so they cannot be sorted as
-    text); within it, the competition with the most minutes comes first.
-    Older seasons follow, most recent first, each by minutes.
+    `rows` are (competition, season, competition_type, seconds,
+    last_match_datetime). The latest season is the one holding the player's
+    most recent match (labels mix calendar "2026" and split "26/27" seasons,
+    so they cannot be sorted as text). Within it, the league with the most
+    minutes comes first; cups, friendlies and play-offs only when that season
+    has no league. Older seasons follow, most recent first, ordered the same way.
     """
     seasons = {}
-    for competition, season, seconds, last_match in rows:
+    for competition, season, _type, seconds, last_match in rows:
         current = seasons.get(season)
         if last_match is not None and (current is None or last_match > current):
             seasons[season] = last_match
@@ -12224,7 +12225,9 @@ def order_position_pairs(rows):
         return (last is not None, last.isoformat() if hasattr(last, "isoformat") else str(last or ""), _season_end(season))
     ranked = sorted(seasons, key=season_key, reverse=True)
     rank = {season: index for index, season in enumerate(ranked)}
-    ordered = sorted(rows, key=lambda row: (rank[row[1]], -float(row[2] or 0), str(row[0])))
+    ordered = sorted(rows, key=lambda row: (
+        rank[row[1]], str(row[2] or "").lower() != "league", -float(row[3] or 0), str(row[0]),
+    ))
     return [{"competition": row[0], "season": row[1]} for row in ordered]
 
 
@@ -12455,15 +12458,17 @@ def get_player_position_history(
             """
             WITH spans AS (
                 SELECT i."COMPETITION.NAME" AS comp, i.SEASON AS season, e.MATCH_ID AS match_id,
+                       MAX(i."COMPETITION.TYPE") AS comp_type,
                        MAX(e.GAME_TIME_IN_SEC) - MIN(e.GAME_TIME_IN_SEC) AS span
                 FROM CAFC_DB.IMPECT_RAW.EVENTS e
                 JOIN CAFC_DB.IMPECT_RAW.ITERATIONS i ON i.ID = e.ITERATION_ID
                 WHERE e.PLAYER_ID = %s AND e.PLAYER_POSITION IS NOT NULL
                 GROUP BY 1, 2, 3, e.PERIOD_ID
             ), matches AS (
-                SELECT comp, season, match_id, SUM(span) AS seconds FROM spans GROUP BY 1, 2, 3
+                SELECT comp, season, match_id, MAX(comp_type) AS comp_type, SUM(span) AS seconds
+                FROM spans GROUP BY 1, 2, 3
             )
-            SELECT m.comp, m.season, SUM(m.seconds), MAX(mi.MATCH_DATETIME)
+            SELECT m.comp, m.season, MAX(m.comp_type), SUM(m.seconds), MAX(mi.MATCH_DATETIME)
             FROM matches m
             LEFT JOIN (
                 SELECT MATCH_ID, MAX(MATCH_DATETIME) AS MATCH_DATETIME
@@ -12479,7 +12484,7 @@ def get_player_position_history(
 
         selected = select_metric_season(available_pairs, competition, season)
         competition, season = selected["competition"], selected["season"]
-        cache_key = f"player_position_history_v6_{source_player_id}_{competition}_{season}"
+        cache_key = f"player_position_history_v7_{source_player_id}_{competition}_{season}"
         cached = get_cache(cache_key)
         if cached is not None:
             return cached

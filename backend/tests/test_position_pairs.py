@@ -3,8 +3,19 @@ from datetime import datetime
 import main
 
 
+CUPS = {"EFL Cup", "Cup", "WM-Qualifikation Europa", "UEFA Europa League", "Svenska Cupen"}
+FRIENDLIES = {"Freundschaftsspiele"}
+
+
+def _type(comp):
+    return "Cup" if comp in CUPS else "Friendly" if comp in FRIENDLIES else "League"
+
+
 def _rows(*items):
-    return [(comp, season, minutes * 60, datetime.fromisoformat(day) if day else None) for comp, season, minutes, day in items]
+    return [
+        (comp, season, _type(comp), minutes * 60, datetime.fromisoformat(day) if day else None)
+        for comp, season, minutes, day in items
+    ]
 
 
 def _first(rows):
@@ -66,3 +77,21 @@ def test_seasons_without_match_dates_fall_back_to_the_label():
     assert [p["season"] for p in pairs] == ["25/26", "2025", "2024"]
     dated = main.order_position_pairs(_rows(("A", "2025", 900, None), ("B", "2024", 100, "2024-05-01")))
     assert dated[0]["season"] == "2024"
+
+
+def test_a_league_beats_a_cup_with_more_minutes_in_the_latest_season():
+    pairs = main.order_position_pairs(_rows(
+        ("Svenska Cupen", "2026", 900, "2026-11-30"),
+        ("Allsvenskan", "2026", 400, "2026-11-29"),
+    ))
+    assert pairs[0] == {"competition": "Allsvenskan", "season": "2026"}
+
+
+def test_cups_and_friendlies_only_when_the_latest_season_has_no_league():
+    pairs = main.order_position_pairs(_rows(
+        ("Freundschaftsspiele", "26/27", 90, "2026-12-01"),
+        ("EFL Cup", "26/27", 180, "2026-11-20"),
+        ("Allsvenskan", "2026", 2400, "2026-11-08"),
+    ))
+    assert pairs[0] == {"competition": "EFL Cup", "season": "26/27"}
+    assert pairs[1] == {"competition": "Freundschaftsspiele", "season": "26/27"}
