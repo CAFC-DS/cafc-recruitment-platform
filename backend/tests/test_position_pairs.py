@@ -95,3 +95,9 @@ def test_cups_and_friendlies_only_when_the_latest_season_has_no_league():
     ))
     assert pairs[0] == {"competition": "EFL Cup", "season": "26/27"}
     assert pairs[1] == {"competition": "Freundschaftsspiele", "season": "26/27"}
+
+
+def test_the_label_reason_says_whether_the_season_was_picked():
+    assert main.position_selection_reason(None, None, "Allsvenskan", "2026") == "default"
+    assert main.position_selection_reason("EFL Cup", None, "EFL Cup", "25/26") == "competition_latest"
+    assert main.position_selection_reason("Allsvenskan", "2025", "Allsvenskan", "2025") == "chosen"

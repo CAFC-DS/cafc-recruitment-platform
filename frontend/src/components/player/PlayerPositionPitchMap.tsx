@@ -19,7 +19,7 @@ interface PositionEntry {
   share_pct: number;
 }
 
-interface PositionHistoryResponse {
+export interface PositionHistoryResponse {
   available: boolean;
   message: string | null;
   filters: {
@@ -29,6 +29,11 @@ interface PositionHistoryResponse {
   };
   positions: PositionEntry[];
   minutes_source?: "lineups" | "mixed" | "estimated";
+  totals?: { matches: number; minutes: number };
+  selection?: {
+    reason: "default" | "competition_latest" | "chosen";
+    competition_type?: string | null;
+  };
   heatmap?: {
     across_bins: number;
     along_bins: number;
@@ -100,6 +105,32 @@ const heatColour = (intensity: number) => {
 };
 
 const formatNumber = (value: number) => value.toLocaleString("en-GB");
+
+// Below this, a season says little about where the player plays.
+export const FEW_MINUTES = 270;
+
+/** "Showing: Allsvenskan 2026 · 29 matches · 1,522 min" and why it is shown. */
+export const describeSelection = (data: PositionHistoryResponse | null): { text: string; why: string | null } | null => {
+  const { competition, season } = data?.filters || {};
+  if (!data || !competition || !season) return null;
+  const parts = [`${competition} ${season}`];
+  if (data.totals) {
+    parts.push(`${formatNumber(data.totals.matches)} ${data.totals.matches === 1 ? "match" : "matches"}`);
+    parts.push(`${formatNumber(data.totals.minutes)} min`);
+  }
+  const reasons: string[] = [];
+  const selection = data.selection;
+  if (selection?.reason === "default") {
+    const league = (selection.competition_type || "").toLowerCase() === "league";
+    reasons.push(league ? "latest season, league with most minutes" : "latest season has no league games");
+  } else if (selection?.reason === "competition_latest") {
+    reasons.push("latest season in this competition");
+  } else if (selection?.reason === "chosen") {
+    reasons.push("your selection");
+  }
+  if (data.totals && data.totals.minutes < FEW_MINUTES) reasons.push(`only ${formatNumber(data.totals.minutes)} min played`);
+  return { text: `Showing: ${parts.join(" · ")}`, why: reasons.length ? reasons.join("; ") : null };
+};
 
 type MapView = "positions" | "heatmap";
 
@@ -199,6 +230,7 @@ const PlayerPositionPitchMap: React.FC<{ playerId: string }> = ({ playerId }) =>
   const showHeatmap = view === "heatmap" && heatCells.length > 0;
   const maxShare = Math.max(1, ...positions.map((item) => item.share_pct));
   const estimated = data?.minutes_source && data.minutes_source !== "lineups";
+  const showing = describeSelection(data);
 
   return (
     <aside className="header-position-map" aria-label={showHeatmap ? "Touch heatmap" : "Positions played"} aria-busy={loading}>
@@ -222,6 +254,12 @@ const PlayerPositionPitchMap: React.FC<{ playerId: string }> = ({ playerId }) =>
           {seasons.map((value) => <option key={value}>{value}</option>)}
         </Form.Select>
       </div>
+      {showing && (
+        <p className="header-position-map-showing" aria-live="polite" data-testid="pitch-map-showing">
+          {showing.text}
+          {showing.why && <span className="header-position-map-showing-why"> ({showing.why})</span>}
+        </p>
+      )}
       <div className={`header-position-map-body${loading ? " is-loading" : ""}`}>
         <figure className="header-position-map-pitch">
           <svg viewBox="0 0 100 140" role="img" className={showHeatmap ? "is-heatmap" : undefined}

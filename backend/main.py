@@ -12231,6 +12231,21 @@ def order_position_pairs(rows):
     return [{"competition": row[0], "season": row[1]} for row in ordered]
 
 
+def position_selection_reason(requested_competition, requested_season, competition, season) -> str:
+    """Why the pitch map shows this competition-season, for its label.
+
+    default: nothing was asked for, so the latest season and its league with
+    the most minutes ("default_no_league" when that season has no league).
+    competition_latest: a competition was picked and its latest season shown.
+    chosen: both were picked.
+    """
+    if not requested_competition and not requested_season:
+        return "default"
+    if requested_competition == competition and requested_season == season:
+        return "chosen"
+    return "competition_latest"
+
+
 PITCH_CENTRAL_POSITIONS = {
     "CENTRAL_DEFENDER", "DEFENSE_MIDFIELD", "CENTRAL_MIDFIELD",
     "ATTACKING_MIDFIELD", "CENTER_FORWARD",
@@ -12478,16 +12493,23 @@ def get_player_position_history(
             """,
             (source_player_id,),
         )
-        available_pairs = order_position_pairs(cursor.fetchall())
+        pair_rows = cursor.fetchall()
+        available_pairs = order_position_pairs(pair_rows)
         if not available_pairs:
             return {"available": False, "message": "No position history is available.", "filters": {"available": []}, "positions": [], "heatmap": None}
 
+        requested = (competition, season)
         selected = select_metric_season(available_pairs, competition, season)
         competition, season = selected["competition"], selected["season"]
-        cache_key = f"player_position_history_v7_{source_player_id}_{competition}_{season}"
+        competition_types = {(row[0], row[1]): row[2] for row in pair_rows}
+        selection = {
+            "reason": position_selection_reason(*requested, competition, season),
+            "competition_type": competition_types.get((competition, season)),
+        }
+        cache_key = f"player_position_history_v8_{source_player_id}_{competition}_{season}"
         cached = get_cache(cache_key)
         if cached is not None:
-            return cached
+            return {**cached, "selection": selection}
 
         # Player's own event spans per slot: identifies the matches played and
         # is the fallback estimate when a match has no usable lineup data.
@@ -12637,10 +12659,11 @@ def get_player_position_history(
             "positions": positions,
             "minutes_source": "lineups" if not estimated_matches else ("estimated" if estimated_matches == len(match_ids) else "mixed"),
             "estimated_matches": estimated_matches,
+            "totals": {"matches": len(match_ids), "minutes": round(total_seconds / 60)},
             "heatmap": heatmap,
         }
         set_cache(cache_key, response, expiry_minutes=60)
-        return response
+        return {**response, "selection": selection}
     except HTTPException:
         raise
     except Exception as exc:
