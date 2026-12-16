@@ -818,7 +818,11 @@ const ExternalRecommendationsListPage: React.FC = () => {
                       {item.data_score ? <ListDataScore score={item.data_score} size="sm" /> : <span className="rec-queue-missing-score"><span aria-hidden="true">—</span><span className="visually-hidden">No data score</span></span>}
                     </td>
                     <td className="cell-score">
-                      {item.data_score?.cafc ? <ListCafcStyle cafc={item.data_score.cafc} size="sm" /> : <span className="rec-queue-missing-score"><span aria-hidden="true">—</span><span className="visually-hidden">No style score</span></span>}
+                      {item.data_score?.cafc ? (
+                        <span className="rec-queue-style-anchor">
+                          <ListCafcStyle cafc={item.data_score.cafc} size="sm" />
+                        </span>
+                      ) : <span className="rec-queue-missing-score"><span aria-hidden="true">—</span><span className="visually-hidden">No style score</span></span>}
                     </td>
                     <td className="cell-cost">
                       <div className="rec-queue-line" title={dealAndFee}>{dealAndFee}</div>
