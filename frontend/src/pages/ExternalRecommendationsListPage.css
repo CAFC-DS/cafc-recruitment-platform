@@ -211,7 +211,9 @@
 .rec-queue-table .col-select { width: 38px; }
 .rec-queue-table .col-stage { width: 5rem; }
 .rec-queue-table .col-position { width: 5.5rem; }
-.rec-queue-table .col-scores { width: 15.5rem; }
+.rec-queue-table .col-scout-score { width: 4.5rem; }
+.rec-queue-table .col-data-score { width: 5rem; }
+.rec-queue-table .col-style-score { width: 5.5rem; }
 .rec-queue-table .col-cost { width: 15%; }
 .rec-queue-table .col-submitted { width: 13%; }
 .rec-queue-table .col-status { width: 13%; }
@@ -296,23 +298,15 @@
   min-width: 0;
 }
 
-.rec-queue-scores {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.35rem;
-}
-
-.rec-queue-score {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
+.rec-queue-table thead th:is(.col-scout-score, .col-data-score, .col-style-score),
+.rec-queue-table tbody td.cell-score {
+  padding-inline: 0.35rem;
+  text-align: center;
   white-space: nowrap;
 }
 
-.rec-queue-score-label {
+.rec-queue-missing-score {
   color: var(--color-text-muted);
-  font-size: 0.72rem;
 }
 
 .rec-queue-player a,
