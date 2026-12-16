@@ -1566,30 +1566,34 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
         <div className={`lists-workspace__body${listsPaneOpen ? "" : " lists-workspace__body--lists-hidden"}`}>
 
           <div className={`lists-workspace__sidebar lists-workspace__pane${listsPaneOpen ? "" : " lists-workspace__pane--collapsed"}`}>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline-secondary"
-              className="lists-workspace__pane-toggle"
-              aria-label={listsPaneOpen ? "Collapse lists pane" : "Expand lists pane"}
-              aria-expanded={listsPaneOpen}
-              aria-controls="recruitment-lists-selection-pane"
-              title={listsPaneOpen ? "Collapse lists pane" : "Expand lists pane"}
-              onClick={() => setListsPaneOpen((open) => !open)}
-            >
-              {listsPaneOpen ? <ChevronLeft size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
-            </Button>
+            <div className="lists-workspace__pane-heading">
+              <h2 className="lists-workspace__section-title" hidden={!listsPaneOpen}>Lists</h2>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline-secondary"
+                className="lists-workspace__pane-toggle"
+                aria-label={listsPaneOpen ? "Collapse lists pane" : "Expand lists pane"}
+                aria-expanded={listsPaneOpen}
+                aria-controls="recruitment-lists-selection-pane"
+                title={listsPaneOpen ? "Collapse lists pane" : "Expand lists pane"}
+                onClick={() => setListsPaneOpen((open) => !open)}
+              >
+                {listsPaneOpen ? <ChevronLeft size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+              </Button>
+              <div className="lists-workspace__pane-bulk" hidden={!listsPaneOpen}>
+                <Button size="sm" variant="link" onClick={() => toggleAllLists(true)}>
+                  All
+                </Button>
+                <Button size="sm" variant="link" onClick={() => toggleAllLists(false)}>
+                  None
+                </Button>
+              </div>
+            </div>
           <aside id="recruitment-lists-selection-pane" aria-label="Shortlist selection" hidden={!listsPaneOpen}>
           {/* List Selection */}
           <div className="lists-workspace__selection">
             <div className="d-flex align-items-center flex-wrap gap-2 mb-2">
-              <h2 className="lists-workspace__section-title">Lists</h2>
-              <Button size="sm" variant="link" onClick={() => toggleAllLists(true)}>
-                All
-              </Button>
-              <Button size="sm" variant="link" onClick={() => toggleAllLists(false)}>
-                None
-              </Button>
               <Button
                 size="sm"
                 variant="link"
