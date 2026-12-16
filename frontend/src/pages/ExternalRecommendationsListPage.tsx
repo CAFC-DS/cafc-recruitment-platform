@@ -549,7 +549,7 @@ const ExternalRecommendationsListPage: React.FC = () => {
     filters.expected_salary_min || filters.expected_salary_max ? { key: 'salary', label: `Salary ${filters.expected_salary_min || 'any'} to ${filters.expected_salary_max || 'any'}`, clear: { expected_salary_min: '', expected_salary_max: '' } } : null,
   ] as Array<ActiveFilter | null>).filter((entry): entry is ActiveFilter => entry !== null);
 
-  const columnCount = 6 + (canSelect ? 1 : 0) + (canSeeStage ? 1 : 0);
+  const columnCount = 7 + (canSelect ? 1 : 0) + (canSeeStage ? 1 : 0);
 
   return (
     <div className="page-reports-cafc container-fluid py-3 page-lists-cafc rec-queue">
@@ -726,6 +726,7 @@ const ExternalRecommendationsListPage: React.FC = () => {
               <th className="col-player">{renderSort('player_name', 'Player')}</th>
               {canSeeStage ? <th className="col-stage" title="Furthest stage on the first-team lists">Stage</th> : null}
               <th className="col-position">{renderSort('position', 'Position')}</th>
+              <th className="col-scores" scope="col">Scores</th>
               <th className="col-cost">Deal &amp; cost</th>
               <th className="col-submitted"><span className="rec-queue-sort-pair">{renderSort('agent_name', 'Agent')}{renderSort('date', 'Submitted')}</span></th>
               <th className="col-status">{renderSort('status', 'Status')}</th>
@@ -753,6 +754,8 @@ const ExternalRecommendationsListPage: React.FC = () => {
                 const displayedStatus = queuedStatus || item.status;
                 const statusConfig = getRecommendationStatusConfig(displayedStatus);
                 const statusColors = statusPillStyle(displayedStatus);
+                const scoutScore = item.avg_performance_score;
+                const hasScoutScore = scoutScore !== null && scoutScore !== undefined;
                 const positions = formatRecommendedPositions(item.recommended_position);
                 const age = calculateAge(item.player_date_of_birth);
                 const dealAndFee = formatDealAndFee(item.potential_deal_type, formatTransferFeeAmount(item.transfer_fee_amount, item.transfer_fee_currency, item.transfer_fee));
@@ -776,11 +779,6 @@ const ExternalRecommendationsListPage: React.FC = () => {
                         ) : (
                           <span className="rec-queue-player-name">{item.player_name}</span>
                         )}
-                        {item.avg_performance_score !== null && item.avg_performance_score !== undefined ? (
-                          <GradeChip score={item.avg_performance_score} decimals={1} size="sm" />
-                        ) : null}
-                        {item.data_score ? <ListDataScore score={item.data_score} size="sm" /> : null}
-                        <ListCafcStyle cafc={item.data_score?.cafc} size="sm" hideEmpty label />
                       </div>
                       {item.previous_recommendation_id ? (
                         <OverlayTrigger
@@ -810,6 +808,27 @@ const ExternalRecommendationsListPage: React.FC = () => {
                     <td>
                       <div className="rec-queue-line" title={positions}>{positions}</div>
                       <div className="rec-queue-sub">{age === '-' ? 'Age unknown' : `Age ${age}`}</div>
+                    </td>
+                    <td className="cell-scores">
+                      {hasScoutScore || item.data_score ? (
+                        <div className="rec-queue-scores">
+                          {hasScoutScore ? (
+                            <span className="rec-queue-score">
+                              <span className="rec-queue-score-label">Scout</span>
+                              <GradeChip score={scoutScore} decimals={1} size="sm" />
+                            </span>
+                          ) : null}
+                          {item.data_score ? (
+                            <span className="rec-queue-score">
+                              <span className="rec-queue-score-label">Data</span>
+                              <ListDataScore score={item.data_score} size="sm" />
+                            </span>
+                          ) : null}
+                          <ListCafcStyle cafc={item.data_score?.cafc} size="sm" hideEmpty label />
+                        </div>
+                      ) : (
+                        <span className="rec-queue-score-label"><span aria-hidden="true">—</span><span className="visually-hidden">No scores available</span></span>
+                      )}
                     </td>
                     <td className="cell-cost">
                       <div className="rec-queue-line" title={dealAndFee}>{dealAndFee}</div>
