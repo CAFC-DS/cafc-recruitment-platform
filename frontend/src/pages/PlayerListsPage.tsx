@@ -74,6 +74,8 @@ import ListCafcStyle from "../components/PlayerLists/ListCafcStyle";
 import ScoutingTypeBadge from "../components/ScoutingTypeBadge";
 import {
   Goal,
+  ChevronLeft,
+  ChevronRight,
   Plus,
   Settings,
   Kanban,
@@ -1549,19 +1551,6 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
               {headerAccessory}
               <span>{visibleListIds.size} lists selected</span>
             </div>
-            {lists.length > 0 && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline-secondary"
-                className="lists-workspace__pane-toggle"
-                aria-expanded={listsPaneOpen}
-                aria-controls="recruitment-lists-selection-pane"
-                onClick={() => setListsPaneOpen((open) => !open)}
-              >
-                {listsPaneOpen ? "Hide lists" : "Show lists"}
-              </Button>
-            )}
           </div>
         </div>
       </div>
@@ -1576,7 +1565,21 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
       ) : (
         <div className={`lists-workspace__body${listsPaneOpen ? "" : " lists-workspace__body--lists-hidden"}`}>
 
-          <aside id="recruitment-lists-selection-pane" className="lists-workspace__sidebar" aria-label="Shortlist selection" hidden={!listsPaneOpen}>
+          <div className={`lists-workspace__sidebar lists-workspace__pane${listsPaneOpen ? "" : " lists-workspace__pane--collapsed"}`}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline-secondary"
+              className="lists-workspace__pane-toggle"
+              aria-label={listsPaneOpen ? "Collapse lists pane" : "Expand lists pane"}
+              aria-expanded={listsPaneOpen}
+              aria-controls="recruitment-lists-selection-pane"
+              title={listsPaneOpen ? "Collapse lists pane" : "Expand lists pane"}
+              onClick={() => setListsPaneOpen((open) => !open)}
+            >
+              {listsPaneOpen ? <ChevronLeft size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+            </Button>
+          <aside id="recruitment-lists-selection-pane" aria-label="Shortlist selection" hidden={!listsPaneOpen}>
           {/* List Selection */}
           <div className="lists-workspace__selection">
             <div className="d-flex align-items-center flex-wrap gap-2 mb-2">
@@ -1654,6 +1657,7 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
           </div>
 
           </aside>
+          </div>
 
           <section className="lists-workspace__main" aria-label="Recruitment lists workspace">
 
