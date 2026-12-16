@@ -549,7 +549,7 @@ const ExternalRecommendationsListPage: React.FC = () => {
     filters.expected_salary_min || filters.expected_salary_max ? { key: 'salary', label: `Salary ${filters.expected_salary_min || 'any'} to ${filters.expected_salary_max || 'any'}`, clear: { expected_salary_min: '', expected_salary_max: '' } } : null,
   ] as Array<ActiveFilter | null>).filter((entry): entry is ActiveFilter => entry !== null);
 
-  const columnCount = 7 + (canSelect ? 1 : 0) + (canSeeStage ? 1 : 0);
+  const columnCount = 9 + (canSelect ? 1 : 0) + (canSeeStage ? 1 : 0);
 
   return (
     <div className="page-reports-cafc container-fluid py-3 page-lists-cafc rec-queue">
@@ -726,7 +726,9 @@ const ExternalRecommendationsListPage: React.FC = () => {
               <th className="col-player">{renderSort('player_name', 'Player')}</th>
               {canSeeStage ? <th className="col-stage" title="Furthest stage on the first-team lists">Stage</th> : null}
               <th className="col-position">{renderSort('position', 'Position')}</th>
-              <th className="col-scores" scope="col">Scores</th>
+              <th className="col-scout-score" scope="col">Scout</th>
+              <th className="col-data-score" scope="col">Data</th>
+              <th className="col-style-score" scope="col">Style</th>
               <th className="col-cost">Deal &amp; cost</th>
               <th className="col-submitted"><span className="rec-queue-sort-pair">{renderSort('agent_name', 'Agent')}{renderSort('date', 'Submitted')}</span></th>
               <th className="col-status">{renderSort('status', 'Status')}</th>
@@ -809,26 +811,14 @@ const ExternalRecommendationsListPage: React.FC = () => {
                       <div className="rec-queue-line" title={positions}>{positions}</div>
                       <div className="rec-queue-sub">{age === '-' ? 'Age unknown' : `Age ${age}`}</div>
                     </td>
-                    <td className="cell-scores">
-                      {hasScoutScore || item.data_score ? (
-                        <div className="rec-queue-scores">
-                          {hasScoutScore ? (
-                            <span className="rec-queue-score">
-                              <span className="rec-queue-score-label">Scout</span>
-                              <GradeChip score={scoutScore} decimals={1} size="sm" />
-                            </span>
-                          ) : null}
-                          {item.data_score ? (
-                            <span className="rec-queue-score">
-                              <span className="rec-queue-score-label">Data</span>
-                              <ListDataScore score={item.data_score} size="sm" />
-                            </span>
-                          ) : null}
-                          <ListCafcStyle cafc={item.data_score?.cafc} size="sm" hideEmpty label />
-                        </div>
-                      ) : (
-                        <span className="rec-queue-score-label"><span aria-hidden="true">—</span><span className="visually-hidden">No scores available</span></span>
-                      )}
+                    <td className="cell-score">
+                      {hasScoutScore ? <GradeChip score={scoutScore} decimals={1} size="sm" /> : <span className="rec-queue-missing-score"><span aria-hidden="true">—</span><span className="visually-hidden">No scout score</span></span>}
+                    </td>
+                    <td className="cell-score">
+                      {item.data_score ? <ListDataScore score={item.data_score} size="sm" /> : <span className="rec-queue-missing-score"><span aria-hidden="true">—</span><span className="visually-hidden">No data score</span></span>}
+                    </td>
+                    <td className="cell-score">
+                      {item.data_score?.cafc ? <ListCafcStyle cafc={item.data_score.cafc} size="sm" /> : <span className="rec-queue-missing-score"><span aria-hidden="true">—</span><span className="visually-hidden">No style score</span></span>}
                     </td>
                     <td className="cell-cost">
                       <div className="rec-queue-line" title={dealAndFee}>{dealAndFee}</div>
