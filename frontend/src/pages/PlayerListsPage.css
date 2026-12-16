@@ -160,17 +160,61 @@
 }
 .lists-workspace .list-filters__actions .btn-primary { --bs-btn-bg: #b91c1c; --bs-btn-border-color: #b91c1c; --bs-btn-hover-bg: #991b1b; --bs-btn-hover-border-color: #991b1b; --bs-btn-active-bg: #991b1b; --bs-btn-active-border-color: #991b1b; --bs-btn-disabled-bg: #b91c1c; --bs-btn-disabled-border-color: #b91c1c; }
 
-/* Keep the list disclosure available while the workspace uses the full width. */
+/* Keep the chevron on the pane edge, including when the list controls are hidden. */
+.lists-workspace__pane {
+  position: relative;
+}
+
+.lists-workspace__pane .lists-workspace__selection > :first-child {
+  padding-inline-end: 1.875rem;
+}
+
+.lists-workspace__pane-toggle {
+  position: absolute;
+  inset-block-start: 1rem;
+  inset-inline-end: .625rem;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  padding: 0;
+}
+
 .lists-workspace .lists-workspace__body.lists-workspace__body--lists-hidden {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.lists-workspace__sidebar[hidden] {
+.lists-workspace .lists-workspace__body--lists-hidden .lists-workspace__sidebar[hidden] {
   display: none;
 }
 
-@media (max-width: 575px) {
+.lists-workspace__pane.lists-workspace__pane--collapsed {
+  padding: 0;
+}
+
+@media (min-width: 992px) {
+  .lists-workspace .lists-workspace__body.lists-workspace__body--lists-hidden:not(.lists-workspace__skeleton) {
+    grid-template-columns: 3rem minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 991px) {
+  .lists-workspace__pane--collapsed {
+    min-height: 3.25rem;
+  }
+
   .lists-workspace__pane-toggle {
-    min-height: 44px;
+    inset-block-start: .25rem;
+    inset-inline-end: .25rem;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+  }
+
+  .lists-workspace__pane-toggle svg {
+    rotate: 90deg;
+  }
+
+  .lists-workspace__pane .lists-workspace__selection > :first-child {
+    padding-inline-end: 2.375rem;
   }
 }
