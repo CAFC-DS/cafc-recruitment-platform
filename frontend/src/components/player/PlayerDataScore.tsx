@@ -216,7 +216,7 @@ export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle; history?: SeasonPositi
         </span>
         <GiMove cafc={cafc} />
         <span className="data-score-context">
-          {cafc.roles > 1 ? `Best of ${cafc.roles} roles · ` : ""}{cafc.season}{cafc.min != null ? ` · ${cafc.min} min at ${cafc.position.toLowerCase()}` : ""}
+          {cafc.roles > 1 ? `Best of ${cafc.roles} roles · ` : ""}{cafc.season}{cafc.min != null ? ` · ${cafc.min.toLocaleString("en-GB")} min` : ""}
         </span>
       </div>
       {history.length > 0 && (
