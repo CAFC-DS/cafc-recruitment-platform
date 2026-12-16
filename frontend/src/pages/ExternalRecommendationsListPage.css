@@ -305,6 +305,19 @@
   white-space: nowrap;
 }
 
+.rec-queue-style-anchor {
+  position: relative;
+  display: inline-block;
+}
+
+.rec-queue-style-anchor .cafc-gi {
+  position: absolute;
+  inset-inline-start: calc(100% + 0.25rem);
+  top: 50%;
+  margin: 0;
+  transform: translateY(-50%);
+}
+
 .rec-queue-missing-score {
   color: var(--color-text-muted);
 }
