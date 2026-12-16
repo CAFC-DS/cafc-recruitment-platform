@@ -201,22 +201,20 @@
 
 .rec-queue-table {
   width: 100%;
+  min-width: 66rem;
   border-collapse: collapse;
   font-size: 0.84rem;
   table-layout: fixed;
 }
 
 .rec-queue-table .col-select { width: 38px; }
-.rec-queue-table .col-player { width: 25%; }
-.rec-queue-table .col-position { width: 15%; }
-.rec-queue-table .col-submitted { width: 14%; }
-.rec-queue-table .col-cost { width: 19%; }
-.rec-queue-table .col-status { width: 16%; }
-.rec-queue-table .col-actions { width: 118px; }
-.rec-queue-table.has-stage .col-player { width: 22%; }
-.rec-queue-table.has-stage .col-stage { width: 11%; }
-.rec-queue-table.has-stage .col-position { width: 13%; }
-.rec-queue-table.has-stage .col-cost { width: 18%; }
+.rec-queue-table .col-stage { width: 5rem; }
+.rec-queue-table .col-position { width: 5.5rem; }
+.rec-queue-table .col-scores { width: 12.5rem; }
+.rec-queue-table .col-cost { width: 15%; }
+.rec-queue-table .col-submitted { width: 13%; }
+.rec-queue-table .col-status { width: 13%; }
+.rec-queue-table .col-actions { width: 6.5rem; }
 
 .rec-queue-table thead th {
   padding: 0.45rem 0.75rem;
@@ -295,6 +293,25 @@
   align-items: center;
   gap: 0.4rem;
   min-width: 0;
+}
+
+.rec-queue-scores {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.45rem;
+}
+
+.rec-queue-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+
+.rec-queue-score-label {
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
 }
 
 .rec-queue-player a,
