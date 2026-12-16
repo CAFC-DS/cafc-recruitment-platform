@@ -159,3 +159,18 @@
   .lists-workspace .list-filters--compact .filter-section-improved { max-height: min(35dvh, 280px); }
 }
 .lists-workspace .list-filters__actions .btn-primary { --bs-btn-bg: #b91c1c; --bs-btn-border-color: #b91c1c; --bs-btn-hover-bg: #991b1b; --bs-btn-hover-border-color: #991b1b; --bs-btn-active-bg: #991b1b; --bs-btn-active-border-color: #991b1b; --bs-btn-disabled-bg: #b91c1c; --bs-btn-disabled-border-color: #b91c1c; }
+
+/* Keep the list disclosure available while the workspace uses the full width. */
+.lists-workspace .lists-workspace__body.lists-workspace__body--lists-hidden {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.lists-workspace__sidebar[hidden] {
+  display: none;
+}
+
+@media (max-width: 575px) {
+  .lists-workspace__pane-toggle {
+    min-height: 44px;
+  }
+}
