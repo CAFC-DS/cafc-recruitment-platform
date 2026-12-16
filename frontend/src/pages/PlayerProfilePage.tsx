@@ -1721,8 +1721,6 @@ const PlayerProfilePage: React.FC = () => {
                           </div>
                         )}
 
-                        {canAccessScoutApp && actualPlayerId && <PlayerDataScore playerId={actualPlayerId} />}
-
                         {(playerStages.length > 0 || archiveInfo.length > 0) && (
                           <div className="info-row">
                             <span className="info-label">Status</span>
@@ -1815,6 +1813,11 @@ const PlayerProfilePage: React.FC = () => {
                   })()}
                 </Col>
               </Row>
+              {canAccessScoutApp && actualPlayerId && (
+                <div className="profile-score-strip" role="region" aria-label="Data and Style scores" tabIndex={0}>
+                  <PlayerDataScore playerId={actualPlayerId} />
+                </div>
+              )}
             </div>
 
             <div className="header-actions">
@@ -3837,6 +3840,39 @@ const PlayerProfilePage: React.FC = () => {
 
         .player-info {
           flex: 1;
+          min-width: 0;
+        }
+
+        .profile-score-strip {
+          display: grid;
+          gap: .5rem;
+          margin-top: 1rem;
+          padding: .25rem;
+          overflow-x: auto;
+        }
+
+        .profile-score-strip:empty {
+          display: none;
+        }
+
+        .profile-score-strip:focus-visible {
+          outline: 2px solid var(--color-primary, #b91c1c);
+          outline-offset: 2px;
+        }
+
+        .profile-score-strip > .info-row {
+          grid-template-columns: 9.25rem minmax(max-content, 1fr);
+          width: max-content;
+          min-width: 100%;
+        }
+
+        .profile-score-strip > .info-row > .score-stack > .score-main {
+          flex-wrap: nowrap;
+          white-space: nowrap;
+        }
+
+        .profile-score-strip > .info-row > .score-stack > .score-main > * {
+          flex-shrink: 0;
         }
 
         .player-name-section {
