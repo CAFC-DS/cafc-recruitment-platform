@@ -214,16 +214,14 @@ export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle; history?: SeasonPositi
         {cafc.position}{cafc.roles > 1 ? ` · ${cafc.role}` : ""}
       </span>
       <GiMove cafc={cafc} />
+      <span className="data-score-context">
+        {cafc.roles > 1 ? `Best of ${cafc.roles} roles · ` : ""}{cafc.season}{cafc.min != null ? ` · ${cafc.min} min at ${cafc.position.toLowerCase()}` : ""}
+      </span>
       {history.length > 0 && (
         <OverlayTrigger placement="bottom" trigger={["hover", "focus"]} overlay={popover}>
           <span className="info-icon" tabIndex={0} aria-label="Seasons and positions">ⓘ</span>
         </OverlayTrigger>
       )}
-     </div>
-     <div className="score-sub">
-      <span className="data-score-context">
-        {cafc.roles > 1 ? `Best of ${cafc.roles} roles · ` : ""}{cafc.season}{cafc.min != null ? ` · ${cafc.min} min at ${cafc.position.toLowerCase()}` : ""}
-      </span>
      </div>
     </div>
   </div>
@@ -344,8 +342,6 @@ const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
           {hasCareer
             ? <><DataScoreBox value={head.rel} band={head.rel_band} /><span className="data-score-band">{head.rel_band_name}</span></>
             : <><DataScoreBox value={head.ch} band={head.band} /><span className="data-score-band">{head.band_name ?? "No current score"}</span></>}
-        </div>
-        <div className="score-sub">
           <span className="data-score-context">
             {hasCareer
               ? <>{head.position}{head.relN != null ? ` · ${head.relN} season${head.relN === 1 ? "" : "s"}` : ""}</>
