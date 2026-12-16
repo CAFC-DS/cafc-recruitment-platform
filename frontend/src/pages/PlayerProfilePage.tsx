@@ -1721,6 +1721,12 @@ const PlayerProfilePage: React.FC = () => {
                           </div>
                         )}
 
+                        {canAccessScoutApp && actualPlayerId && (
+                          <div className="profile-score-strip" role="region" aria-label="Data and Style scores" tabIndex={0}>
+                            <PlayerDataScore playerId={actualPlayerId} />
+                          </div>
+                        )}
+
                         {(playerStages.length > 0 || archiveInfo.length > 0) && (
                           <div className="info-row">
                             <span className="info-label">Status</span>
@@ -1813,11 +1819,6 @@ const PlayerProfilePage: React.FC = () => {
                   })()}
                 </Col>
               </Row>
-              {canAccessScoutApp && actualPlayerId && (
-                <div className="profile-score-strip" role="region" aria-label="Data and Style scores" tabIndex={0}>
-                  <PlayerDataScore playerId={actualPlayerId} />
-                </div>
-              )}
             </div>
 
             <div className="header-actions">
@@ -3845,10 +3846,10 @@ const PlayerProfilePage: React.FC = () => {
 
         .profile-score-strip {
           display: grid;
-          gap: .5rem;
-          margin-top: 1rem;
-          padding: .25rem;
+          gap: .75rem;
+          min-width: 0;
           overflow-x: auto;
+          scrollbar-width: thin;
         }
 
         .profile-score-strip:empty {
@@ -3857,13 +3858,14 @@ const PlayerProfilePage: React.FC = () => {
 
         .profile-score-strip:focus-visible {
           outline: 2px solid var(--color-primary, #b91c1c);
-          outline-offset: 2px;
+          outline-offset: -2px;
         }
 
-        .profile-score-strip > .info-row {
-          grid-template-columns: 9.25rem minmax(max-content, 1fr);
-          width: max-content;
+        .profile-score-strip > .info-row:has(> .score-stack > .score-main) {
+          grid-template-columns: max-content minmax(max-content, 1fr);
+          gap: .625rem;
           min-width: 100%;
+          width: max-content;
         }
 
         .profile-score-strip > .info-row > .score-stack > .score-main {
