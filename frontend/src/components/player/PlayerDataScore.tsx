@@ -214,16 +214,16 @@ export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle; history?: SeasonPositi
         {cafc.position}{cafc.roles > 1 ? ` · ${cafc.role}` : ""}
       </span>
       <GiMove cafc={cafc} />
-     </div>
-     <div className="score-sub">
-      <span className="data-score-context">
-        {cafc.roles > 1 ? `Best of ${cafc.roles} roles · ` : ""}{cafc.season}{cafc.min != null ? ` · ${cafc.min} min at ${cafc.position.toLowerCase()}` : ""}
-      </span>
       {history.length > 0 && (
         <OverlayTrigger placement="bottom" trigger={["hover", "focus"]} overlay={popover}>
           <span className="info-icon" tabIndex={0} aria-label="Seasons and positions">ⓘ</span>
         </OverlayTrigger>
       )}
+     </div>
+     <div className="score-sub">
+      <span className="data-score-context">
+        {cafc.roles > 1 ? `Best of ${cafc.roles} roles · ` : ""}{cafc.season}{cafc.min != null ? ` · ${cafc.min} min at ${cafc.position.toLowerCase()}` : ""}
+      </span>
      </div>
     </div>
   </div>
@@ -232,17 +232,71 @@ export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle; history?: SeasonPositi
 
 /** The data-scoring app's CH index for the profile header (weekly, from its Railway bucket). */
 const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
-  const [data, setData] = useState<DataScoreResponse | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{
+    playerId: string;
+    attempt: number;
+    data: DataScoreResponse | null;
+    failed: boolean;
+  } | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    setData(null);
-    axiosInstance.get<DataScoreResponse>(`/players/${playerId}/data-scores`)
-      .then(({ data: response }) => { if (!cancelled) setData(response); })
-      .catch(() => { if (!cancelled) setData(null); });
-    return () => { cancelled = true; };
-  }, [playerId]);
+    const controller = new AbortController();
+    const delays = [700, 1800];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (data: DataScoreResponse | null, failed = false) => {
+      if (!controller.signal.aborted) setResult({ playerId, attempt, data, failed });
+    };
 
+    const load = async (retry: number) => {
+      const scheduleRetry = () => {
+        if (retry >= delays.length || controller.signal.aborted) return false;
+        timer = setTimeout(() => { void load(retry + 1); }, delays[retry]);
+        return true;
+      };
+      try {
+        const { data } = await axiosInstance.get<DataScoreResponse>(
+          `/players/${playerId}/data-scores`, { signal: controller.signal },
+        );
+        if (controller.signal.aborted) return;
+        // The score service can report a temporarily unavailable bundle with HTTP 200.
+        if (!data.available && data.message === "Data scores are unavailable right now.") {
+          if (!scheduleRetry()) finish(null, true);
+          return;
+        }
+        finish(data);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        const status = (error as { response?: { status?: number } })?.response?.status;
+        if (status == null || status === 408 || status >= 500) {
+          if (scheduleRetry()) return;
+        }
+        // Not found/unauthorized profiles should not present an unusable retry button.
+        finish(null, status !== 401 && status !== 403 && status !== 404 && status !== 422);
+      }
+    };
+    void load(0);
+    return () => {
+      controller.abort();
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [playerId, attempt]);
+
+  const current = result?.playerId === playerId && result.attempt === attempt ? result : null;
+  if (!current || current.failed) return (
+    <div className="info-row">
+      <span className="info-label">Profile scores</span>
+      {!current ? <span className="data-score-context" role="status">Loading scores…</span> : (
+        <div className="score-stack">
+          <span className="data-score-context" role="status">Scores could not load.</span>
+          <button type="button" className="btn btn-link btn-sm p-0 align-self-start" onClick={() => setAttempt(a => a + 1)}>
+            Retry scores
+          </button>
+        </div>
+      )}
+    </div>
+  );
+  const data = current.data;
   const head = data?.available ? data.headline : null;
   if (!head) return null;
   const hasCareer = head.rel != null; // no career score yet: headline that season's CH index instead
