@@ -1722,7 +1722,7 @@ const PlayerProfilePage: React.FC = () => {
                         )}
 
                         {canAccessScoutApp && actualPlayerId && (
-                          <div className="profile-score-strip" role="region" aria-label="Data and Style scores" tabIndex={0}>
+                          <div className="profile-score-strip" role="region" aria-label="Data and Style scores">
                             <PlayerDataScore playerId={actualPlayerId} />
                           </div>
                         )}
@@ -3848,33 +3848,39 @@ const PlayerProfilePage: React.FC = () => {
           display: grid;
           gap: .75rem;
           min-width: 0;
-          overflow-x: auto;
-          scrollbar-width: thin;
         }
 
         .profile-score-strip:empty {
           display: none;
         }
 
-        .profile-score-strip:focus-visible {
-          outline: 2px solid var(--color-primary, #b91c1c);
-          outline-offset: -2px;
-        }
-
-        .profile-score-strip > .info-row:has(> .score-stack > .score-main) {
-          grid-template-columns: max-content minmax(max-content, 1fr);
+        .profile-score-strip > .info-row:has(.profile-score-line) {
+          grid-template-columns: max-content minmax(0, 1fr);
           gap: .625rem;
-          min-width: 100%;
-          width: max-content;
         }
 
-        .profile-score-strip > .info-row > .score-stack > .score-main {
+        .profile-score-strip .profile-score-line {
           flex-wrap: nowrap;
           white-space: nowrap;
         }
 
-        .profile-score-strip > .info-row > .score-stack > .score-main > * {
-          flex-shrink: 0;
+        .profile-score-strip .profile-score-line > :not(.profile-score-details),
+        .profile-score-strip .profile-score-details > * {
+          flex: 0 0 auto;
+        }
+
+        .profile-score-strip .profile-score-details {
+          display: flex;
+          align-items: center;
+          gap: .5rem;
+          min-width: 0;
+          overflow-x: auto;
+          scrollbar-width: thin;
+        }
+
+        .profile-score-strip .profile-score-details:focus-visible {
+          outline: 2px solid var(--color-primary, #b91c1c);
+          outline-offset: -2px;
         }
 
         .player-name-section {
