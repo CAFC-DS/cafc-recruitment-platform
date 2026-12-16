@@ -169,7 +169,13 @@
   padding-inline-end: 1.875rem;
 }
 
-.lists-workspace__pane-toggle {
+.lists-workspace .lists-workspace__pane-toggle.btn {
+  --bs-btn-color: var(--color-text-muted, #5b6169);
+  --bs-btn-bg: transparent;
+  --bs-btn-hover-color: var(--color-text, #1c1f24);
+  --bs-btn-hover-bg: color-mix(in srgb, currentColor 8%, transparent);
+  --bs-btn-active-color: var(--color-text, #1c1f24);
+  --bs-btn-active-bg: color-mix(in srgb, currentColor 14%, transparent);
   position: absolute;
   inset-block-start: 1rem;
   inset-inline-end: .625rem;
@@ -178,6 +184,21 @@
   inline-size: 1.75rem;
   block-size: 1.75rem;
   padding: 0;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.lists-workspace .lists-workspace__pane-toggle.btn[aria-expanded="false"]:not(:hover):not(:active) {
+  background-color: color-mix(in srgb, currentColor 5%, transparent);
+}
+.lists-workspace .lists-workspace__pane-toggle.btn:focus-visible {
+  outline: 2px solid var(--color-primary, #b91c1c);
+  outline-offset: 2px;
+}
+.lists-workspace__pane-toggle svg {
+  inline-size: .875rem;
+  block-size: .875rem;
+  stroke-width: 1.85;
 }
 
 .lists-workspace .lists-workspace__body.lists-workspace__body--lists-hidden {
@@ -203,7 +224,7 @@
     min-height: 3.25rem;
   }
 
-  .lists-workspace__pane-toggle {
+  .lists-workspace .lists-workspace__pane-toggle.btn {
     inset-block-start: .25rem;
     inset-inline-end: .25rem;
     inline-size: 2.75rem;
