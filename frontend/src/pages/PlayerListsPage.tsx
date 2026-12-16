@@ -74,6 +74,8 @@ import ListCafcStyle from "../components/PlayerLists/ListCafcStyle";
 import ScoutingTypeBadge from "../components/ScoutingTypeBadge";
 import {
   Goal,
+  ChevronLeft,
+  ChevronRight,
   Plus,
   Settings,
   Kanban,
@@ -223,6 +225,7 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
   // Advanced Filters State
   // The filter drawer is modal, so it isn't remembered: it would reopen on every visit.
   const [showFilters, setShowFilters] = useState(false);
+  const [listsPaneOpen, setListsPaneOpen] = usePersistentState(`lists:${category}:listsPaneOpen`, true);
   const [filters, setFilters] = usePersistentState<AdvancedFiltersType>(`lists:${category}:filters`, {
     playerName: "",
     position: "",
@@ -1508,8 +1511,8 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
       <Container className="mt-4 page-lists-cafc lists-workspace" aria-label="Loading recruitment lists">
         <header className="lists-workspace__header"><h1>{headerTitle}</h1><p>{headerCopy}</p></header>
         <ListLoadingStatus loading initial />
-        <div className="lists-workspace__body lists-workspace__skeleton" aria-hidden="true">
-          <aside className="lists-workspace__sidebar">
+        <div className={`lists-workspace__body lists-workspace__skeleton${listsPaneOpen ? "" : " lists-workspace__body--lists-hidden"}`} aria-hidden="true">
+          <aside className="lists-workspace__sidebar" hidden={!listsPaneOpen}>
             <div className="lists-workspace__placeholder lists-workspace__placeholder--search" />
             {Array.from({ length: 11 }, (_, index) => <div key={index} className="lists-workspace__placeholder lists-workspace__placeholder--list" />)}
           </aside>
@@ -1543,9 +1546,11 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
             <h1>{headerTitle}</h1>
             <p>{headerCopy}</p>
           </div>
-          <div className="lists-workspace__header-meta">
-            {headerAccessory}
-            <span>{visibleListIds.size} lists selected</span>
+          <div className="d-flex align-items-center gap-3 flex-wrap">
+            <div className="lists-workspace__header-meta">
+              {headerAccessory}
+              <span>{visibleListIds.size} lists selected</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1558,19 +1563,37 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
           onAction={openCreateModal}
         />
       ) : (
-        <div className="lists-workspace__body">
+        <div className={`lists-workspace__body${listsPaneOpen ? "" : " lists-workspace__body--lists-hidden"}`}>
 
-          <aside className="lists-workspace__sidebar" aria-label="Shortlist selection">
+          <div className={`lists-workspace__sidebar lists-workspace__pane${listsPaneOpen ? "" : " lists-workspace__pane--collapsed"}`}>
+            <div className="lists-workspace__pane-heading">
+              <h2 className="lists-workspace__section-title" hidden={!listsPaneOpen}>Lists</h2>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline-secondary"
+                className="lists-workspace__pane-toggle"
+                aria-label={listsPaneOpen ? "Collapse lists pane" : "Expand lists pane"}
+                aria-expanded={listsPaneOpen}
+                aria-controls="recruitment-lists-selection-pane"
+                title={listsPaneOpen ? "Collapse lists pane" : "Expand lists pane"}
+                onClick={() => setListsPaneOpen((open) => !open)}
+              >
+                {listsPaneOpen ? <ChevronLeft size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+              </Button>
+              <div className="lists-workspace__pane-bulk" hidden={!listsPaneOpen}>
+                <Button size="sm" variant="link" onClick={() => toggleAllLists(true)}>
+                  All
+                </Button>
+                <Button size="sm" variant="link" onClick={() => toggleAllLists(false)}>
+                  None
+                </Button>
+              </div>
+            </div>
+          <aside id="recruitment-lists-selection-pane" aria-label="Shortlist selection" hidden={!listsPaneOpen}>
           {/* List Selection */}
           <div className="lists-workspace__selection">
             <div className="d-flex align-items-center flex-wrap gap-2 mb-2">
-              <h2 className="lists-workspace__section-title">Lists</h2>
-              <Button size="sm" variant="link" onClick={() => toggleAllLists(true)}>
-                All
-              </Button>
-              <Button size="sm" variant="link" onClick={() => toggleAllLists(false)}>
-                None
-              </Button>
               <Button
                 size="sm"
                 variant="link"
@@ -1638,6 +1661,7 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
           </div>
 
           </aside>
+          </div>
 
           <section className="lists-workspace__main" aria-label="Recruitment lists workspace">
 

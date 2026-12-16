@@ -1721,7 +1721,11 @@ const PlayerProfilePage: React.FC = () => {
                           </div>
                         )}
 
-                        {canAccessScoutApp && actualPlayerId && <PlayerDataScore playerId={actualPlayerId} />}
+                        {canAccessScoutApp && actualPlayerId && (
+                          <div className="profile-score-strip" role="region" aria-label="Data and Style scores">
+                            <PlayerDataScore playerId={actualPlayerId} />
+                          </div>
+                        )}
 
                         {(playerStages.length > 0 || archiveInfo.length > 0) && (
                           <div className="info-row">
@@ -3837,6 +3841,46 @@ const PlayerProfilePage: React.FC = () => {
 
         .player-info {
           flex: 1;
+          min-width: 0;
+        }
+
+        .profile-score-strip {
+          display: grid;
+          gap: .75rem;
+          min-width: 0;
+        }
+
+        .profile-score-strip:empty {
+          display: none;
+        }
+
+        .profile-score-strip > .info-row:has(.profile-score-line) {
+          grid-template-columns: max-content minmax(0, 1fr);
+          gap: .625rem;
+        }
+
+        .profile-score-strip .profile-score-line {
+          flex-wrap: nowrap;
+          white-space: nowrap;
+        }
+
+        .profile-score-strip .profile-score-line > :not(.profile-score-details),
+        .profile-score-strip .profile-score-details > * {
+          flex: 0 0 auto;
+        }
+
+        .profile-score-strip .profile-score-details {
+          display: flex;
+          align-items: center;
+          gap: .5rem;
+          min-width: 0;
+          overflow-x: auto;
+          scrollbar-width: thin;
+        }
+
+        .profile-score-strip .profile-score-details:focus-visible {
+          outline: 2px solid var(--color-primary, #b91c1c);
+          outline-offset: -2px;
         }
 
         .player-name-section {

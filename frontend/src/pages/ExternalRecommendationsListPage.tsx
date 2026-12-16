@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { usePersistentState } from '../hooks/usePersistentState';
-import { Button, Col, Collapse, Form, Modal, OverlayTrigger, Row, Spinner, Toast, ToastContainer, Tooltip } from 'react-bootstrap';
+import { Button, Collapse, Form, Modal, Offcanvas, OverlayTrigger, Spinner, Toast, ToastContainer, Tooltip } from 'react-bootstrap';
 import { ArrowLeft, BookUser, ChevronDown, ChevronsUpDown, ChevronUp, CircleHelp, History, ListFilter, Mail, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import SubmissionStatusBadge from '../components/agents/SubmissionStatusBadge';
@@ -14,6 +14,7 @@ import ListCafcStyle from '../components/PlayerLists/ListCafcStyle';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useTheme } from '../contexts/ThemeContext';
 import { getStageBgColor, getStageTextColor } from '../styles/playerLists.theme';
+import '../components/PlayerLists/AdvancedFiltersDrawer.css';
 import './ExternalRecommendationsListPage.css';
 import { calculateAge } from '../utils/age';
 import {
@@ -53,6 +54,10 @@ interface RecommendationFilterState {
   sort_by: string;
   sort_order: 'asc' | 'desc';
 }
+
+type DrawerFilterFields = Omit<RecommendationFilterState, 'queue' | 'page' | 'sort_by' | 'sort_order'>;
+type DrawerRangeField = 'age_min' | 'age_max' | 'created_from' | 'created_to' |
+  'transfer_fee_min' | 'transfer_fee_max' | 'expected_salary_min' | 'expected_salary_max';
 
 const defaultFilters: RecommendationFilterState = {
   queue: 'needs_decision',
@@ -208,7 +213,41 @@ const ExternalRecommendationsListPage: React.FC = () => {
   const [queueCounts, setQueueCounts] = useState<{ needs_decision: number; all: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingReview, setSavingReview] = useState<number | null>(null);
-  const [showFilters, setShowFilters] = usePersistentState('external-recs:showFilters', false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [draftChanges, setDraftChanges] = useState<Partial<DrawerFilterFields>>({});
+  const draftFilters = { ...filters, ...draftChanges };
+  const hasDraftChanges = Object.keys(draftChanges).length > 0;
+  const editDraft = <K extends keyof DrawerFilterFields,>(key: K, value: DrawerFilterFields[K]) => {
+    setDraftChanges((current) => {
+      const next = { ...current };
+      if (value === filters[key]) delete next[key];
+      else next[key] = value;
+      return next;
+    });
+  };
+  const rangeField = (
+    title: string, lo: DrawerRangeField, hi: DrawerRangeField,
+    labels: [string, string], type: 'number' | 'date' = 'number', step = 1, max?: number,
+  ) => (
+    <fieldset className="filter-drawer__range">
+      <legend>{title}</legend>
+      <div>
+        {([lo, hi] as const).map((key, index) => (
+          <label key={key}>{labels[index]}
+            <Form.Control
+              type={type}
+              min={type === 'number' ? 0 : undefined}
+              max={max}
+              step={type === 'number' ? step : undefined}
+              aria-label={`${title}: ${labels[index]}`}
+              value={draftFilters[key]}
+              onChange={(event) => editDraft(key, event.target.value)}
+            />
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
   const [showStatusKey, setShowStatusKey] = useState(false);
   const [selectedRecommendation, setSelectedRecommendation] = useState<InternalRecommendation | null>(null);
   const [historyRecommendation, setHistoryRecommendation] = useState<InternalRecommendation | null>(null);
@@ -271,6 +310,17 @@ const ExternalRecommendationsListPage: React.FC = () => {
       ...partialFilters,
       page: 1,
     }));
+  };
+
+  const applyDraft = () => {
+    if (hasDraftChanges) {
+      updateFilters({
+        ...draftChanges,
+        ...(draftChanges.status ? { queue: 'all' as const } : {}),
+      });
+      setDraftChanges({});
+    }
+    setShowFilters(false);
   };
 
   const loadStatusHistory = async (itemId: number, forceRefresh = false, errorTarget: 'history' | 'modal' = 'history') => {
@@ -362,6 +412,7 @@ const ExternalRecommendationsListPage: React.FC = () => {
   ]);
 
   const clearFilters = () => {
+    setDraftChanges({});
     const nextFilters = {
       ...defaultFilters,
       queue: filters.queue,
@@ -549,7 +600,7 @@ const ExternalRecommendationsListPage: React.FC = () => {
     filters.expected_salary_min || filters.expected_salary_max ? { key: 'salary', label: `Salary ${filters.expected_salary_min || 'any'} to ${filters.expected_salary_max || 'any'}`, clear: { expected_salary_min: '', expected_salary_max: '' } } : null,
   ] as Array<ActiveFilter | null>).filter((entry): entry is ActiveFilter => entry !== null);
 
-  const columnCount = 6 + (canSelect ? 1 : 0) + (canSeeStage ? 1 : 0);
+  const columnCount = 9 + (canSelect ? 1 : 0) + (canSeeStage ? 1 : 0);
 
   return (
     <div className="page-reports-cafc container-fluid py-3 page-lists-cafc rec-queue">
@@ -585,8 +636,9 @@ const ExternalRecommendationsListPage: React.FC = () => {
           <button type="button" className={`rec-queue-tool${showStatusKey ? ' is-open' : ''}`} aria-expanded={showStatusKey} onClick={() => setShowStatusKey(!showStatusKey)}>
             <CircleHelp size={15} aria-hidden="true" />Status key
           </button>
-          <button type="button" className={`rec-queue-tool${showFilters ? ' is-open' : ''}`} aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+          <button type="button" className={`rec-queue-tool${showFilters ? ' is-open' : ''}`} aria-haspopup="dialog" aria-expanded={showFilters} onClick={() => setShowFilters(true)}>
             <ListFilter size={15} aria-hidden="true" />Filters{activeFilterCount > 0 ? <span className="rec-queue-tool-count">{activeFilterCount}</span> : null}
+            {hasDraftChanges ? <span className="filter-launcher__pending">Unapplied changes</span> : null}
           </button>
         </div>
       </div>
@@ -615,108 +667,81 @@ const ExternalRecommendationsListPage: React.FC = () => {
         </div>
       </Collapse>
 
-      <Collapse in={showFilters}>
-        <div>
-          <div className="rec-queue-panel">
-            <Row className="g-3">
-              <Col md={4}>
-                <Form.Group>
-                  <Form.Label className="small fw-bold">Player Name</Form.Label>
-                  <Form.Control size="sm" type="text" value={filters.player_name} onChange={(event) => updateFilters({ player_name: event.target.value })} placeholder="Enter player name" />
-                </Form.Group>
-              </Col>
-              <Col md={4}>
-                <Form.Group>
-                  <Form.Label className="small fw-bold">Review Status</Form.Label>
-                  <Form.Select
-                    size="sm"
-                    value={filters.status}
-                    onChange={(event) => updateFilters({ status: event.target.value as RecommendationStatus | '', queue: event.target.value ? 'all' : filters.queue })}
-                  >
+      <Offcanvas
+        show={showFilters}
+        onHide={() => setShowFilters(false)}
+        placement="end"
+        className="filter-drawer"
+        aria-labelledby="external-recs-filter-title"
+      >
+        <Offcanvas.Header closeButton>
+          <div>
+            <Offcanvas.Title id="external-recs-filter-title">Filters</Offcanvas.Title>
+            <p>Refine the agent recommendations</p>
+          </div>
+        </Offcanvas.Header>
+        <Form className="filter-drawer__form" onSubmit={(event) => { event.preventDefault(); applyDraft(); }}>
+          <Offcanvas.Body>
+            <section>
+              <h3>Player</h3>
+              <label className="filter-drawer__field">Player name
+                <Form.Control type="search" placeholder="Search players by name" value={draftFilters.player_name} onChange={(event) => editDraft('player_name', event.target.value)} />
+              </label>
+              <label className="filter-drawer__field">Position
+                <Form.Control type="text" placeholder="e.g. CM, RW" value={draftFilters.position} onChange={(event) => editDraft('position', event.target.value)} />
+              </label>
+              {rangeField('Age', 'age_min', 'age_max', ['Minimum', 'Maximum'], 'number', 1, 100)}
+            </section>
+            <section>
+              <h3>Submission</h3>
+              <div className="filter-drawer__pair">
+                <label className="filter-drawer__field">Review status
+                  <Form.Select value={draftFilters.status} onChange={(event) => editDraft('status', event.target.value as RecommendationStatus | '')}>
                     <option value="">All statuses</option>
                     {meta.statuses.map((status) => <option key={status} value={status}>{getRecommendationStatusConfig(status).displayLabel}</option>)}
                   </Form.Select>
-                </Form.Group>
-              </Col>
-              <Col md={4}>
-                <Form.Group>
-                  <Form.Label className="small fw-bold">Recommended By</Form.Label>
-                  <Form.Select size="sm" value={filters.agent_user_id} onChange={(event) => updateFilters({ agent_user_id: event.target.value })}>
+                </label>
+                <label className="filter-drawer__field">Recommended by
+                  <Form.Select value={draftFilters.agent_user_id} onChange={(event) => editDraft('agent_user_id', event.target.value)}>
                     <option value="">All agents</option>
                     {meta.agents.map((agent) => <option key={agent.user_id} value={agent.user_id}>{agent.label}</option>)}
                   </Form.Select>
-                </Form.Group>
-              </Col>
-              <Col md={4}>
-                <Form.Group>
-                  <Form.Label className="small fw-bold">Position</Form.Label>
-                  <Form.Control size="sm" type="text" value={filters.position} onChange={(event) => updateFilters({ position: event.target.value })} placeholder="e.g. CM, RW" />
-                </Form.Group>
-              </Col>
-              <Col md={4}>
-                <Form.Group>
-                  <Form.Label className="small fw-bold">Deal Type</Form.Label>
-                  <Form.Select size="sm" value={filters.deal_type} onChange={(event) => updateFilters({ deal_type: event.target.value })}>
-                    <option value="">All deal types</option>
-                    <option value="Free">Free</option>
-                    <option value="Permanent Transfer">Permanent Transfer</option>
-                    <option value="Loan">Loan</option>
-                    <option value="Loan with Option">Loan with Option</option>
-                  </Form.Select>
-                </Form.Group>
-              </Col>
-              <Col md={4}>
-                <Form.Group>
-                  <Form.Label className="small fw-bold">Age</Form.Label>
-                  <div className="range-inputs">
-                    <Form.Control size="sm" type="number" min="0" max="100" value={filters.age_min} onChange={(event) => updateFilters({ age_min: event.target.value })} placeholder="Min" aria-label="Minimum age" />
-                    <span className="range-separator">to</span>
-                    <Form.Control size="sm" type="number" min="0" max="100" value={filters.age_max} onChange={(event) => updateFilters({ age_max: event.target.value })} placeholder="Max" aria-label="Maximum age" />
-                  </div>
-                </Form.Group>
-              </Col>
-              <Col md={4}>
-                <Form.Group>
-                  <Form.Label className="small fw-bold">Date Range</Form.Label>
-                  <div className="range-inputs">
-                    <Form.Control size="sm" type="date" value={filters.created_from} onChange={(event) => updateFilters({ created_from: event.target.value })} aria-label="Submitted from" />
-                    <span className="range-separator">to</span>
-                    <Form.Control size="sm" type="date" value={filters.created_to} onChange={(event) => updateFilters({ created_to: event.target.value })} aria-label="Submitted to" />
-                  </div>
-                </Form.Group>
-              </Col>
-              <Col md={4}>
-                <Form.Group>
-                  <Form.Label className="small fw-bold">Transfer Fee</Form.Label>
-                  <div className="range-inputs">
-                    <Form.Control size="sm" type="number" min="0" step="1000" value={filters.transfer_fee_min} onChange={(event) => updateFilters({ transfer_fee_min: event.target.value })} placeholder="Min" aria-label="Minimum transfer fee" />
-                    <span className="range-separator">to</span>
-                    <Form.Control size="sm" type="number" min="0" step="1000" value={filters.transfer_fee_max} onChange={(event) => updateFilters({ transfer_fee_max: event.target.value })} placeholder="Max" aria-label="Maximum transfer fee" />
-                  </div>
-                </Form.Group>
-              </Col>
-              <Col md={4}>
-                <Form.Group>
-                  <Form.Label className="small fw-bold">Expected Salary</Form.Label>
-                  <div className="range-inputs">
-                    <Form.Control size="sm" type="number" min="0" step="1000" value={filters.expected_salary_min} onChange={(event) => updateFilters({ expected_salary_min: event.target.value })} placeholder="Min p/w" aria-label="Minimum salary per week" />
-                    <span className="range-separator">to</span>
-                    <Form.Control size="sm" type="number" min="0" step="1000" value={filters.expected_salary_max} onChange={(event) => updateFilters({ expected_salary_max: event.target.value })} placeholder="Max p/w" aria-label="Maximum salary per week" />
-                  </div>
-                </Form.Group>
-              </Col>
-              <Col md={4}>
-                <Form.Group>
-                  <Form.Label className="small fw-bold">Page Size</Form.Label>
-                  <Form.Select size="sm" value={filters.page_size} onChange={(event) => updateFilters({ page_size: Number(event.target.value) })}>
-                    {[10, 25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
-                  </Form.Select>
-                </Form.Group>
-              </Col>
-            </Row>
-          </div>
-        </div>
-      </Collapse>
+                </label>
+              </div>
+              {rangeField('Submitted date', 'created_from', 'created_to', ['From', 'To'], 'date')}
+            </section>
+            <section>
+              <h3>Deal and cost</h3>
+              <label className="filter-drawer__field">Deal type
+                <Form.Select value={draftFilters.deal_type} onChange={(event) => editDraft('deal_type', event.target.value)}>
+                  <option value="">All deal types</option>
+                  <option value="Free">Free</option>
+                  <option value="Permanent Transfer">Permanent Transfer</option>
+                  <option value="Loan">Loan</option>
+                  <option value="Loan with Option">Loan with Option</option>
+                </Form.Select>
+              </label>
+              {rangeField('Transfer fee', 'transfer_fee_min', 'transfer_fee_max', ['Minimum', 'Maximum'], 'number', 1000)}
+              {rangeField('Expected salary per week', 'expected_salary_min', 'expected_salary_max', ['Minimum', 'Maximum'], 'number', 1000)}
+            </section>
+            <section>
+              <h3>Display</h3>
+              <label className="filter-drawer__field">Rows per page
+                <Form.Select value={draftFilters.page_size} onChange={(event) => editDraft('page_size', Number(event.target.value))}>
+                  {[10, 25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
+                </Form.Select>
+              </label>
+            </section>
+          </Offcanvas.Body>
+          <footer className="filter-drawer__footer">
+            <p role="status" aria-live="polite">{hasDraftChanges ? 'Changes ready to apply' : 'Adjust filters, then apply'}</p>
+            <div>
+              <Button type="submit" variant="primary">Apply filters</Button>
+              <Button type="button" variant="outline-secondary" disabled={!hasDraftChanges && activeFilterCount === 0} onClick={clearFilters}>Reset filters</Button>
+            </div>
+          </footer>
+        </Form>
+      </Offcanvas>
 
       <div className="rec-queue-table-wrap">
         <table className={`rec-queue-table${canSeeStage ? ' has-stage' : ''}`}>
@@ -726,6 +751,9 @@ const ExternalRecommendationsListPage: React.FC = () => {
               <th className="col-player">{renderSort('player_name', 'Player')}</th>
               {canSeeStage ? <th className="col-stage" title="Furthest stage on the first-team lists">Stage</th> : null}
               <th className="col-position">{renderSort('position', 'Position')}</th>
+              <th className="col-scout-score" scope="col">Scout</th>
+              <th className="col-data-score" scope="col">Data</th>
+              <th className="col-style-score" scope="col">Style</th>
               <th className="col-cost">Deal &amp; cost</th>
               <th className="col-submitted"><span className="rec-queue-sort-pair">{renderSort('agent_name', 'Agent')}{renderSort('date', 'Submitted')}</span></th>
               <th className="col-status">{renderSort('status', 'Status')}</th>
@@ -753,6 +781,8 @@ const ExternalRecommendationsListPage: React.FC = () => {
                 const displayedStatus = queuedStatus || item.status;
                 const statusConfig = getRecommendationStatusConfig(displayedStatus);
                 const statusColors = statusPillStyle(displayedStatus);
+                const scoutScore = item.avg_performance_score;
+                const hasScoutScore = scoutScore !== null && scoutScore !== undefined;
                 const positions = formatRecommendedPositions(item.recommended_position);
                 const age = calculateAge(item.player_date_of_birth);
                 const dealAndFee = formatDealAndFee(item.potential_deal_type, formatTransferFeeAmount(item.transfer_fee_amount, item.transfer_fee_currency, item.transfer_fee));
@@ -776,11 +806,6 @@ const ExternalRecommendationsListPage: React.FC = () => {
                         ) : (
                           <span className="rec-queue-player-name">{item.player_name}</span>
                         )}
-                        {item.avg_performance_score !== null && item.avg_performance_score !== undefined ? (
-                          <GradeChip score={item.avg_performance_score} decimals={1} size="sm" />
-                        ) : null}
-                        {item.data_score ? <ListDataScore score={item.data_score} size="sm" /> : null}
-                        <ListCafcStyle cafc={item.data_score?.cafc} size="sm" hideEmpty label />
                       </div>
                       {item.previous_recommendation_id ? (
                         <OverlayTrigger
@@ -810,6 +835,19 @@ const ExternalRecommendationsListPage: React.FC = () => {
                     <td>
                       <div className="rec-queue-line" title={positions}>{positions}</div>
                       <div className="rec-queue-sub">{age === '-' ? 'Age unknown' : `Age ${age}`}</div>
+                    </td>
+                    <td className="cell-score">
+                      {hasScoutScore ? <GradeChip score={scoutScore} decimals={1} size="sm" /> : <span className="rec-queue-missing-score"><span aria-hidden="true">—</span><span className="visually-hidden">No scout score</span></span>}
+                    </td>
+                    <td className="cell-score">
+                      {item.data_score ? <ListDataScore score={item.data_score} size="sm" /> : <span className="rec-queue-missing-score"><span aria-hidden="true">—</span><span className="visually-hidden">No data score</span></span>}
+                    </td>
+                    <td className="cell-score">
+                      {item.data_score?.cafc ? (
+                        <span className="rec-queue-style-anchor">
+                          <ListCafcStyle cafc={item.data_score.cafc} size="sm" />
+                        </span>
+                      ) : <span className="rec-queue-missing-score"><span aria-hidden="true">—</span><span className="visually-hidden">No style score</span></span>}
                     </td>
                     <td className="cell-cost">
                       <div className="rec-queue-line" title={dealAndFee}>{dealAndFee}</div>

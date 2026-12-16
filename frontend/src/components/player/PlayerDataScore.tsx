@@ -205,18 +205,20 @@ export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle; history?: SeasonPositi
   <div className="info-row">
     <span className="info-label">CAFC Style Score</span>
     <div className="score-stack">
-     <div className="score-main">
+     <div className="score-main profile-score-line">
       <span className="data-score-box data-score-box-md" style={getCafcStyleStyle(cafc.value, theme.isDark)}
             title={`${cafc.value.toFixed(1)} (${cafcStyleFit(cafc.value).toLowerCase()}): style fit to the Charlton brief, 0–100, from IMPECT data; 60 or more fits the brief. Not a quality score.`}>
         {Math.round(cafc.value)}
       </span>
-      <span className="data-score-band">
-        {cafc.position}{cafc.roles > 1 ? ` · ${cafc.role}` : ""}
-      </span>
-      <GiMove cafc={cafc} />
-      <span className="data-score-context">
-        {cafc.roles > 1 ? `Best of ${cafc.roles} roles · ` : ""}{cafc.season}{cafc.min != null ? ` · ${cafc.min} min at ${cafc.position.toLowerCase()}` : ""}
-      </span>
+      <div className="profile-score-details" role="group" aria-label="Style score details" tabIndex={0}>
+        <span className="data-score-band">
+          {cafc.position}{cafc.roles > 1 ? ` · ${cafc.role}` : ""}
+        </span>
+        <GiMove cafc={cafc} />
+        <span className="data-score-context">
+          {cafc.roles > 1 ? `Best of ${cafc.roles} roles · ` : ""}{cafc.season}{cafc.min != null ? ` · ${cafc.min.toLocaleString("en-GB")} min` : ""}
+        </span>
+      </div>
       {history.length > 0 && (
         <OverlayTrigger placement="bottom" trigger={["hover", "focus"]} overlay={popover}>
           <span className="info-icon" tabIndex={0} aria-label="Seasons and positions">ⓘ</span>
@@ -338,15 +340,16 @@ const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
       {/* No career score yet: the season's CH index stands in, so the label does not say Career. */}
       <span className="info-label">{hasCareer ? "Career Data Score" : "Data Score"}</span>
       <div className="score-stack">
-        <div className="score-main">
-          {hasCareer
-            ? <><DataScoreBox value={head.rel} band={head.rel_band} /><span className="data-score-band">{head.rel_band_name}</span></>
-            : <><DataScoreBox value={head.ch} band={head.band} /><span className="data-score-band">{head.band_name ?? "No current score"}</span></>}
-          <span className="data-score-context">
-            {hasCareer
-              ? <>{head.position}{head.relN != null ? ` · ${head.relN} season${head.relN === 1 ? "" : "s"}` : ""}</>
-              : <>CH index · {head.position} · {head.season}{head.min != null ? ` · ${head.min} min` : ""}</>}
-          </span>
+        <div className="score-main profile-score-line">
+          <DataScoreBox value={hasCareer ? head.rel : head.ch} band={hasCareer ? head.rel_band : head.band} />
+          <div className="profile-score-details" role="group" aria-label="Data score details" tabIndex={0}>
+            <span className="data-score-band">{hasCareer ? head.rel_band_name : head.band_name ?? "No current score"}</span>
+            <span className="data-score-context">
+              {hasCareer
+                ? <>{head.position}{head.relN != null ? ` · ${head.relN} season${head.relN === 1 ? "" : "s"}` : ""}</>
+                : <>CH index · {head.position} · {head.season}{head.min != null ? ` · ${head.min} min` : ""}</>}
+            </span>
+          </div>
           <OverlayTrigger placement="bottom" trigger={["hover", "focus"]} overlay={popover}>
             <span className="info-icon" tabIndex={0} aria-label="Data score detail">ⓘ</span>
           </OverlayTrigger>
