@@ -496,7 +496,7 @@ const TechnicalDataView: React.FC<{ playerId: string }> = ({ playerId }) => {
       </div>
 
       <div className="td-list">
-        <div className="td-read-heading"><h3>Category breakdown</h3><p>Compare with the Championship at 100. {view === "bars" ? "Select a category to highlight it, or switch to Distribution to compare with league peers." : "Expand a category to see its metrics."}</p></div>
+        <div className="td-read-heading"><h3>Category breakdown</h3><p>Compare with the Championship at 100. Use Bars to scan the metrics or Distribution to inspect the comparison groups.</p></div>
         {notes.length > 0 && (
           <div className="td-notes" role="note">
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M7 6.2v3.8M7 4.1v.1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
