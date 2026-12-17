@@ -121,6 +121,7 @@ test('the full filter panel has the CAFC Style range beside the data score', () 
 
 test('Intel criteria stay in the drawer draft until applied and show independent chips', () => {
   const { rerender } = render(<AdvancedFilters {...props} />);
+  expect(screen.getByText('Includes Club Intel and linked Agent Recs.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('checkbox', { name: 'Only show players with intel' }));
   fireEvent.change(screen.getByLabelText('Intel date from'), { target: { value: '2026-01-01' } });
   fireEvent.change(screen.getByLabelText('Intel date to'), { target: { value: '2026-03-31' } });

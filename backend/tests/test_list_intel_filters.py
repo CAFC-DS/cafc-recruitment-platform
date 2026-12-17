@@ -9,7 +9,7 @@ from fastapi import HTTPException
 import pytest
 
 import main
-from list_intel_filters import gbp_fee_range, intel_matches
+from list_intel_filters import agent_rec_matches, gbp_fee_range, intel_matches
 
 
 @pytest.mark.parametrize("text,expected", [
@@ -61,6 +61,7 @@ def test_only_matching_single_report_keeps_list_membership(monkeypatch):
                for row_id, external_id, internal_id, resolved_id in [
                    (101, 101, None, 1101), (102, 102, None, 1102), (103, None, 103, 103),
                    (104, 104, None, 1104), (105, 105, None, 1105),
+                   (106, 106, None, 1106), (107, None, 1107, 1107),
                ]]
 
     # 101 and 103 have a single report matching all fields (103 via canonical identity).
@@ -75,6 +76,18 @@ def test_only_matching_single_report_keeps_list_membership(monkeypatch):
         (1105, "internal", None, now.date(), "loan", "£100k", 7000, 8000, None, None, None, None),
     ]
 
+    def rec(player_id, source, canonical_id, deal, currency, fee):
+        return (player_id, source, canonical_id, now.date(), deal, None, currency, fee, fee, fee,
+                "GBP", 7000, 8000, None, None, None, None, None)
+
+    recs = [
+        rec(106, "external", None, "Permanent Transfer,Loan", "GBP", 100000),
+        rec(207, "external", 1107, "Loan", "GBP", 100000),
+        # Player 102's cheap agent rec is not a loan either.
+        rec(102, "external", None, "Permanent Transfer", "GBP", 100000),
+        rec(104, "external", None, "Loan", "EUR", 100000),
+    ]
+
     def fetch():
         query = cursor.execute.call_args.args[0]
         if "pl.LIST_CATEGORY" in query:
@@ -83,6 +96,8 @@ def test_only_matching_single_report_keeps_list_membership(monkeypatch):
             return players
         if "CAST(pi.DATE_OF_INFORMATION AS DATE)" in query:
             return reports
+        if "pr.LINKED_UNIVERSAL_ID" in query:
+            return recs
         return []
 
     cursor.fetchall.side_effect = fetch
@@ -93,4 +108,37 @@ def test_only_matching_single_report_keeps_list_membership(monkeypatch):
         intel_date_from=now.date(), intel_date_to=now.date(), intel_deal_types="loan",
         intel_salary_min=7000, intel_fee_max=100000,
     ))
-    assert [player["item_id"] for player in response["lists"][0]["players"]] == [101, 103, 105]
+    assert [player["item_id"] for player in response["lists"][0]["players"]] == [101, 103, 105, 106, 107]
+
+
+@pytest.mark.parametrize("deal,currency,low,high,expected", [
+    ("Permanent Transfer", "GBP", 100000, 200000, True),
+    ("Loan, Permanent Transfer", "GBP", 100000, 200000, True),
+    ("Loan", "GBP", 100000, 200000, False),
+    ("Permanent Transfer", "EUR", 100000, 200000, False),
+    ("Permanent Transfer", None, 100000, 200000, False),
+])
+def test_agent_rec_inclusive_ranges_and_deal_labels(deal, currency, low, high, expected):
+    day = date(2026, 12, 17)
+    assert agent_rec_matches(
+        day, deal, None, currency, low, high, None,
+        "GBP", 6000, 8000, None, "EUR", 8000, 10000, None,
+        date_from=day, date_to=day, deal_types={"permanent"}, salary_max=6500,
+        fee_min=200000,
+    ) is expected
+
+
+def test_agent_rec_presence_and_clear_free_transfer():
+    blank = [None] * 13
+    assert agent_rec_matches(None, None, *blank)
+    assert agent_rec_matches(None, "Free", *blank, fee_max=0)
+    assert not agent_rec_matches(None, "Free,Permanent Transfer", *blank, fee_max=0)
+    assert not agent_rec_matches(None, None, *blank, date_from=date(2026, 12, 17))
+
+
+def test_agents_not_used_to_expand_list_permissions():
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(main.get_all_lists_with_details(
+            current_user=SimpleNamespace(role=main.ROLE_SCOUT), intel_only=True
+        ))
+    assert exc.value.status_code == 403
