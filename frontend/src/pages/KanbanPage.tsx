@@ -1,3 +1,4 @@
+import { EMPTY_INTEL_FILTERS, pickIntelFilters } from "../utils/intelListFilters";
 /**
  * KanbanPage Component - REDESIGNED
  *
@@ -125,6 +126,7 @@ const KanbanPage: React.FC<KanbanPageProps> = ({
     recencyMonths: "",
     addedFrom: "",
     addedTo: "",
+    ...EMPTY_INTEL_FILTERS,
   });
 
   // Debounced filters for API. Seed with the category so the very first fetch is
@@ -309,7 +311,7 @@ const KanbanPage: React.FC<KanbanPageProps> = ({
   // Debounce filters (500ms delay like scouting page)
   useEffect(() => {
     const timer = setTimeout(() => {
-      const apiFilters: PlayerListFilters = {};
+      const apiFilters: PlayerListFilters = pickIntelFilters(filters);
 
       if (filters.playerName) apiFilters.playerName = filters.playerName;
       if (filters.position) apiFilters.position = filters.position;
@@ -385,6 +387,7 @@ const KanbanPage: React.FC<KanbanPageProps> = ({
       recencyMonths: "",
       addedFrom: "",
       addedTo: "",
+      ...EMPTY_INTEL_FILTERS,
     });
     setShowArchived(false);
   }, [setFilters, setShowArchived]);

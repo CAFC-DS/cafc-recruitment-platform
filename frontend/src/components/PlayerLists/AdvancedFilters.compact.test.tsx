@@ -118,3 +118,39 @@ test('the full filter panel has the CAFC Style range beside the data score', () 
   expect(screen.getByText('CAFC Style Score')).toBeInTheDocument();
   expect(screen.getByLabelText('Minimum cafc style score')).toHaveAttribute('max','100');
 });
+
+test('Intel criteria stay in the drawer draft until applied and show independent chips', () => {
+  const { rerender } = render(<AdvancedFilters {...props} />);
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Only show players with intel' }));
+  fireEvent.change(screen.getByLabelText('Intel date from'), { target: { value: '2026-01-01' } });
+  fireEvent.change(screen.getByLabelText('Intel date to'), { target: { value: '2026-03-31' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Deal type' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Loan with option' }));
+  fireEvent.change(screen.getByLabelText('Minimum salary (£ per week)'), { target: { value: '0' } });
+  fireEvent.change(screen.getByLabelText('Maximum salary (£ per week)'), { target: { value: '7500' } });
+  fireEvent.change(screen.getByLabelText('Minimum transfer fee (£)'), { target: { value: '500000' } });
+  fireEvent.change(screen.getByLabelText('Maximum transfer fee (£)'), { target: { value: '1500000' } });
+  expect(props.onFilterChange).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  const applied = props.onFilterChange.mock.calls[0][0];
+  expect(applied).toMatchObject({ intelOnly: true, intelDateFrom: '2026-01-01', intelDateTo: '2026-03-31',
+    intelDealTypes: ['loan_with_option'], intelSalaryMin: '0', intelSalaryMax: '7500',
+    intelFeeMin: '500000', intelFeeMax: '1500000' });
+  rerender(<AdvancedFilters {...props} filters={applied} showFilters={false} />);
+  expect(screen.getByRole('button', { name: 'Filters (5)' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Remove filter Intel fee/ }));
+  expect(props.onFilterChange).toHaveBeenLastCalledWith({ intelFeeMin: '', intelFeeMax: '' });
+});
+
+test('Intel ranges reject reversed values and reset clears the Intel draft', () => {
+  render(<AdvancedFilters {...props} />);
+  fireEvent.change(screen.getByLabelText('Intel date from'), { target: { value: '2026-03-31' } });
+  fireEvent.change(screen.getByLabelText('Intel date to'), { target: { value: '2026-01-01' } });
+  expect(screen.getByRole('alert')).toHaveTextContent('From must be on or before To');
+  expect(screen.getByRole('button', { name: 'Apply filters' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+  expect(screen.getByLabelText('Intel date from')).toHaveValue('');
+  expect(screen.getByLabelText('Intel date to')).toHaveValue('');
+  expect(screen.getByRole('button', { name: 'Apply filters' })).toBeEnabled();
+  expect(props.onClearFilters).toHaveBeenCalled();
+});

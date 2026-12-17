@@ -1,6 +1,8 @@
 import logging
 import canonical_players
 import agent_contacts
+from list_intel_filters import DEAL_TYPES as INTEL_DEAL_TYPES, intel_matches
+from decimal import Decimal
 
 # Configure logging
 logging.basicConfig(
@@ -18631,6 +18633,14 @@ def get_all_lists_with_details(
     include_archived: bool = False,  # Include archived reports in counts
     include_flags: bool = False,  # Include flag reports in counts (default: exclude)
     category: str = "first_team",  # Which shortlist: first_team / emerging_talent_u21 / emerging_talent_u18
+    intel_only: bool = False,
+    intel_date_from: Optional[date] = None,
+    intel_date_to: Optional[date] = None,
+    intel_deal_types: Optional[str] = None,
+    intel_salary_min: Optional[Decimal] = None,
+    intel_salary_max: Optional[Decimal] = None,
+    intel_fee_min: Optional[Decimal] = None,
+    intel_fee_max: Optional[Decimal] = None,
     current_user: User = Depends(get_current_user)
 ):
     """
@@ -18643,6 +18653,33 @@ def get_all_lists_with_details(
         raise HTTPException(
             status_code=403, detail="Only admins and senior managers can view lists"
         )
+
+    selected_deal_types = {part.strip().lower() for part in (intel_deal_types or "").split(",") if part.strip()}
+    if selected_deal_types - INTEL_DEAL_TYPES:
+        raise HTTPException(status_code=422, detail="Invalid intel deal type")
+    for label, low, high in (
+        ("Intel date", intel_date_from, intel_date_to),
+        ("Intel salary", intel_salary_min, intel_salary_max),
+        ("Intel fee", intel_fee_min, intel_fee_max),
+    ):
+        if label != "Intel date":
+            for value in (low, high):
+                if value is not None:
+                    amount = Decimal(value)
+                    if (
+                        not amount.is_finite()
+                        or not 0 <= amount <= Decimal("999999999999.99")
+                        or amount.as_tuple().exponent < -2
+                    ):
+                        raise HTTPException(status_code=422, detail=f"{label} must be a non-negative GBP amount with up to two decimal places")
+        if low is not None and high is not None and low > high:
+            raise HTTPException(status_code=422, detail=f"{label} minimum cannot exceed maximum")
+
+    intel_filter_active = intel_only or bool(selected_deal_types) or any(
+        value is not None for value in (
+            intel_date_from, intel_date_to, intel_salary_min, intel_salary_max, intel_fee_min, intel_fee_max
+        )
+    )
 
     conn = None
     try:
@@ -18838,7 +18875,8 @@ def get_all_lists_with_details(
                 {exact_age_expr} as AGE,
                 u.USERNAME as ADDED_BY_USERNAME,
                 p.DATA_SOURCE,
-                COALESCE(pli.PLAYER_ID, p.PLAYERID, ip.PLAYERID, club_identity.external_player_id) AS CLUB_MOVE_PLAYER_ID
+                COALESCE(pli.PLAYER_ID, p.PLAYERID, ip.PLAYERID, club_identity.external_player_id) AS CLUB_MOVE_PLAYER_ID,
+                COALESCE(pli.CAFC_PLAYER_ID, p.CAFC_PLAYER_ID) AS INTEL_CANONICAL_PLAYER_ID
             FROM {core_table('player_list_items')} pli
             LEFT JOIN {read_table('players')} p ON pli.PLAYER_ID = p.PLAYERID
             LEFT JOIN {read_table('players')} ip ON pli.CAFC_PLAYER_ID = ip.CAFC_PLAYER_ID
@@ -18881,6 +18919,59 @@ def get_all_lists_with_details(
             if cafc_player_id:
                 all_cafc_ids.add(cafc_player_id)
                 cafc_id_to_key[cafc_player_id] = key
+
+        if intel_filter_active:
+            intel_cafc_ids = {row[18] for row in player_rows if row[18] is not None}
+            if player_rows and (all_player_ids or intel_cafc_ids):
+                conditions = []
+                params = []
+                if all_player_ids:
+                    placeholders = ", ".join(["%s"] * len(all_player_ids))
+                    conditions.append(f"(pi.PLAYER_ID IN ({placeholders}) AND COALESCE(LOWER(pi.DATA_SOURCE), 'external') = 'external')")
+                    params.extend(sorted(all_player_ids))
+                if intel_cafc_ids:
+                    placeholders = ", ".join(["%s"] * len(intel_cafc_ids))
+                    conditions.append(f"(pi.PLAYER_ID IN ({placeholders}) AND LOWER(pi.DATA_SOURCE) = 'internal')")
+                    params.extend(sorted(intel_cafc_ids))
+                    conditions.append(f"r.CAFC_PLAYER_ID IN ({placeholders})")
+                    params.extend(sorted(intel_cafc_ids))
+                cursor.execute(
+                    f"""
+                    SELECT pi.PLAYER_ID, LOWER(pi.DATA_SOURCE), r.CAFC_PLAYER_ID,
+                           CAST(pi.DATE_OF_INFORMATION AS DATE), pi.POTENTIAL_DEAL_TYPE, pi.TRANSFER_FEE,
+                           pi.EXPECTED_WAGES_MIN, pi.EXPECTED_WAGES_MAX, pi.EXPECTED_WAGES,
+                           pi.CURRENT_WAGES_MIN, pi.CURRENT_WAGES_MAX, pi.CURRENT_WAGES
+                    FROM {core_table('player_information')} pi
+                    LEFT JOIN {core_table('core_player_id_resolutions')} r
+                      ON r.SOURCE_SYSTEM = 'IMPECT' AND r.SOURCE_PLAYER_ID = pi.PLAYER_ID::varchar
+                      AND COALESCE(LOWER(pi.DATA_SOURCE), 'external') = 'external'
+                    WHERE {" OR ".join(conditions)}
+                    """,
+                    params,
+                )
+                external_matches = set()
+                internal_matches = set()
+                for report_id, source, resolved_cafc_id, *values in cursor.fetchall():
+                    if not intel_matches(
+                        *values, date_from=intel_date_from, date_to=intel_date_to, deal_types=selected_deal_types,
+                        salary_min=intel_salary_min, salary_max=intel_salary_max,
+                        fee_min=intel_fee_min, fee_max=intel_fee_max,
+                    ):
+                        continue
+                    if source == "internal":
+                        internal_matches.add(report_id)
+                    else:
+                        external_matches.add(report_id)
+                        if resolved_cafc_id is not None:
+                            internal_matches.add(resolved_cafc_id)
+                player_rows = [
+                    row for row in player_rows
+                    if row[2] in external_matches or row[18] in internal_matches
+                ]
+                all_player_ids = {row[2] for row in player_rows if row[2] is not None}
+                all_cafc_ids = {row[3] for row in player_rows if row[3] is not None}
+            else:
+                player_rows = []
 
         # Get stats for all players in one query
         stats_lookup = {}

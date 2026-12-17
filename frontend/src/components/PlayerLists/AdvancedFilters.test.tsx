@@ -1,3 +1,4 @@
+import { EMPTY_INTEL_FILTERS } from "../../utils/intelListFilters";
 import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { AdvancedFilters, PlayerListFilters } from "./AdvancedFilters";
@@ -59,7 +60,7 @@ test("clearing filters stays pending until Apply All", () => {
   expect(screen.getByPlaceholderText("Enter player name")).toHaveValue("");
   Object.values(callbacks).forEach((callback) => expect(callback).not.toHaveBeenCalled());
   fireEvent.click(screen.getByRole("button", { name: "Apply All" }));
-  expect(callbacks.onFilterChange).toHaveBeenCalledWith(emptyFilters);
+  expect(callbacks.onFilterChange).toHaveBeenCalledWith({ ...emptyFilters, ...EMPTY_INTEL_FILTERS });
   expect(callbacks.onShowArchivedChange).toHaveBeenCalledWith(false);
   expect(callbacks.onIncludeArchivedReportsChange).toHaveBeenCalledWith(false);
   expect(callbacks.onIncludeFlagReportsChange).toHaveBeenCalledWith(false);

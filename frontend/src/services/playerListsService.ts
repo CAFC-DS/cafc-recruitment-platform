@@ -5,6 +5,7 @@
  * Handles API calls, caching, and error handling.
  */
 import axiosInstance from "../axiosInstance";
+import { appendIntelFilters, type IntelListFilters } from "../utils/intelListFilters";
 import type { CafcStyle } from "../components/player/PlayerDataScore";
 
 // ========== Type Definitions ==========
@@ -191,7 +192,7 @@ export const getCompetitionOptions = async (): Promise<string[]> => {
   return response.data.leagues || [];
 };
 
-export interface PlayerListFilters {
+export interface PlayerListFilters extends IntelListFilters {
   playerName?: string;
   position?: string;
   club?: string;
@@ -249,6 +250,7 @@ export const getAllListsWithDetails = async (
     if (filters.recencyMonths !== undefined) params.append("recency_months", filters.recencyMonths.toString());
     if (filters.addedFrom) params.append("added_from", filters.addedFrom);
     if (filters.addedTo) params.append("added_to", filters.addedTo);
+    appendIntelFilters(params, filters);
     if (filters.includeArchivedReports !== undefined) params.append("include_archived", filters.includeArchivedReports.toString());
     if (filters.includeFlagReports !== undefined) params.append("include_flags", filters.includeFlagReports.toString());
     if (filters.category) params.append("category", filters.category);

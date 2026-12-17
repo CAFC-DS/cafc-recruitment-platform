@@ -40,3 +40,10 @@
 .filter-drawer ::selection { background: #7f2029; color: #fff; }
 @media(max-width: 767px) { .filter-drawer.offcanvas { top: 0; height: 100dvh; --bs-offcanvas-width: 100%; } .filter-drawer .offcanvas-body, .filter-drawer .offcanvas-header { padding: 1.25rem; } .filter-launcher__chips button { min-height: 44px; } }
 @media(prefers-reduced-motion: reduce) { .filter-drawer.offcanvas { transition: none; } }
+
+.list-intel-filters > .form-check { margin-bottom: 1rem; }
+.list-intel-filters input[type="date"] { min-width: 0; }
+.list-intel-filters .form-control { font-variant-numeric: tabular-nums; }
+.filter-section-improved .list-intel-filters { margin: 1rem 0; padding-top: 1rem; border-top: 1px solid var(--color-border, #dde1e6); }
+.filter-section-improved .list-intel-filters h3 { font-size: 1rem; font-weight: 600; }
+.filter-section-improved .list-intel-filters .filter-drawer__menu { padding: .75rem; }
