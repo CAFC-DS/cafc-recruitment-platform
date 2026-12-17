@@ -26,6 +26,7 @@ export interface PhysicalDataResponse {
   scale: { championship_average: number; charlton_target: number };
   benchmark: {
     available: boolean;
+    source?: "SkillCorner";
     reason: "not_configured" | "no_verified_match" | "source_unavailable" | null;
     rows: BenchmarkRow[];
   };

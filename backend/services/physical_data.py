@@ -26,7 +26,8 @@ logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)  # the app defaults to ERROR; emit the non-sensitive readiness count
 
 SCALE = {"championship_average": 100, "charlton_target": 110}
-SNAPSHOT_VERSION = "ssi_championship_physical_v1"
+SNAPSHOT_VERSION = "skillcorner_championship_physical_v1"
+SOURCE_LABEL = "SkillCorner"
 METRIC_KEYS = frozenset(("distance", "hsr_distance", "sprint_distance", "sprints", "hi_distance",
                          "accelerations", "decelerations"))
 S3_KEY_PATTERN = re.compile(r"published/physical/[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}\.json")
@@ -92,8 +93,8 @@ def _index_snapshot(snapshot, strict=False):
     """Only honor manually verified identity fields emitted by the exporter."""
     if not isinstance(snapshot, dict) or snapshot.get("scale") != SCALE:
         raise ValueError("invalid physical target score scale")
-    if strict and snapshot.get("version") != SNAPSHOT_VERSION:
-        raise ValueError("unsupported physical snapshot version")
+    if snapshot.get("version") != SNAPSHOT_VERSION or snapshot.get("source") != SOURCE_LABEL:
+        raise ValueError("unsupported physical snapshot provenance")
     raw_metrics = snapshot.get("metrics")
     benchmarks = snapshot.get("benchmarks")
     rows = snapshot.get("rows")
@@ -320,7 +321,10 @@ def target_for_player(cafc_player_id, impect_player_id, env=os.environ):
                 continue
             matched[id(row)] = row
         rows = sorted(matched.values(), key=lambda row: (-row["matches"], row["pos"], row["club"]))
-        return {"available": bool(rows), "reason": None if rows else "no_verified_match", "rows": rows}
+        result = {"available": bool(rows), "reason": None if rows else "no_verified_match", "rows": rows}
+        if rows:
+            result["source"] = SOURCE_LABEL
+        return result
     except (OSError, ValueError, TypeError, OverflowError, EOFError, binascii.Error, zlib.error) as exc:
         logger.warning("Physical target snapshot unavailable: %s", type(exc).__name__)
         return {"available": False, "reason": "source_unavailable", "rows": []}

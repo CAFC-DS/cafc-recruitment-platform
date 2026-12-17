@@ -25,7 +25,11 @@ all values in one backend configuration update, removing stale numbered chunks.
 Do not use the frontend environment. Do not combine with `PHYSICAL_TARGET_FILE`.
 An explicitly configured bucket does not fall back to inline or the local file.
 
-Use exporter version `ssi_championship_physical_v1` and score scale 100/110.
+Use exporter version `skillcorner_championship_physical_v1`, source `SkillCorner`, and
+score scale 100/110. The reader rejects workbook-derived player scores in every
+mode; the workbook provides position reference values, not player readings.
+Do not activate the feed until SkillCorner metric definitions and the supplied
+reference values have been verified to be comparable.
 Include the seven metric definitions, matching benchmarks, and verified aggregate
 rows only. Keep numeric canonical or provider IDs, club, position, match count,
 score and per-metric value/score. Remove player names, raw tracking-provider IDs,

@@ -203,9 +203,9 @@ const PhysicalDataTab: React.FC<{ playerId: string }> = ({ playerId }) => {
             <summary>How to read this</summary>
             <p>The dot is the player's score. Shading shows the lower, typical, and target benchmark bands for this position, not a distribution of other players.</p>
             <p>{average} is the Championship average. {target} is Charlton's target. Select a metric to see the raw benchmarks and how it contributes.</p>
-            <p>Readings are per 90 filtered minutes.
+            <p>{data.benchmark.source === "SkillCorner" && "Data source: SkillCorner. "}Readings are per 90.
               {row.date_to && " Dataset through " + (showDate(row.date_to) || row.date_to) + "."}
-              {row.min_filtered_minutes !== null && " The shortest appearance included was " + whole.format(row.min_filtered_minutes) + " filtered minutes."}
+              {row.min_filtered_minutes !== null && " The shortest appearance included was " + whole.format(row.min_filtered_minutes) + " minutes."}
               {row.matches < 5 && " Fewer than five appearances is an early read."}
             </p>
           </details>
