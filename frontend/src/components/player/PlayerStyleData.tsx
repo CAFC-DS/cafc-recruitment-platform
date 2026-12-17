@@ -1,0 +1,81 @@
+import React, { useEffect, useId, useState } from "react";
+import axiosInstance from "../../axiosInstance";
+import "./PlayerStyleData.css";
+
+type Metric = { key: string; label: string; value: number | null; percentile: number | null; percent: boolean; gi: boolean; lower_better: boolean };
+type Attribute = { key: string; label: string; value: number | null; full: number | null; met: boolean | null; note: string | null; weight: number | null; metrics: Metric[] };
+type Role = { key: string; label: string; value: number | null; gi: number | null; brief: string | null; threshold: number; met: number | null; total: number | null; scout_only: string[]; attributes: Attribute[] };
+type StyleRow = { season: string; club: string; league: string; position: string; min: number | null; group: string | null; gi_status: string | null; roles: Role[] };
+type StyleResponse = { available: boolean; message: string | null; run: { built_at: string | null } | null; rows: StyleRow[] };
+const score = (n: number | null) => n == null ? "—" : n.toLocaleString("en-GB", { maximumFractionDigits: 1 });
+const reading = (m: Metric) => m.value == null ? "—" : m.percent ? `${Math.round(100 * m.value)}%` : m.value.toLocaleString("en-GB", {maximumFractionDigits: Math.abs(m.value) >= 100 ? 0 : Math.abs(m.value) >= 10 ? 1 : 2});
+const best = (r: StyleRow) => r.roles.reduce((a, b, i) => b.value != null && (r.roles[a].value == null || b.value > r.roles[a].value!) ? i : a, 0);
+
+function StyleView({ playerId }: { playerId: string }) {
+  const [state, setState] = useState<StyleResponse | "error" | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [rowIdx, setRowIdx] = useState(0);
+  const [roleIdx, setRoleIdx] = useState(0);
+  const detailId = useId();
+  useEffect(() => {
+    const c = new AbortController();
+    axiosInstance.get<StyleResponse>(`/players/${encodeURIComponent(playerId)}/style-data`, { signal: c.signal })
+      .then(({data}) => {
+        if (c.signal.aborted) return;
+        if (!data.available && data.message === "Data scores are unavailable right now.") { setState("error"); return; }
+        const first = data.rows[0];
+        setRowIdx(0);
+        setRoleIdx(first?.roles.length ? best(first) : 0);
+        setState(data);
+      })
+      .catch(() => { if (!c.signal.aborted) setState("error"); });
+    return () => c.abort();
+  }, [playerId, attempt]);
+  if (state === "error") return <div className="td-shell td-state" role="alert"><p>Style data could not load.</p><button type="button" className="td-retry" onClick={() => { setState(null); setAttempt(n => n + 1); }}>Try again</button></div>;
+  if (!state) return <div className="td-shell td-state" role="status">Loading style data…</div>;
+  const row = state.rows[rowIdx];
+  const role = row?.roles[roleIdx];
+  if (!state.available || !row || !role) return <div className="td-shell td-state">{state.message || "No CAFC Style Score for this player."}</div>;
+  const attrScored = role.attributes.filter(a => a.value != null).length;
+  return <section className="psd" aria-labelledby={`${detailId}-title`}>
+    <header className="psd-header">
+      <div><h2 id={`${detailId}-title`}>CAFC Style Score</h2><p>How the player fits a Charlton role. This is style fit, not the Championship quality index.</p></div>
+      {state.rows.length > 1 && <label className="psd-season">Season and position<select value={rowIdx} onChange={e => { const next = Number(e.target.value); setRowIdx(next); setRoleIdx(best(state.rows[next])); }}>
+        {state.rows.map((season, i) => <option key={i} value={i}>{season.season} · {season.position}{season.club ? ` · ${season.club}` : ""}</option>)}
+      </select></label>}
+    </header>
+    <div className="psd-context">{[row.position, row.club, row.league, row.season, row.min != null ? `${row.min.toLocaleString("en-GB")} min` : null].filter(Boolean).join(" · ")}</div>
+    {row.roles.length > 1 && <div className="psd-role-options" role="group" aria-label="Charlton role">
+      {row.roles.map((r,i) => <button type="button" key={r.key} aria-pressed={roleIdx === i} onClick={() => setRoleIdx(i)}>{r.label} <b>{score(r.value)}</b>{i === best(row) && <small>Best fit</small>}</button>)}
+    </div>}
+    <div className="psd-summary" key={role.key}>
+      <div><span>IMPECT Style Score</span><strong>{score(role.value)}<small> / 100</small></strong><small>{role.label}</small></div>
+      <div><span>Attributes met</span><strong>{role.met != null && role.total != null ? `${role.met} / ${role.total}` : "—"}</strong><small>{score(role.threshold)} or better per attribute</small></div>
+      <div><span>With SkillCorner GI</span><strong>{score(role.gi)}</strong><small>{role.gi != null ? "Alternate score, not a bonus" : row.gi_status === "partial" ? "Under 450 SkillCorner GI minutes" : "No GI score in this sample"}</small></div>
+    </div>
+    {role.brief && <p className="psd-brief">{role.brief}</p>}
+    <div className="psd-subhead"><h3>Role attributes</h3><p>{row.group ? `Comparison group: ${row.group}.` : "Metric percentiles use the scoring model’s comparison group."} Expand an attribute to see its metrics.</p></div>
+    {attrScored ? <div className="psd-attrs" key={`${rowIdx}:${roleIdx}`}>
+      {role.attributes.map(a => <details key={a.key} className="psd-attribute">
+        <summary>
+          <span><b><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>{a.label}</b><small>{[a.note, a.weight != null && a.weight !== 1 ? `Weight ×${a.weight}` : null].filter(Boolean).join(" · ")}</small></span>
+          <span className="psd-track" aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, a.value ?? 0))}%` }}/><em style={{ left: `${role.threshold}%` }}/></span>
+          <strong>{score(a.value)}</strong><span className="psd-met" data-met={a.met ?? undefined}>{a.met === true ? "Met" : a.met === false ? "Not met" : "No score"}</span>
+        </summary>
+        <div className="psd-metrics">
+          {a.full != null && role.gi != null && a.full !== a.value && <p>Attribute with GI: <b>{score(a.full)}</b></p>}
+          {a.metrics.length ? <table><thead><tr><th scope="col">Metric</th><th scope="col">Value</th><th scope="col">Percentile</th></tr></thead><tbody>
+            {a.metrics.map((m,i) => <tr key={`${m.key}:${i}`}><td>{m.label}{m.gi && <small>SkillCorner GI only</small>}{m.lower_better && <small>Lower is better</small>}</td><td>{reading(m)}</td><td>{score(m.percentile)}</td></tr>)}
+          </tbody></table> : <p>Metric detail is not included in this scoring snapshot.</p>}
+        </div>
+      </details>)}
+    </div> : <p className="psd-metrics">This snapshot has role scores but no attribute breakdown.</p>}
+    {role.scout_only.length > 0 && <p className="psd-foot"><b>Scout only, not scored:</b> {role.scout_only.join(", ")}.</p>}
+    {state.run?.built_at && <p className="psd-foot">Scoring snapshot: {state.run.built_at.slice(0,10)}</p>}
+  </section>;
+}
+
+// Remount on profile navigation so the previous player's scores never flash while loading.
+export default function PlayerStyleData({playerId}: {playerId: string}) {
+  return <StyleView key={playerId} playerId={playerId} />;
+}

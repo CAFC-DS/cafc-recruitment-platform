@@ -350,3 +350,28 @@
 .td-mstory { margin: .7rem 0 0; text-align: center; font-size: .8rem; color: #f1d6d7; }
 .td-mstory b { color: #fff; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .tb-group, .td-mchip { transition: none; } }
+
+/* Read scores and category rows before opening the supporting chart. */
+.td-match-reading { grid-template-columns: minmax(0, 1fr); overflow: visible; }
+.td-match-reading > .td-panel { background: var(--color-surface, #fff); color: var(--color-text); border-bottom: 1px solid var(--color-border, #ddd); }
+.td-match-reading > .td-panel > .td-panel-inner { position: static; }
+.td-match-reading > .td-panel :is(.td-head h2,.td-verdict b,.td-scores dd) { color: var(--color-text); }
+.td-match-reading > .td-panel :is(.td-head p,.td-mins,.td-verdict,.td-scores dt,.td-band-line) { color: var(--color-text-muted); }
+.td-match-reading > .td-panel .td-score-context { color: var(--color-text-muted); }
+.td-match-reading > .td-panel .td-warn { color: var(--color-text); font-weight: 700; }
+.td-match-reading > .td-panel .td-scores { border-color: var(--color-border, #ddd); }
+.td-match-reading > .td-panel .td-scores > div { background: transparent; border-color: var(--color-border, #ddd); }
+.td-match-reading > .td-panel .td-season { display: grid; gap: .25rem; min-width: 0; color: var(--color-text-muted); font-size: .8rem; }
+.td-match-reading > .td-panel .td-season select { max-width: 100%; min-height: 44px; color: var(--color-text); background: var(--color-surface, #fff); border: 1px solid var(--color-border, #bbb); }
+.td-read-heading { margin: .1rem 0 .8rem; }
+.td-read-heading h3 { margin: 0 0 .25rem; font: 700 1.2rem var(--font-display); }
+.td-read-heading p { margin: 0; color: var(--color-text-muted); font-size: .85rem; }
+.td-optional-chart { border-top: 1px solid var(--color-border, #ddd); }
+.td-optional-chart > summary { padding: .8rem 1.25rem; min-height: 44px; cursor: pointer; font-weight: 650; }
+.td-optional-chart > summary:focus-visible { outline: 2px solid var(--color-primary, #b91c1c); outline-offset: -3px; }
+.td-chart-body { width: min(100%, 42rem); margin: 0 auto; }
+@media(max-width: 560px) {
+  .td-match-reading > .td-panel .td-head { flex-direction: column; }
+  .td-match-reading > .td-panel .td-scores { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .td-match-reading .td-list { padding-inline: .8rem; }
+}
