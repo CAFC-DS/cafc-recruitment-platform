@@ -145,51 +145,78 @@ const validateWageInput = (value: string) => {
   return value.replace(/[^\d-]/g, '');
 };
 
+type FieldIds = { controlId: string; labelId: string; helpId?: string };
+
+function RecommendationField({label, helpText, children, className = ''}: {
+  label: string;
+  helpText?: string;
+  children: (ids: FieldIds) => React.ReactNode;
+  className?: string;
+}) {
+  const id = useId();
+  const helpId = helpText ? `${id}-help` : undefined;
+  const labelId = `${id}-label`;
+  return (
+    <div className={`agent-rec-field ${className}`.trim()}>
+      <div className="agent-rec-field-heading">
+        <label className="agent-portal-label" id={labelId} htmlFor={id}>{label}</label>
+        {helpText && <p className="agent-portal-meta agent-rec-field-help" id={helpId}>{helpText}</p>}
+      </div>
+      <div className="agent-rec-field-control">{children({ controlId: id, labelId, helpId })}</div>
+    </div>
+  );
+}
+
 const WageInputGroup: React.FC<{
   label: string;
   required?: boolean;
   value: string;
   onValueChange: (value: string) => void;
 }> = ({ label, required = false, value, onValueChange }) => (
-  <div>
-    <label className="agent-portal-label">{label}{required ? ' *' : ''}</label>
-    <input
-      className="agent-portal-input"
-      inputMode="numeric"
-      value={value}
-      onChange={(event) => onValueChange(validateWageInput(event.target.value))}
-      required={required}
-    />
-    <div className="agent-portal-meta" style={{ marginTop: '0.4rem' }}>
-      Enter a single value or range, for example 12000 or 12000-20000.
-    </div>
-  </div>
+  <RecommendationField
+    label={label + (required ? ' *' : '')}
+    helpText="Enter a single value or range, for example 12000 or 12000-20000."
+  >
+    {({ controlId, helpId }) => (
+      <input
+        id={controlId}
+        aria-describedby={helpId}
+        className="agent-portal-input"
+        inputMode="numeric"
+        value={value}
+        onChange={(event) => onValueChange(validateWageInput(event.target.value))}
+        required={required}
+      />
+    )}
+  </RecommendationField>
 );
 
 const WageBasisToggle: React.FC<{
   value: WageBasis;
   onChange: (value: WageBasis) => void;
 }> = ({ value, onChange }) => (
-  <div className="agent-wage-basis-field">
-    <label className="agent-portal-label">Wage Basis</label>
-    <div className="agent-wage-basis-toggle" role="radiogroup" aria-label="Wage basis">
-      {WAGE_BASIS_OPTIONS.map((option) => (
-        <button
-          key={option}
-          type="button"
-          className={`agent-wage-basis-option${value === option ? ' active' : ''}`}
-          onClick={() => onChange(option)}
-          role="radio"
-          aria-checked={value === option}
-        >
-          {option}
-        </button>
-      ))}
-    </div>
-    <div className="agent-portal-meta" style={{ marginTop: '0.4rem' }}>
-      Applies to both current and expected wages. Use Gross unless the figures are quoted as Net.
-    </div>
-  </div>
+  <RecommendationField
+    label="Wage Basis"
+    className="full-span"
+    helpText="Applies to both current and expected wages. Use Gross unless the figures are quoted as Net. All financial amounts are recorded in GBP."
+  >
+    {({ controlId, labelId, helpId }) => (
+      <div id={controlId} className="agent-wage-basis-toggle" role="radiogroup" aria-labelledby={labelId} aria-describedby={helpId}>
+        {WAGE_BASIS_OPTIONS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            className={`agent-wage-basis-option${value === option ? ' active' : ''}`}
+            onClick={() => onChange(option)}
+            role="radio"
+            aria-checked={value === option}
+          >
+            {option}
+          </button>
+        ))}
+      </div>
+    )}
+  </RecommendationField>
 );
 
 function MultiSelectDropdown<T extends string>({
@@ -200,49 +227,52 @@ function MultiSelectDropdown<T extends string>({
   helpText,
   onChange,
 }: MultiSelectDropdownProps<T>) {
-  const helpId = useId();
   const [open, setOpen] = useState(false);
-
   return (
-    <div className="agent-select-root">
-      <label className="agent-portal-label">{label}</label>
-      {helpText && <p className="agent-portal-meta mb-2" id={helpId}>{helpText}</p>}
-      <button
-        type="button"
-        className={`agent-select-trigger${open ? ' open' : ''}`}
-        aria-describedby={helpText ? helpId : undefined}
-        onClick={() => setOpen((current) => !current)}
-        onBlur={() => window.setTimeout(() => setOpen(false), 120)}
-      >
-        <span>{values.length > 0 ? values.join(', ') : placeholder}</span>
-        <span className="agent-select-chevron">▾</span>
-      </button>
-      {open ? (
-        <div className="agent-select-menu">
-          {options.map((option) => {
-            const isActive = values.includes(option);
-            return (
-              <button
-                type="button"
-                key={option}
-                className={`agent-select-option${isActive ? ' active' : ''}`}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  if (isActive) {
-                    onChange(values.filter((value) => value !== option));
-                  } else {
-                    onChange([...values, option]);
-                  }
-                }}
-              >
-                <span>{option}</span>
-                <span className="agent-select-check">{isActive ? '✓' : ''}</span>
-              </button>
-            );
-          })}
+    <RecommendationField label={label} helpText={helpText}>
+      {({ controlId, labelId, helpId }) => (
+        <div className="agent-select-root">
+          <button
+            type="button"
+            className={`agent-select-trigger${open ? ' open' : ''}`}
+            id={controlId}
+            aria-labelledby={`${labelId} ${controlId}-value`}
+            aria-describedby={helpId}
+            aria-expanded={open}
+            onClick={() => setOpen((current) => !current)}
+            onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+          >
+            <span id={`${controlId}-value`}>{values.length > 0 ? values.join(', ') : placeholder}</span>
+            <span className="agent-select-chevron" aria-hidden="true">▾</span>
+          </button>
+          {open ? (
+            <div className="agent-select-menu">
+              {options.map((option) => {
+                const isActive = values.includes(option);
+                return (
+                  <button
+                    type="button"
+                    key={option}
+                    className={`agent-select-option${isActive ? ' active' : ''}`}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      if (isActive) {
+                        onChange(values.filter((value) => value !== option));
+                      } else {
+                        onChange([...values, option]);
+                      }
+                    }}
+                  >
+                    <span>{option}</span>
+                    <span className="agent-select-check">{isActive ? '✓' : ''}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
-      ) : null}
-    </div>
+      )}
+    </RecommendationField>
   );
 }
 
@@ -461,30 +491,35 @@ const RecommendationForm: React.FC<RecommendationFormProps> = ({
           </div>
         </div>
 
-        <div className="agent-portal-form-grid agent-portal-form-grid-4" style={{ marginBottom: '1.5rem' }}>
-          <div>
-            <label className="agent-portal-label">Agent Name</label>
-            <input className="agent-portal-input" value={values.agent_name} readOnly />
-          </div>
-          <div>
-            <label className="agent-portal-label">Agency</label>
-            <input className="agent-portal-input" value={values.agency} readOnly />
-          </div>
-          <div>
-            <label className="agent-portal-label">Agent Email</label>
-            <input className="agent-portal-input" value={values.agent_email} readOnly />
-          </div>
-          <div>
-            <label className="agent-portal-label">Agent Number</label>
-            <input className="agent-portal-input" value={values.agent_number} readOnly />
-          </div>
+        <div className="agent-portal-form-grid agent-portal-form-grid-4 agent-rec-aligned-grid" style={{ marginBottom: '1.5rem' }}>
+          <RecommendationField label="Agent Name">
+            {({ controlId }) => (
+              <input id={controlId} className="agent-portal-input" value={values.agent_name} readOnly />
+            )}
+          </RecommendationField>
+          <RecommendationField label="Agency">
+            {({ controlId }) => (
+              <input id={controlId} className="agent-portal-input" value={values.agency} readOnly />
+            )}
+          </RecommendationField>
+          <RecommendationField label="Agent Email">
+            {({ controlId }) => (
+              <input id={controlId} className="agent-portal-input" value={values.agent_email} readOnly />
+            )}
+          </RecommendationField>
+          <RecommendationField label="Agent Number">
+            {({ controlId }) => (
+              <input id={controlId} className="agent-portal-input" value={values.agent_number} readOnly />
+            )}
+          </RecommendationField>
         </div>
 
-        <div className="agent-portal-form-grid" style={{ marginBottom: '1.75rem' }}>
-          <div>
-            <label className="agent-portal-label">Date</label>
-            <input type="date" className="agent-portal-input" value={values.submission_date} readOnly />
-          </div>
+        <div className="agent-portal-form-grid agent-rec-aligned-grid" style={{ marginBottom: '1.75rem' }}>
+          <RecommendationField label="Date">
+            {({ controlId }) => (
+              <input id={controlId} type="date" className="agent-portal-input" value={values.submission_date} readOnly />
+            )}
+          </RecommendationField>
         </div>
 
         {duplicateCandidates && duplicateCandidates.length > 0 && onLinkDuplicateCandidate && onConfirmNewPlayer ? (
@@ -497,58 +532,216 @@ const RecommendationForm: React.FC<RecommendationFormProps> = ({
         ) : null}
 
         <div className="agent-portal-section-title">Player Details</div>
-        <div className="agent-portal-form-grid" style={{ marginTop: '0.75rem' }}>
+        <div className="agent-portal-form-grid agent-rec-aligned-grid" style={{ marginTop: '0.75rem' }}>
           <div className="full-span">
             {/* Manual entry is rehydration-only: edits of recommendations
                 submitted before player creation was restricted to staff.
                 New submissions must link a player from the search. */}
             {isResubmitMode ? (
-              <div className="agent-portal-form-grid">
-                <div className="agent-player-selected-card">
-                  <div>
-                    <strong>{values.player_name}</strong>
-                    <div>{formatDob(values.player_date_of_birth)}</div>
-                    <small>Player identity is fixed for this resubmission.</small>
-                  </div>
-                </div>
-                <div>
-                  <MultiSelectDropdown
-                    label="Recommended Position *"
-                    values={values.recommended_position}
-                    options={RECOMMENDED_POSITION_OPTIONS}
-                    placeholder="Select recommended position"
-                    onChange={(nextValues) => onChange('recommended_position', nextValues)}
-                  />
-                </div>
+              <div className="agent-portal-form-grid agent-rec-aligned-grid">
+                <RecommendationField label="Player Name" helpText="Player identity is fixed for this resubmission.">
+                  {({ controlId }) => (
+                    <div id={controlId} className="agent-player-selected-card">
+                      <div>
+                        <strong>{values.player_name}</strong>
+                        <div>{formatDob(values.player_date_of_birth)}</div>
+                      </div>
+                    </div>
+                  )}
+                </RecommendationField>
+                <MultiSelectDropdown
+                  label="Recommended Position *"
+                  values={values.recommended_position}
+                  options={RECOMMENDED_POSITION_OPTIONS}
+                  placeholder="Select recommended position"
+                  onChange={(nextValues) => onChange('recommended_position', nextValues)}
+                />
               </div>
             ) : isManualPlayerEntry ? (
-              <div className="agent-portal-form-grid">
-                <div>
-                  <label className="agent-portal-label">Player Name *</label>
-                  <input
-                    className="agent-portal-input"
-                    value={values.player_name}
-                    onChange={(event) => {
-                      onChange('player_name', event.target.value);
-                      // Guards against a narrow but real race: if a prior
-                      // "link to this player instead" resubmit failed
-                      // (network blip) after setting linked_universal_id,
-                      // the agent is still looking at these manual-entry
-                      // fields (this component's local isManualPlayerEntry
-                      // doesn't get resynced from that resubmit). Editing
-                      // the name here must not let a stale linked_universal_id
-                      // ride along to a mismatched candidate — clearing it
-                      // forces the backend's duplicate gate to re-run
-                      // against the edited value instead of blindly reusing
-                      // the old link.
-                      if (values.linked_universal_id) {
-                        onChange('linked_universal_id', null);
-                      }
-                    }}
-                    required
-                  />
-                </div>
-                <div>
+              <div className="agent-portal-form-grid agent-rec-aligned-grid">
+                <RecommendationField label="Player Name *">
+                  {({ controlId }) => (
+                    <input id={controlId}
+                      className="agent-portal-input"
+                      value={values.player_name}
+                      onChange={(event) => {
+                        onChange('player_name', event.target.value);
+                        // Guards against a narrow but real race: if a prior
+                        // "link to this player instead" resubmit failed
+                        // (network blip) after setting linked_universal_id,
+                        // the agent is still looking at these manual-entry
+                        // fields (this component's local isManualPlayerEntry
+                        // doesn't get resynced from that resubmit). Editing
+                        // the name here must not let a stale linked_universal_id
+                        // ride along to a mismatched candidate — clearing it
+                        // forces the backend's duplicate gate to re-run
+                        // against the edited value instead of blindly reusing
+                        // the old link.
+                        if (values.linked_universal_id) {
+                          onChange('linked_universal_id', null);
+                        }
+                      }}
+                      required
+                    />
+                  )}
+                </RecommendationField>
+                <MultiSelectDropdown
+                  label="Recommended Position *"
+                  values={values.recommended_position}
+                  options={RECOMMENDED_POSITION_OPTIONS}
+                  placeholder="Select recommended position"
+                  onChange={(nextValues) => onChange('recommended_position', nextValues)}
+                />
+                <RecommendationField label="Date of Birth *">
+                  {({ controlId }) => (
+                    <input id={controlId}
+                      type="date"
+                      className="agent-portal-input"
+                      value={values.player_date_of_birth || ''}
+                      onChange={(event) => {
+                        onChange('player_date_of_birth', event.target.value);
+                        // See comment on the Player Name field above.
+                        if (values.linked_universal_id) {
+                          onChange('linked_universal_id', null);
+                        }
+                      }}
+                      required
+                    />
+                  )}
+                </RecommendationField>
+                <RecommendationField label="Club / Squad" helpText="Optional — helps us avoid duplicate records">
+                  {({ controlId, helpId }) => (
+                    <input id={controlId}
+                      aria-describedby={helpId}
+                      className="agent-portal-input"
+                      value={values.player_manual_squad || ''}
+                      onChange={(event) => {
+                        onChange('player_manual_squad', event.target.value);
+                        // See comment on the Player Name field above.
+                        if (values.linked_universal_id) {
+                          onChange('linked_universal_id', null);
+                        }
+                      }}
+                    />
+                  )}
+                </RecommendationField>
+              </div>
+            ) : (
+              <div onBlur={() => window.setTimeout(() => setSearchOpen(false), 120)}>
+                <div className="agent-portal-form-grid agent-rec-aligned-grid">
+                  <RecommendationField
+                    label="Player Name *"
+                    helpText={hasSelectedPlayer ? undefined : "Enter a player's name and select them from the list. If the player is not listed, contact the recruitment team to have them added."}
+                  >
+                    {({ controlId, helpId }) => (
+                      <div className="agent-player-search-root">
+                        {hasSelectedPlayer ? (
+                          <div className="agent-player-selected-card" role="status">
+                            <div className="agent-player-selected-icon" aria-hidden="true">✓</div>
+                            <div className="agent-player-selected-text">
+                              <div className="agent-player-selected-name">{values.player_name}</div>
+                              <div className="agent-player-selected-meta">
+                                {(() => {
+                                  const parts = [
+                                    selectedPlayerSnapshot?.squad_name,
+                                    selectedPlayerSnapshot?.position,
+                                    formatDob(values.player_date_of_birth),
+                                  ].filter(Boolean);
+                                  return parts.length > 0 ? parts.join(' · ') : 'Player linked from database';
+                                })()}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              className="agent-player-selected-change"
+                              onClick={handleChangeSelectedPlayer}
+                            >
+                              Change
+                            </button>
+                          </div>
+                        ) : (
+                          <input
+                            id={controlId}
+                            aria-describedby={helpId}
+                            ref={playerInputRef}
+                            className="agent-portal-input"
+                            value={playerSearchQuery}
+                            onChange={(event) => {
+                              const nextQuery = event.target.value;
+                              setPlayerSearchQuery(nextQuery);
+                              setSelectedPlayerLabel('');
+                              setSelectedPlayerSnapshot(null);
+                              onChange('player_name', nextQuery);
+                              onChange('player_date_of_birth', '');
+                              onChange('linked_universal_id', null);
+                            }}
+                            onFocus={() => {
+                              if (searchResults.length > 0) {
+                                setSearchOpen(true);
+                              }
+                            }}
+                            onKeyDown={handlePlayerInputKeyDown}
+                            placeholder="Start typing player name"
+                            required
+                          />
+                        )}
+                        {!hasSelectedPlayer && searchLoading ? (
+                          <div className="agent-portal-meta" style={{ marginTop: '0.35rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                            <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
+                            Loading player suggestions...
+                          </div>
+                        ) : null}
+                        {!hasSelectedPlayer && searchOpen ? (
+                          <div className="agent-player-search-menu">
+                            {searchLoading ? (
+                              <div className="agent-player-search-option">
+                                <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
+                                Searching...
+                              </div>
+                            ) : searchResults.length === 0 && searchSuggestions.length === 0 ? (
+                              <div className="agent-player-search-option">No players found. Contact the recruitment team to have the player added.</div>
+                            ) : (
+                              <>
+                                {searchResults.map((result, index) => (
+                                  <PlayerSearchOption
+                                    key={`result-${result.name}-${result.date_of_birth || 'unknown'}-${index}`}
+                                    result={result}
+                                    active={index === activeSuggestionIndex}
+                                    onSelect={selectSuggestion}
+                                  />
+                                ))}
+                                {searchSuggestions.length > 0 ? (
+                                  <>
+                                    <div className="agent-player-search-divider">
+                                      {searchResults.length === 0 ? (
+                                        <>
+                                          No exact match for <strong>{playerSearchQuery.trim()}</strong> — did you mean…?
+                                        </>
+                                      ) : (
+                                        'Did you mean…'
+                                      )}
+                                    </div>
+                                    {searchSuggestions.map((result, index) => {
+                                      const combinedIndex = searchResults.length + index;
+                                      return (
+                                        <PlayerSearchOption
+                                          key={`suggestion-${result.name}-${result.date_of_birth || 'unknown'}-${index}`}
+                                          result={result}
+                                          active={combinedIndex === activeSuggestionIndex}
+                                          onSelect={selectSuggestion}
+                                          variant="suggestion"
+                                        />
+                                      );
+                                    })}
+                                  </>
+                                ) : null}
+                              </>
+                            )}
+                          </div>
+                        ) : null}
+                      </div>
+                    )}
+                  </RecommendationField>
                   <MultiSelectDropdown
                     label="Recommended Position *"
                     values={values.recommended_position}
@@ -557,174 +750,20 @@ const RecommendationForm: React.FC<RecommendationFormProps> = ({
                     onChange={(nextValues) => onChange('recommended_position', nextValues)}
                   />
                 </div>
-                <div>
-                  <label className="agent-portal-label">Date of Birth *</label>
-                  <input
-                    type="date"
-                    className="agent-portal-input"
-                    value={values.player_date_of_birth || ''}
-                    onChange={(event) => {
-                      onChange('player_date_of_birth', event.target.value);
-                      // See comment on the Player Name field above.
-                      if (values.linked_universal_id) {
-                        onChange('linked_universal_id', null);
-                      }
-                    }}
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="agent-portal-label">Club / Squad</label>
-                  <input
-                    className="agent-portal-input"
-                    value={values.player_manual_squad || ''}
-                    onChange={(event) => {
-                      onChange('player_manual_squad', event.target.value);
-                      // See comment on the Player Name field above.
-                      if (values.linked_universal_id) {
-                        onChange('linked_universal_id', null);
-                      }
-                    }}
-                    placeholder="Optional — helps us avoid duplicate records"
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="agent-player-search-root" onBlur={() => window.setTimeout(() => setSearchOpen(false), 120)}>
-                <div className="agent-portal-form-grid">
-                  <div>
-                    <label className="agent-portal-label">Player Name *</label>
-                    {hasSelectedPlayer ? (
-                      <div className="agent-player-selected-card" role="status">
-                        <div className="agent-player-selected-icon" aria-hidden="true">✓</div>
-                        <div className="agent-player-selected-text">
-                          <div className="agent-player-selected-name">{values.player_name}</div>
-                          <div className="agent-player-selected-meta">
-                            {(() => {
-                              const parts = [
-                                selectedPlayerSnapshot?.squad_name,
-                                selectedPlayerSnapshot?.position,
-                                formatDob(values.player_date_of_birth),
-                              ].filter(Boolean);
-                              return parts.length > 0 ? parts.join(' · ') : 'Player linked from database';
-                            })()}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          className="agent-player-selected-change"
-                          onClick={handleChangeSelectedPlayer}
-                        >
-                          Change
-                        </button>
-                      </div>
-                    ) : (
-                      <input
-                        ref={playerInputRef}
-                        className="agent-portal-input"
-                        value={playerSearchQuery}
-                        onChange={(event) => {
-                          const nextQuery = event.target.value;
-                          setPlayerSearchQuery(nextQuery);
-                          setSelectedPlayerLabel('');
-                          setSelectedPlayerSnapshot(null);
-                          onChange('player_name', nextQuery);
-                          onChange('player_date_of_birth', '');
-                          onChange('linked_universal_id', null);
-                        }}
-                        onFocus={() => {
-                          if (searchResults.length > 0) {
-                            setSearchOpen(true);
-                          }
-                        }}
-                        onKeyDown={handlePlayerInputKeyDown}
-                        placeholder="Start typing player name"
-                        required
-                      />
-                    )}
-                  </div>
-                  <div>
-                    <MultiSelectDropdown
-                      label="Recommended Position *"
-                      values={values.recommended_position}
-                      options={RECOMMENDED_POSITION_OPTIONS}
-                      placeholder="Select recommended position"
-                      onChange={(nextValues) => onChange('recommended_position', nextValues)}
-                    />
-                  </div>
-                </div>
-                {!hasSelectedPlayer ? (
-                  <div className="agent-portal-meta" style={{ marginTop: '0.4rem' }}>
-                    Enter a player's name and select them from the list. If the player is not listed, contact the recruitment team to have them added.
-                  </div>
-                ) : null}
-                {!hasSelectedPlayer && searchLoading ? (
-                  <div className="agent-portal-meta" style={{ marginTop: '0.35rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
-                    Loading player suggestions...
-                  </div>
-                ) : null}
-                {!hasSelectedPlayer && searchOpen ? (
-                  <div className="agent-player-search-menu">
-                    {searchLoading ? (
-                      <div className="agent-player-search-option">
-                        <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
-                        Searching...
-                      </div>
-                    ) : searchResults.length === 0 && searchSuggestions.length === 0 ? (
-                      <div className="agent-player-search-option">No players found. Contact the recruitment team to have the player added.</div>
-                    ) : (
-                      <>
-                        {searchResults.map((result, index) => (
-                          <PlayerSearchOption
-                            key={`result-${result.name}-${result.date_of_birth || 'unknown'}-${index}`}
-                            result={result}
-                            active={index === activeSuggestionIndex}
-                            onSelect={selectSuggestion}
-                          />
-                        ))}
-                        {searchSuggestions.length > 0 ? (
-                          <>
-                            <div className="agent-player-search-divider">
-                              {searchResults.length === 0 ? (
-                                <>
-                                  No exact match for <strong>{playerSearchQuery.trim()}</strong> — did you mean…?
-                                </>
-                              ) : (
-                                'Did you mean…'
-                              )}
-                            </div>
-                            {searchSuggestions.map((result, index) => {
-                              const combinedIndex = searchResults.length + index;
-                              return (
-                                <PlayerSearchOption
-                                  key={`suggestion-${result.name}-${result.date_of_birth || 'unknown'}-${index}`}
-                                  result={result}
-                                  active={combinedIndex === activeSuggestionIndex}
-                                  onSelect={selectSuggestion}
-                                  variant="suggestion"
-                                />
-                              );
-                            })}
-                          </>
-                        ) : null}
-                      </>
-                    )}
-                  </div>
-                ) : null}
               </div>
             )}
           </div>
 
-          <div>
-            <label className="agent-portal-label">Transfermarkt Link *</label>
-            <input
-              className="agent-portal-input"
-              value={values.transfermarkt_link}
-              onChange={(event) => onChange('transfermarkt_link', event.target.value)}
-              required
-            />
-          </div>
+          <RecommendationField label="Transfermarkt Link *">
+            {({ controlId }) => (
+              <input id={controlId}
+                className="agent-portal-input"
+                value={values.transfermarkt_link}
+                onChange={(event) => onChange('transfermarkt_link', event.target.value)}
+                required
+              />
+            )}
+          </RecommendationField>
           <MultiSelectDropdown
             label="Agreement Type *"
             values={values.agreement_type}
@@ -732,26 +771,25 @@ const RecommendationForm: React.FC<RecommendationFormProps> = ({
             placeholder="Select agreement type"
             onChange={(nextValues) => onChange('agreement_type', nextValues)}
           />
-          <div>
-            <label className="agent-portal-label">Confirmed Contract Expiry *</label>
-            <input
-              type="date"
-              className="agent-portal-input"
-              value={values.confirmed_contract_expiry}
-              onChange={(event) => onChange('confirmed_contract_expiry', event.target.value)}
-              required
-            />
-          </div>
-          <div>
-            <MultiSelectDropdown
-              label="Contract Options *"
-              values={values.contract_options}
-              options={CONTRACT_OPTION_OPTIONS}
-              placeholder="Select contract options"
-              helpText="Please select any options that are in the player's contract"
-              onChange={(nextValues) => onChange('contract_options', nextValues)}
-            />
-          </div>
+          <RecommendationField label="Confirmed Contract Expiry *">
+            {({ controlId }) => (
+              <input id={controlId}
+                type="date"
+                className="agent-portal-input"
+                value={values.confirmed_contract_expiry}
+                onChange={(event) => onChange('confirmed_contract_expiry', event.target.value)}
+                required
+              />
+            )}
+          </RecommendationField>
+          <MultiSelectDropdown
+            label="Contract Options *"
+            values={values.contract_options}
+            options={CONTRACT_OPTION_OPTIONS}
+            placeholder="Select contract options"
+            helpText="Please select any options that are in the player's contract"
+            onChange={(nextValues) => onChange('contract_options', nextValues)}
+          />
           <MultiSelectDropdown
             label="Potential Deal Type *"
             values={values.potential_deal_type}
@@ -759,22 +797,23 @@ const RecommendationForm: React.FC<RecommendationFormProps> = ({
             placeholder="Select deal types"
             onChange={(nextValues) => onChange('potential_deal_type', nextValues)}
           />
-          <div>
-            <label className="agent-portal-label">Transfer Fee (GBP)</label>
-            <input
-              className="agent-portal-input"
-              inputMode="numeric"
-              value={values.transfer_fee}
-              onChange={(event) => onChange('transfer_fee', validateWageInput(event.target.value))}
-            />
-            <div className="agent-portal-meta" style={{ marginTop: '0.4rem' }}>
-              Enter a single value or range, for example 500000 or 500000-750000. Required only when potential deal type includes Permanent Transfer.
-            </div>
-          </div>
-          <div className="full-span">
-            <WageBasisToggle value={wageBasis} onChange={updateWageBasis} />
-          </div>
-          <div className="full-span agent-wage-values-row">
+          <RecommendationField
+            label="Transfer Fee (GBP)"
+            helpText="Enter a single value or range, for example 500000 or 500000-750000. Required only when potential deal type includes Permanent Transfer."
+          >
+            {({ controlId, helpId }) => (
+              <input
+                id={controlId}
+                aria-describedby={helpId}
+                className="agent-portal-input"
+                inputMode="numeric"
+                value={values.transfer_fee}
+                onChange={(event) => onChange('transfer_fee', validateWageInput(event.target.value))}
+              />
+            )}
+          </RecommendationField>
+          <WageBasisToggle value={wageBasis} onChange={updateWageBasis} />
+          <div className="full-span agent-wage-values-row agent-rec-aligned-grid">
             <WageInputGroup
               label="Current Wages (Per Week - P/W, GBP)"
               value={values.current_wages_per_week}
@@ -787,17 +826,16 @@ const RecommendationForm: React.FC<RecommendationFormProps> = ({
               onValueChange={(nextValue) => onChange('expected_wages_per_week', nextValue)}
             />
           </div>
-          <div className="full-span">
-            <div className="agent-portal-meta" style={{ marginBottom: '0.5rem' }}>
-              All financial amounts are recorded in GBP.
-            </div>
-            <label className="agent-portal-label">Additional Information</label>
-            <textarea
-              className="agent-portal-textarea"
-              value={values.additional_information}
-              onChange={(event) => onChange('additional_information', event.target.value)}
-            />
-          </div>
+          <RecommendationField label="Additional Information" className="full-span">
+            {({ controlId }) => (
+              <textarea
+                id={controlId}
+                className="agent-portal-textarea"
+                value={values.additional_information}
+                onChange={(event) => onChange('additional_information', event.target.value)}
+              />
+            )}
+          </RecommendationField>
         </div>
 
         {error ? <div className="agent-portal-banner" style={{ marginTop: '1.5rem' }}>{error}</div> : null}

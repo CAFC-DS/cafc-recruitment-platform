@@ -2379,6 +2379,53 @@ span.badge.badge-accent-video {
   grid-column: 1 / -1;
 }
 
+/* Agent intake: pair each field heading with the control beneath it. */
+.agent-rec-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.5rem;
+}
+
+.agent-rec-field-heading .agent-portal-label {
+  margin-bottom: 0;
+}
+
+.agent-rec-field-help {
+  margin: 0.25rem 0 0;
+  line-height: 1.4;
+}
+
+.agent-rec-field-control {
+  min-width: 0;
+  margin-top: auto;
+}
+
+.agent-rec-field-control .agent-portal-input,
+.agent-rec-field-control .agent-select-trigger {
+  min-height: 52px;
+}
+
+.agent-rec-field-control .agent-select-trigger > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+@supports (grid-template-rows: subgrid) {
+  .agent-rec-aligned-grid > .agent-rec-field {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: 0.5rem;
+  }
+
+  .agent-rec-aligned-grid > .agent-rec-field > .agent-rec-field-control {
+    align-self: start;
+    margin-top: 0;
+  }
+}
+
 .agent-portal-info-grid {
   display: grid;
   gap: 1rem;
