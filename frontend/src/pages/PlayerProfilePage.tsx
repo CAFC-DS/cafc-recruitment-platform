@@ -1,6 +1,6 @@
 import IntelCardFacts from "../components/IntelCardFacts";
 import React, { useState, useEffect, useMemo, lazy, Suspense } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Container,
   Row,
@@ -50,7 +50,9 @@ import ShimmerLoading from "../components/ShimmerLoading";
 import PlayerPositionPitchMap from "../components/player/PlayerPositionPitchMap";
 import PlayerDataScore from "../components/player/PlayerDataScore";
 import "../components/player/TechnicalDataSection.css";
+import "../components/player/PlayerProfileTabs.css";
 import {
+  Activity,
   Flag,
   Clapperboard,
   TriangleAlert,
@@ -62,6 +64,7 @@ import {
   Trash2,
   ClipboardList,
   BarChart3,
+  Target,
 } from "lucide-react";
 import { getStageBgColor, getStageTextColor } from "../styles/playerLists.theme";
 import { getRecommendationStatusConfig } from "../utils/agentRecommendationStatus";
@@ -77,8 +80,18 @@ import {
   getAttributeGroupColor as getAttributeGroupColorFor,
 } from "../utils/attributeGroups";
 
-// Loaded only when the Technical data tab is opened, so the Profile tab fetches and parses nothing extra.
+// Load the analysis panels only when selected.
 const TechnicalDataSection = lazy(() => import("../components/player/TechnicalDataSection"));
+const PhysicalDataTab = lazy(() => import("../components/player/PhysicalDataTab"));
+const PlayerStyleData = lazy(() => import("../components/player/PlayerStyleData"));
+
+const PLAYER_PROFILE_TABS = [
+  { id: "profile", label: "Profile", Icon: ClipboardList },
+  { id: "technical", label: "Technical Data", Icon: BarChart3 },
+  { id: "physical", label: "Physical Data", Icon: Activity },
+  { id: "style", label: "Style Score", Icon: Target },
+] as const;
+type PlayerProfileTab = typeof PLAYER_PROFILE_TABS[number]["id"];
 
 ChartJS.register(
   RadialLinearScale,
@@ -665,9 +678,20 @@ const PlayerProfilePage: React.FC = () => {
   const [scoutingHistoryExpanded, setScoutingHistoryExpanded] = useState(true);
   const [intelExpanded, setIntelExpanded] = useState(true);
   const [attributeBreakdownExpanded, setAttributeBreakdownExpanded] = useState(true);
-  const [activeProfileTab, setActiveProfileTab] = useState<"profile" | "technical">(
-    () => new URLSearchParams(window.location.search).get("tab") === "technical" ? "technical" : "profile",
-  );
+  const [profileSearchParams, setProfileSearchParams] = useSearchParams();
+  const requestedProfileTab = profileSearchParams.get("tab");
+  const activeProfileTab = canAccessScoutApp && actualPlayerId
+    ? PLAYER_PROFILE_TABS.find(({ id }) => id === requestedProfileTab)?.id ?? "profile"
+    : "profile";
+  const selectProfileTab = (tab: PlayerProfileTab) => {
+    if (tab === activeProfileTab) return;
+    setProfileSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (tab === "profile") next.delete("tab");
+      else next.set("tab", tab);
+      return next;
+    }, { preventScrollReset: true });
+  };
 
   // View mode for Intel section
   const [intelViewMode, setIntelViewMode] = useState<"cards" | "table">("cards");
@@ -1838,20 +1862,36 @@ const PlayerProfilePage: React.FC = () => {
 
         {canAccessScoutApp && actualPlayerId && (
           <div className="profile-section-tabs" role="tablist" aria-label="Player profile sections">
-            <button type="button" role="tab" aria-selected={activeProfileTab === "profile"} className={activeProfileTab === "profile" ? "is-active" : ""} onClick={() => setActiveProfileTab("profile")}>
-              <ClipboardList size={16} aria-hidden="true" />
-              <span>Profile</span>
-            </button>
-            <button type="button" role="tab" aria-selected={activeProfileTab === "technical"} className={activeProfileTab === "technical" ? "is-active" : ""} onClick={() => setActiveProfileTab("technical")}>
-              <BarChart3 size={16} aria-hidden="true" />
-              <span>Technical data</span>
-            </button>
+            {PLAYER_PROFILE_TABS.map(({ id, label, Icon }, index) => (
+              <button key={id} id={`profile-tab-${id}`} type="button" role="tab"
+                aria-controls="player-profile-panel" aria-selected={activeProfileTab === id}
+                tabIndex={activeProfileTab === id ? 0 : -1}
+                className={activeProfileTab === id ? "is-active" : ""}
+                onClick={() => selectProfileTab(id)}
+                onKeyDown={(event) => {
+                  const count = PLAYER_PROFILE_TABS.length;
+                  const next = event.key === "ArrowRight" ? (index + 1) % count
+                    : event.key === "ArrowLeft" ? (index + count - 1) % count
+                    : event.key === "Home" ? 0 : event.key === "End" ? count - 1 : -1;
+                  if (next === -1) return;
+                  event.preventDefault();
+                  // Move focus without loading three panels as someone arrows through the tabs.
+                  event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]?.focus();
+                }}>
+                <Icon size={16} aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            ))}
           </div>
         )}
 
-        {canAccessScoutApp && actualPlayerId && activeProfileTab === "technical" ? (
-          <Suspense fallback={<div role="status" className="td-shell td-state">Loading technical data…</div>}>
-            <TechnicalDataSection playerId={actualPlayerId} />
+        <div id="player-profile-panel" role={canAccessScoutApp && actualPlayerId ? "tabpanel" : undefined}
+          aria-labelledby={canAccessScoutApp && actualPlayerId ? `profile-tab-${activeProfileTab}` : undefined}>
+        {canAccessScoutApp && actualPlayerId && activeProfileTab !== "profile" ? (
+          <Suspense key={`${actualPlayerId}-${activeProfileTab}`} fallback={<div role="status" className="td-shell td-state">Loading {PLAYER_PROFILE_TABS.find(({ id }) => id === activeProfileTab)?.label.toLowerCase()}…</div>}>
+            {activeProfileTab === "technical" && <TechnicalDataSection playerId={actualPlayerId} />}
+            {activeProfileTab === "physical" && <PhysicalDataTab playerId={actualPlayerId} />}
+            {activeProfileTab === "style" && <PlayerStyleData playerId={actualPlayerId} />}
           </Suspense>
         ) : (
         <>
@@ -3629,6 +3669,7 @@ const PlayerProfilePage: React.FC = () => {
         </div>
         </>
         )}
+        </div>
       </Container>
 
       {/* Add Note Modal */}

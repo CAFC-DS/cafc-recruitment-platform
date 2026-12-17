@@ -38,16 +38,33 @@ const categoryRows = (container: HTMLElement) => Array.from(container.querySelec
 const rowText = (r: Element) => `${r.querySelector(".td-name")?.textContent} ${r.querySelector(".data-score-box")?.textContent}`;
 const metricNames = (container: HTMLElement) => Array.from(container.querySelectorAll(".td-metric .td-name")).map((n) => n.firstChild?.textContent);
 
-beforeEach(() => get.mockReset());
+beforeEach(() => {
+  get.mockReset();
+  localStorage.clear();
+  // The detailed reference-box tests deliberately use Distribution view.
+  localStorage.setItem("technicalCategoryView", "distribution");
+});
+
+test("opens on the scannable bars and keeps category charts available on demand", async () => {
+  localStorage.removeItem("technicalCategoryView");
+  respond([striker()]);
+  const { container } = render(<TechnicalDataSection playerId="external_7" />);
+  await screen.findByText("Shot threat");
+  expect(screen.getByRole("button", { name: "Bars" })).toHaveAttribute("aria-pressed", "true");
+  expect(container.querySelector("details.td-optional-chart")).not.toHaveAttribute("open");
+  expect(container.querySelector(".tb")).not.toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Distribution" }));
+  expect(categoryRows(container)).toHaveLength(4);
+});
 
 test("fetches the player's technical data and lists each category's score and level", async () => {
   respond([striker()]);
   const { container } = render(<TechnicalDataSection playerId="external_7" />);
   await screen.findByText("Shot threat");
-  expect(get).toHaveBeenCalledWith("/players/external_7/technical-data");
+  expect(get).toHaveBeenCalledWith("/players/external_7/technical-data", { signal: expect.anything() });
   expect(categoryRows(container).map(rowText)).toEqual([
     "Shot threatStrong starter 113", "Box presenceSquad level 95", "CreativityBelow Championship level 80", "CarryingBelow Championship level 92"]);
-  expect(screen.getByText("Notts County · League Two")).toBeInTheDocument();
+  expect(screen.getByText(/Notts County · League Two/)).toBeInTheDocument();
   expect(screen.getByText(/4,626 minutes in 2023\/24/)).toBeInTheDocument();
   expect(container.querySelector(".td-scores")).toHaveTextContent("CH index104Starter");
   expect(screen.queryByText(/Small sample/)).not.toBeInTheDocument();
@@ -118,7 +135,7 @@ test("switching season changes the scores shown and closes the open category", a
   const { container } = render(<TechnicalDataSection playerId="external_7" />);
   await screen.findByText(/Club B · Championship/);
   fireEvent.click(categoryRows(container)[0]);
-  fireEvent.change(screen.getByLabelText("Season"), { target: { value: "1" } });
+  fireEvent.change(screen.getByLabelText("Season and position"), { target: { value: "1" } });
   expect(categoryRows(container)).toHaveLength(4);
   expect(screen.getByText("Shot threat")).toBeInTheDocument();
   expect(metricNames(container)).toEqual([]);
@@ -271,7 +288,9 @@ test("names his highest and lowest metric", () => {
 });
 
 describe("pizza breakdown", () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.removeItem("technicalPizzaView");
+  });
 
   test("switches the pizza to one slice per metric in its category colour, labelled round the outside, and remembers it", async () => {
     respond([striker()]);

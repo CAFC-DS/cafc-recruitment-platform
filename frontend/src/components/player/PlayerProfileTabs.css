@@ -1,0 +1,9 @@
+/* The four profile sections remain visible and tappable on narrow screens. */
+.profile-section-tabs button { white-space: nowrap; }
+.profile-section-tabs button:focus-visible { position: relative; z-index: 1; }
+
+@media (max-width: 540px) {
+  .profile-section-tabs { gap: .25rem; justify-content: space-between; }
+  .profile-section-tabs button { font-size: .81rem; gap: .25rem; padding-inline: .18rem; }
+  .profile-section-tabs button > svg { display: none; }
+}

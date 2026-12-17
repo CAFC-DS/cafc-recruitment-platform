@@ -97,7 +97,7 @@ const VIEW_KEY = "technicalCategoryView";
 type PizzaView = "overall" | "breakdown";
 const PIZZA_KEY = "technicalPizzaView";
 const readPizza = (): PizzaView => { try { return localStorage.getItem(PIZZA_KEY) === "breakdown" ? "breakdown" : "overall"; } catch { return "overall"; } };
-const readView = (): CategoryView => { try { return localStorage.getItem(VIEW_KEY) === "bars" ? "bars" : "distribution"; } catch { return "distribution"; } };
+const readView = (): CategoryView => { try { return localStorage.getItem(VIEW_KEY) === "distribution" ? "distribution" : "bars"; } catch { return "bars"; } };
 const LO = 70, HI = 130; // the strips' fixed axis; the scout app's ruler is 80-125
 // The scout app's CH bands (dashboard/scout/scout.js BANDS), the same cut-offs the backend uses.
 const BANDS: [number, string][] = [[116, "Elite"], [108, "Strong starter"], [103, "Starter"], [98, "Average"], [92, "Squad level"], [-Infinity, "Below Championship level"]];
@@ -407,7 +407,7 @@ export const referenceNotes = (ref: TechnicalReference, position: string) => {
   return out;
 };
 
-const TechnicalDataSection: React.FC<{ playerId: string }> = ({ playerId }) => {
+const TechnicalDataView: React.FC<{ playerId: string }> = ({ playerId }) => {
   const [data, setData] = useState<TechnicalDataResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -419,13 +419,13 @@ const TechnicalDataSection: React.FC<{ playerId: string }> = ({ playerId }) => {
   const chooseView = (v: CategoryView) => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked: keep it for this visit */ } };
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     setData(null);
     setFailed(false);
-    axiosInstance.get<TechnicalDataResponse>(`/players/${playerId}/technical-data`)
-      .then(({ data: response }) => { if (!cancelled) { setData(response); setSelected(0); setOpen(null); } })
-      .catch(() => { if (!cancelled) setFailed(true); });
-    return () => { cancelled = true; };
+    axiosInstance.get<TechnicalDataResponse>(`/players/${encodeURIComponent(playerId)}/technical-data`, { signal: controller.signal })
+      .then(({ data: response }) => { if (!controller.signal.aborted) { setData(response); setSelected(0); setOpen(null); } })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
   }, [playerId, attempt]);
 
   const row = data?.available ? data.rows[selected] : undefined;
@@ -459,18 +459,18 @@ const TechnicalDataSection: React.FC<{ playerId: string }> = ({ playerId }) => {
 
   return (
     <div className="td-shell">
-    <div className="td-match">
+    <div className="td-match td-match-reading">
       <div className="td-panel">
         <div className="td-panel-inner">
           <div className="td-head">
             <div>
-              <h2>{row.position}</h2>
-              <p>{row.club} · {row.league}</p>
+              <h2>Technical data</h2>
+              <p>{row.position} · {row.club} · {row.league}</p>
             </div>
             {options.length > 1 && (
               <label className="td-season">
-                <span className="visually-hidden">Season</span>
-                <select aria-label="Season" value={selected} onChange={(e) => { setSelected(Number(e.target.value)); setOpen(null); }}>
+                <span>Season and position</span>
+                <select value={selected} onChange={(e) => { setSelected(Number(e.target.value)); setOpen(null); }}>
                   {options.map((o) => <option key={o.i} value={o.i}>{o.label}</option>)}
                 </select>
               </label>
@@ -492,28 +492,11 @@ const TechnicalDataSection: React.FC<{ playerId: string }> = ({ playerId }) => {
             </div>
           </dl>
           {said && <p className="td-verdict">{said}</p>}
-          {row.has_metrics && (
-            <div className="td-pizza-view" role="group" aria-label="Pizza shows">
-              <button type="button" aria-pressed={pizza === "overall"} onClick={() => choosePizza("overall")}>Overall</button>
-              <button type="button" aria-pressed={pizza === "breakdown"} onClick={() => choosePizza("breakdown")}>Breakdown</button>
-            </div>
-          )}
-          {row.has_metrics && pizza === "breakdown"
-            ? <MetricPizza row={row} open={open} onOpen={toggle} />
-            : <CategoryRadar row={row} open={open} onOpen={toggle} />}
-          {row.has_metrics && pizza === "breakdown" ? (
-            <div className="td-legend"><span><i className="td-l-average" />100 Championship average</span></div>
-          ) : (
-            <div className="td-legend">
-              <span><i className="td-l-player" />Slice: his score</span>
-              <span><i className="td-l-average" />100 Championship average</span>
-              {ownLabel && row.categories.every((c) => c.own) && <span><i className="td-l-own" />{leagueTag(ownLabel)} average</span>}
-            </div>
-          )}
         </div>
       </div>
 
       <div className="td-list">
+        <div className="td-read-heading"><h3>Category breakdown</h3><p>Compare with the Championship at 100. Use Bars to scan the metrics or Distribution to inspect the comparison groups.</p></div>
         {notes.length > 0 && (
           <div className="td-notes" role="note">
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M7 6.2v3.8M7 4.1v.1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
@@ -601,10 +584,36 @@ const TechnicalDataSection: React.FC<{ playerId: string }> = ({ playerId }) => {
         </p>
         </>)}
       </div>
+      {row.categories.length > 0 && <details className="td-optional-chart">
+        <summary>Category and metric charts</summary>
+        <div className="td-panel"><div className="td-chart-body">
+          {row.has_metrics && (
+            <div className="td-pizza-view" role="group" aria-label="Pizza shows">
+              <button type="button" aria-pressed={pizza === "overall"} onClick={() => choosePizza("overall")}>Overall</button>
+              <button type="button" aria-pressed={pizza === "breakdown"} onClick={() => choosePizza("breakdown")}>Breakdown</button>
+            </div>
+          )}
+          {row.has_metrics && pizza === "breakdown"
+            ? <MetricPizza row={row} open={open} onOpen={toggle} />
+            : <CategoryRadar row={row} open={open} onOpen={toggle} />}
+          {row.has_metrics && pizza === "breakdown" ? (
+            <div className="td-legend"><span><i className="td-l-average" />100 Championship average</span></div>
+          ) : (
+            <div className="td-legend">
+              <span><i className="td-l-player" />Slice: his score</span>
+              <span><i className="td-l-average" />100 Championship average</span>
+              {ownLabel && row.categories.every((c) => c.own) && <span><i className="td-l-own" />{leagueTag(ownLabel)} average</span>}
+            </div>
+          )}
+
+        </div></div>
+      </details>}
     </div>
     <TechnicalDataExtras rows={data.rows} row={row} />
     </div>
   );
 };
 
-export default TechnicalDataSection;
+export default function TechnicalDataSection({playerId}: {playerId: string}) {
+  return <TechnicalDataView key={playerId} playerId={playerId} />;
+}

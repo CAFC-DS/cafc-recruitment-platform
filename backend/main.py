@@ -55,6 +55,7 @@ from services.sql_generator import SQLGeneratorService
 from services.schema_service import SchemaService
 from services.club_moves import get_club_move
 from services.data_scores import data_scores
+from services.physical_data import SCALE as PHYSICAL_SCALE, target_for_player
 from services.ollama_service import ollama_service
 
 # Import iteration mapping
@@ -12938,6 +12939,33 @@ def get_player_technical_metrics(
             conn.close()
 
 
+@app.get("/players/{player_id}/style-data")
+@offload_read
+def get_player_style_data(player_id: str, current_user: User = Depends(get_current_user)):
+    """CAFC Style role, attribute and metric readings from the private scout snapshot."""
+    if current_user.role not in [ROLE_ADMIN, ROLE_SENIOR_MANAGER]:
+        raise HTTPException(status_code=403, detail="Not authorized to view style data")
+    conn = None
+    try:
+        conn = get_snowflake_connection()
+        cursor = conn.cursor()
+        player_data, data_source = find_player_by_universal_or_legacy_id(player_id, cursor)
+        if not player_data:
+            raise HTTPException(status_code=404, detail="Player not found")
+        if data_source != "external" or player_data[0] is None:
+            return {"available": False, "message": "Style data is only available for external players.",
+                    "run": None, "rows": []}
+        return data_scores.style_for_player(int(player_data[0]))
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.exception(e)
+        raise HTTPException(status_code=500, detail="Error fetching style data")
+    finally:
+        if conn:
+            conn.close()
+
+
 @app.get("/players/{player_id}/technical-data")
 @offload_read
 def get_player_technical_data(player_id: str, current_user: User = Depends(get_current_user)):
@@ -12986,6 +13014,34 @@ def _link_similar_players(result, cursor):
             pid = p["impect_id"]
             p["profile_id"] = f"external_{pid}" if pid in known else None
             p["name"] = p.get("name") or known.get(pid)
+
+
+@app.get("/players/{player_id}/physical-data")
+@offload_read
+def get_player_physical_data(
+    player_id: str, response: Response, current_user: User = Depends(require_scout_app_user),
+):
+    """Staff-only per-player tracking data. The private snapshot itself is never served."""
+    response.headers["Cache-Control"] = "private, no-store"
+    conn = None
+    try:
+        conn = get_snowflake_connection()
+        player_data, data_source = find_player_by_universal_or_legacy_id(player_id, conn.cursor())
+        if not player_data:
+            raise HTTPException(status_code=404, detail="Player not found")
+        impect_id = int(player_data[0]) if data_source == "external" and player_data[0] is not None else None
+        return {
+            "scale": PHYSICAL_SCALE,
+            "benchmark": target_for_player(player_data[1], impect_id),
+        }
+    except HTTPException:
+        raise
+    except Exception:
+        logging.exception("Physical data profile lookup failed")
+        raise HTTPException(status_code=500, detail="Could not load physical data.")
+    finally:
+        if conn:
+            conn.close()
 
 
 @app.get("/players/{player_id}/data-scores")
