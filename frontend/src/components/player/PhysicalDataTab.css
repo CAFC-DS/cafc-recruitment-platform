@@ -1,6 +1,7 @@
 .pd-tab {
   --pd-green: #23724f;
   --pd-rule: var(--color-border, #d8dce0);
+  --pd-detail: color-mix(in srgb, var(--color-surface, #fff) 96%, var(--color-text, #182223));
   margin-block: 1.25rem 2rem;
   min-width: 0;
   color: var(--color-text, #182223);
@@ -28,16 +29,35 @@
 .pd-subtle { color: var(--color-text-muted, #495359); }
 .pd-summary .pd-subtle { font-size: .78rem; margin-top: .3rem; }
 .pd-sample { font-size: .77rem; font-weight: 600; padding: .22rem .55rem; border: 1px solid var(--pd-rule); border-radius: 4px; }
-.pd-table-wrap { margin-block: .65rem; overflow-x: auto; border: 1px solid var(--pd-rule); border-radius: 8px; }
-.pd-table { width: 100%; min-width: 650px; border-collapse: collapse; background: var(--color-surface, #fff); }
-.pd-table th, .pd-table td { padding: .55rem .7rem; border-bottom: 1px solid var(--pd-rule); text-align: right; white-space: nowrap; vertical-align: middle; }
+.pd-table-wrap { margin-block: .65rem; border: 1px solid var(--pd-rule); border-radius: 8px; background: var(--color-surface, #fff); }
+.pd-table { width: 100%; border-collapse: collapse; }
+.pd-table th, .pd-table td { padding: .55rem .7rem; text-align: right; vertical-align: middle; }
 .pd-table thead th { padding-block: .5rem; font-size: .73rem; color: var(--color-text-muted, #495359); font-weight: 700; }
-.pd-table tbody tr:last-child > * { border-bottom: 0; }
-.pd-table tr > :first-child { text-align: left; white-space: normal; min-width: 120px; }
-.pd-table tbody th { font-size: .875rem; font-weight: 600; min-width: 135px; }
-.pd-table tbody td { font-size: .81rem; }
-.pd-table th small { display: block; color: var(--color-text-muted, #495359); font-weight: 400; }
+.pd-table thead tr > :first-child, .pd-metric-row th { text-align: left; }
+.pd-metric-row { border-top: 1px solid var(--pd-rule); }
+.pd-metric-row th { padding: 0 .2rem 0 .55rem; min-width: 110px; width: 23%; }
+.pd-metric-row td { font-size: .81rem; white-space: nowrap; }
+.pd-mobile-label { display: none; }
 .pd-player { font-weight: 700; }
+.pd-chart-col { width: 17%; }
+.pd-metric-toggle {
+  display: flex; align-items: center; gap: .4rem; width: 100%; min-height: 44px; padding: .4rem .3rem;
+  color: inherit; font: 600 .875rem/1.25 var(--font-body, sans-serif); text-align: left;
+  background: transparent; border: 0; border-radius: 4px;
+}
+.pd-metric-toggle svg { flex-shrink: 0; color: var(--color-text-muted, #495359); transition: transform .16s ease-out; }
+.pd-metric-toggle[aria-expanded="true"] svg { transform: rotate(90deg); color: var(--color-text, #182223); }
+.pd-metric-toggle:hover, .pd-metric-row.is-open, .pd-metric-detail { background: var(--pd-detail); }
+.pd-metric-toggle:focus-visible { outline: 2px solid var(--color-primary, #b91c1c); outline-offset: -2px; }
+.pd-metric-toggle small { display: block; margin-top: .1rem; color: var(--color-text-muted, #495359); font-size: .73rem; font-weight: 400; }
+.pd-metric-detail[hidden] { display: none; }
+.pd-metric-detail td { padding: .3rem .85rem .8rem 1.65rem; text-align: left; }
+.pd-detail-inner { border-top: 1px solid var(--pd-rule); padding-block-start: .65rem; }
+.pd-detail-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem .9rem; margin: 0; }
+.pd-detail-grid dt { color: var(--color-text-muted, #495359); font-size: .72rem; font-weight: 600; }
+.pd-detail-grid dd { margin: .2rem 0 0; font-size: 1rem; font-weight: 700; }
+.pd-detail-grid dd small { color: var(--color-text-muted, #495359); font-size: .73rem; font-weight: 500; }
+.pd-detail-inner p { margin: .55rem 0 0; color: var(--color-text-muted, #495359); font-size: .75rem; }
 .pd-track { position: relative; min-width: 85px; height: 18px; display: flex; align-items: center; }
 .pd-track::before { content: ""; position: absolute; width: 100%; border-top: 1px solid var(--pd-rule); }
 .pd-threshold { position: absolute; height: 13px; border-left: 1px dashed var(--color-text-muted, #495359); }
@@ -48,17 +68,30 @@
 .pd-extent.pd-hit { border-color: var(--pd-green); }
 .pd-axis { position: relative; text-align: left; height: 1em; min-width: 85px; }
 .pd-axis span { position: absolute; transform: translateX(-50%); }
-.pd-axis span:first-child { left: 40%; }
-.pd-axis span:last-child { left: 60%; color: var(--pd-green); }
+.pd-axis span:last-child { color: var(--pd-green); }
 .pd-state { padding: 1rem; margin: 1rem 0; border: 1px solid var(--pd-rule); border-radius: 8px; }
 .pd-state p { margin: 0; }
 .pd-state button { margin-block-start: .55rem; display: block; }
 .pd-state button:hover { border-color: var(--color-text, #182223); }
 .pd-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-@media (max-width: 640px) {
+@media (max-width: 760px) {
+  .pd-table, .pd-metric-group { display: block; }
+  .pd-table thead { position: absolute; inset-inline-start: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pd-metric-group + .pd-metric-group { border-top: 1px solid var(--pd-rule); }
+  .pd-metric-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem .65rem; padding: .1rem .75rem .7rem; border: 0; }
+  .pd-metric-row th, .pd-metric-row td { text-align: left; padding: 0; min-width: 0; white-space: normal; }
+  .pd-metric-row th { grid-column: 1 / -1; width: auto; }
+  .pd-metric-row .pd-track-cell { grid-column: 2 / -1; padding-inline: .25rem; align-self: end; }
+  .pd-metric-row .pd-status { grid-column: 1 / -1; font-size: .75rem; }
+  .pd-mobile-label { display: block; color: var(--color-text-muted, #495359); font-size: .71rem; font-weight: 500; }
+  .pd-metric-detail { display: block; }
+  .pd-metric-detail td { display: block; padding: 0 .75rem .8rem; }
+  .pd-detail-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 460px) {
   .pd-summary { grid-template-columns: 1fr; }
   .pd-summary > div { padding-inline: 0; }
   .pd-summary > div + div { border-inline-start: 0; border-block-start: 1px solid var(--pd-rule); }
-  .pd-table th, .pd-table td { padding-inline: .5rem; }
-  .pd-table tr > :first-child { position: sticky; left: 0; background: var(--color-surface, #fff); min-width: 106px; }
+  .pd-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (prefers-reduced-motion: reduce) { .pd-metric-toggle svg { transition: none; } }

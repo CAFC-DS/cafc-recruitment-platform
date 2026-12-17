@@ -49,6 +49,20 @@ const reasons: Record<NonNullable<PhysicalDataResponse["benchmark"]["reason"]>, 
 
 const fmtRate = (metric: PhysicalMetric, value: number) =>
   metric.unit === "m" ? whole.format(value) : oneDecimal.format(value);
+const rateUnit = (metric: PhysicalMetric) => metric.unit === "m" ? "m" : "count";
+const formatGap = (metric: PhysicalMetric) => {
+  const gap = metric.value - metric.target;
+  const unit = rateUnit(metric);
+  const abs = Math.abs(gap);
+  if (gap === 0) return "0 " + unit;
+  if (abs < 0.1) return "<0.1 " + unit + (gap < 0 ? " below" : " above");
+  const magnitude = metric.unit !== "m" || abs < 10 ? oneDecimal.format(abs) : whole.format(abs);
+  return (gap < 0 ? "−" : "+") + magnitude + " " + unit;
+};
+const signedPoints = (value: number) => {
+  if (Math.abs(value) < 0.05) return "0.0";
+  return (value < 0 ? "−" : "+") + oneDecimal.format(Math.abs(value));
+};
 const showDate = (raw: string | null) => {
   if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
   const date = new Date(raw + "T00:00:00Z");
@@ -88,10 +102,32 @@ const ScoreSummary: React.FC<{ row: BenchmarkRow; average: number; target: numbe
   </dl>
 );
 
+const MetricDetail: React.FC<{ metric: PhysicalMetric; average: number }> = ({ metric, average }) => {
+  const lower = 2 * metric.mean - metric.target;
+  const contribution = (metric.score - average) * metric.weight / 100;
+  return <div className="pd-detail-inner">
+    <dl className="pd-detail-grid">
+      <div><dt>Lower benchmark (−1z)</dt><dd>{fmtRate(metric, lower)} <small>{rateUnit(metric)}</small></dd></div>
+      <div><dt>CH average</dt><dd>{fmtRate(metric, metric.mean)} <small>{rateUnit(metric)}</small></dd></div>
+      <div><dt>Charlton target (+1z)</dt><dd>{fmtRate(metric, metric.target)} <small>{rateUnit(metric)}</small></dd></div>
+      <div><dt>Model weight</dt><dd>{whole.format(metric.weight)}%</dd></div>
+      <div><dt>Impact on Physical Score</dt><dd>{signedPoints(contribution)} <small>pts</small></dd></div>
+    </dl>
+    <p>Metric score {oneDecimal.format(metric.score)} minus {average}, multiplied by its {whole.format(metric.weight)}% weight.</p>
+  </div>;
+};
+
+const MetricCell: React.FC<{ label: string; className?: string; children: React.ReactNode }> = ({ label, className, children }) =>
+  <td role="cell" className={className}>
+    <span className="pd-mobile-label" aria-hidden="true">{label}</span>
+    {children}
+  </td>;
+
 const PhysicalDataTab: React.FC<{ playerId: string }> = ({ playerId }) => {
   const [state, setState] = useState<State>({ playerId, status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [selection, setSelection] = useState(0);
+  const [expandedMetric, setExpandedMetric] = useState<string | null>(null);
   const rowSelectId = useId();
   const titleId = useId();
   const tableTitleId = useId();
@@ -100,6 +136,7 @@ const PhysicalDataTab: React.FC<{ playerId: string }> = ({ playerId }) => {
     const ctrl = new AbortController();
     setState({ playerId, status: "loading" });
     setSelection(0);
+    setExpandedMetric(null);
     axiosInstance.get<PhysicalDataResponse>("/players/" + encodeURIComponent(playerId) + "/physical-data", {
       signal: ctrl.signal,
     }).then(({ data }) => {
@@ -131,7 +168,10 @@ const PhysicalDataTab: React.FC<{ playerId: string }> = ({ playerId }) => {
         </div>
         {rows.length > 1 && <div className="pd-selection">
           <label htmlFor={rowSelectId}>Tracked sample</label>
-          <select id={rowSelectId} value={selection} onChange={(event) => setSelection(Number(event.target.value))}>
+          <select id={rowSelectId} value={selection} onChange={(event) => {
+            setSelection(Number(event.target.value));
+            setExpandedMetric(null);
+          }}>
             {rows.map((option, i) => <option key={i} value={i}>{option.pos} · {option.club} · {option.matches} apps</option>)}
           </select>
         </div>}
@@ -150,33 +190,69 @@ const PhysicalDataTab: React.FC<{ playerId: string }> = ({ playerId }) => {
           <div className="pd-breakdown-head">
             <div>
               <h3 id={tableTitleId}>Metric breakdown</h3>
-              <p>{mentions.join(" · ")}</p>
+              <p>{mentions.join(" · ")}. Expand a metric to see how it contributes to the score.</p>
             </div>
             {row.matches < 5 && <span className="pd-sample">Early read · fewer than 5 appearances</span>}
           </div>
-          <div className="pd-table-wrap" role="region" aria-labelledby={tableTitleId} tabIndex={0}>
-            <table className="pd-table">
-              <thead>
-                <tr><th scope="col">Metric</th><th scope="col">Weight</th><th scope="col">Player</th>
-                  <th scope="col">CH average</th><th scope="col">CAFC target</th><th scope="col">Score</th>
-                  <th scope="col"><span className="pd-sr-only">Position relative to reference</span><div className="pd-axis" aria-hidden="true">
-                    <span>{average}</span><span>{target}</span>
-                  </div></th><th scope="col">Target</th></tr>
+          <div className="pd-table-wrap" role="region" aria-labelledby={tableTitleId}>
+            <table className="pd-table" role="table" aria-labelledby={tableTitleId}>
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Metric</th>
+                  <th role="columnheader" scope="col">Player per 90</th>
+                  <th role="columnheader" scope="col">CH average</th>
+                  <th role="columnheader" scope="col">Charlton target (+1z)</th>
+                  <th role="columnheader" scope="col">Gap to target</th>
+                  <th role="columnheader" scope="col" className="pd-chart-col">
+                    <span className="pd-sr-only">Metric score relative to benchmarks</span>
+                    <div className="pd-axis" aria-hidden="true">
+                      <span style={{ left: scaleAt(average) + "%" }}>{average}</span>
+                      <span style={{ left: scaleAt(target) + "%" }}>{target}</span>
+                    </div>
+                  </th>
+                  <th role="columnheader" scope="col">Status</th>
+                </tr>
               </thead>
-              <tbody>{row.metrics.map((metric) => <tr key={metric.key}>
-                <th scope="row">{metric.label}<small>{metric.unit === "m" ? "m" : "count"} per 90</small></th>
-                <td>{whole.format(metric.weight)}%</td>
-                <td className="pd-player">{fmtRate(metric, metric.value)}</td>
-                <td>{fmtRate(metric, metric.mean)}</td>
-                <td>{fmtRate(metric, metric.target)}</td>
-                <td>{oneDecimal.format(metric.score)}</td>
-                <td><MetricTrack score={metric.score} average={average} target={target} hit={metric.target_met} /></td>
-                <td className={metric.target_met ? "pd-positive" : "pd-subtle"}>{metric.target_met ? "Met" : "Below"}</td>
-              </tr>)}</tbody>
+              {row.metrics.map((metric, index) => {
+                const isOpen = expandedMetric === metric.key;
+                const detailId = tableTitleId + "-metric-" + index;
+                const toggleId = detailId + "-toggle";
+                return <tbody role="rowgroup" className="pd-metric-group" key={metric.key}>
+                  <tr role="row" className={isOpen ? "pd-metric-row is-open" : "pd-metric-row"}>
+                    <th role="rowheader" scope="row">
+                      <button type="button" id={toggleId} className="pd-metric-toggle" aria-expanded={isOpen}
+                        aria-controls={detailId} onClick={() => setExpandedMetric(isOpen ? null : metric.key)}>
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                          <path d="m6 3.5 4.5 4.5L6 12.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                        <span>{metric.label}<small>{rateUnit(metric)} per 90</small></span>
+                      </button>
+                    </th>
+                    <MetricCell label="Player per 90" className="pd-player">{fmtRate(metric, metric.value)}</MetricCell>
+                    <MetricCell label="CH average">{fmtRate(metric, metric.mean)}</MetricCell>
+                    <MetricCell label="Charlton target">{fmtRate(metric, metric.target)}</MetricCell>
+                    <MetricCell label="Gap to target">{formatGap(metric)}</MetricCell>
+                    <td role="cell" className="pd-track-cell">
+                      <span className="pd-sr-only">{oneDecimal.format(metric.score)}; Championship average {average}; Charlton target {target}</span>
+                      <MetricTrack score={metric.score} average={average} target={target} hit={metric.target_met} />
+                    </td>
+                    <td role="cell" className={"pd-status" + (metric.target_met ? " pd-positive" : " pd-subtle")}>
+                      {metric.target_met ? "Met target" : "Below target"}
+                    </td>
+                  </tr>
+                  <tr role="row" className="pd-metric-detail" hidden={!isOpen}>
+                    <td role="cell" colSpan={7}>
+                      <div id={detailId} role="group" aria-labelledby={toggleId}>
+                        <MetricDetail metric={metric} average={average} />
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>;
+              })}
             </table>
           </div>
           <p className="pd-note">
-            Each metric is per 90 filtered minutes against the selected position's benchmark.
+            All values and gaps use per 90 filtered minutes for the selected position. The comparison bars use the score scale.
             {row.min_filtered_minutes !== null && " The shortest appearance in this dataset was " + whole.format(row.min_filtered_minutes) + " filtered minutes."}
           </p>
         </>}
