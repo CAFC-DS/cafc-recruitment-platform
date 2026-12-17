@@ -83,13 +83,6 @@ const benchmarkAxis = (scores: number[], average: number, target: number): Bench
 };
 const scaleAt = (axis: BenchmarkAxis, score: number) => (score - axis.min) / (axis.max - axis.min) * 100;
 
-const RangeLegend: React.FC = () => <ul className="pd-range-legend" aria-label="Benchmark bands">
-  <li><span className="pd-range-low" aria-hidden="true" />Below −1z</li>
-  <li><span className="pd-range-typical" aria-hidden="true" />Typical range</li>
-  <li><span className="pd-range-green" aria-hidden="true" />At or above target</li>
-  <li><span className="pd-range-key-dot" aria-hidden="true" />Player</li>
-</ul>;
-
 const RangeAxis: React.FC<{ axis: BenchmarkAxis }> = ({ axis }) => <div className={"pd-range-axis" + (axis.max - axis.min > 80 ? " pd-axis-tight" : "")} aria-hidden="true">
   <div className="pd-axis-inner">
     <span className="pd-axis-bound pd-axis-min">{axis.min}</span>
@@ -98,6 +91,7 @@ const RangeAxis: React.FC<{ axis: BenchmarkAxis }> = ({ axis }) => <div classNam
     <span className="pd-axis-ref pd-axis-mean" style={{ left: scaleAt(axis, axis.average) + "%" }}><b>{axis.average}</b><small>CH avg</small></span>
     <span className="pd-axis-ref pd-axis-target" style={{ left: scaleAt(axis, axis.target) + "%" }}><b>{axis.target}</b><small>CAFC target</small></span>
   </div>
+  <span className="pd-axis-player">Player / per 90</span>
 </div>;
 
 const MetricTrack: React.FC<{ score: number; axis: BenchmarkAxis }> = ({ score, axis }) => {
@@ -113,19 +107,15 @@ const MetricTrack: React.FC<{ score: number; axis: BenchmarkAxis }> = ({ score, 
   </div>;
 };
 
-const ScoreSummary: React.FC<{ row: BenchmarkRow; average: number; target: number }> = ({ row, average, target }) => (
-  <dl className="pd-summary">
-    <div>
-      <dt>Physical Score</dt>
-      <dd className={"pd-score" + (row.score >= target ? " pd-positive" : "")}>{oneDecimal.format(row.score)}</dd>
-      <dd className="pd-subtle">{average} = Championship average · {target} = Charlton target</dd>
+const ScoreSummary: React.FC<{ row: BenchmarkRow; target: number; context: string }> = ({ row, target, context }) => (
+  <div className="pd-summary">
+    <div className="pd-summary-line">
+      <span className={"pd-score" + (row.score >= target ? " pd-positive" : "")}>{oneDecimal.format(row.score)}</span>
+      <span className="pd-score-label">Physical Score</span>
+      <span className="pd-summary-target"><b>{row.targets_met}/{row.metrics.length}</b> targets met</span>
     </div>
-    <div>
-      <dt>Individual targets met</dt>
-      <dd className="pd-score">{row.targets_met}<span> / {row.metrics.length}</span></dd>
-      <dd className="pd-subtle">Compared with each positional green target</dd>
-    </div>
-  </dl>
+    <p className="pd-summary-context">{context}{row.matches < 5 && <span className="pd-sample">Early read</span>}</p>
+  </div>
 );
 
 const MetricDetail: React.FC<{ metric: PhysicalMetric; average: number }> = ({ metric, average }) => {
@@ -133,13 +123,14 @@ const MetricDetail: React.FC<{ metric: PhysicalMetric; average: number }> = ({ m
   const contribution = (metric.score - average) * metric.weight / 100;
   return <div className="pd-detail-inner">
     <dl className="pd-detail-grid">
-      <div><dt>Lower benchmark (−1z)</dt><dd>{fmtRate(metric, lower)} <small>{rateUnit(metric)}</small></dd></div>
-      <div><dt>CH average</dt><dd>{fmtRate(metric, metric.mean)} <small>{rateUnit(metric)}</small></dd></div>
-      <div><dt>Charlton target (+1z)</dt><dd>{fmtRate(metric, metric.target)} <small>{rateUnit(metric)}</small></dd></div>
+      <div><dt>Player per 90</dt><dd>{oneDecimal.format(metric.value)} <small>{rateUnit(metric)}</small></dd></div>
+      <div><dt>Lower benchmark (−1z)</dt><dd>{oneDecimal.format(lower)} <small>{rateUnit(metric)}</small></dd></div>
+      <div><dt>CH average</dt><dd>{oneDecimal.format(metric.mean)} <small>{rateUnit(metric)}</small></dd></div>
+      <div><dt>Charlton target (+1z)</dt><dd>{oneDecimal.format(metric.target)} <small>{rateUnit(metric)}</small></dd></div>
       <div><dt>Model weight</dt><dd>{whole.format(metric.weight)}%</dd></div>
       <div><dt>Impact on Physical Score</dt><dd>{signedPoints(contribution)} <small>pts</small></dd></div>
     </dl>
-    <p>Metric score {oneDecimal.format(metric.score)} minus {average}, multiplied by its {whole.format(metric.weight)}% weight.</p>
+    <p><b>{formatGap(metric)}</b> per 90. Metric score {oneDecimal.format(metric.score)} minus {average}, multiplied by its {whole.format(metric.weight)}% weight.</p>
   </div>;
 };
 
@@ -177,7 +168,6 @@ const PhysicalDataTab: React.FC<{ playerId: string }> = ({ playerId }) => {
   const axis = benchmarkAxis(row?.metrics.map((metric) => metric.score) || [], average, target);
   const mentions = row ? [
     row.club, row.pos, row.matches + (row.matches === 1 ? " appearance" : " appearances"),
-    row.date_to && "Dataset through " + (showDate(row.date_to) || row.date_to),
   ].filter(Boolean) : [];
 
   return (
@@ -185,7 +175,6 @@ const PhysicalDataTab: React.FC<{ playerId: string }> = ({ playerId }) => {
       <header className="pd-header">
         <div>
           <h2 id={titleId}>Physical data</h2>
-          <p>Compare a player's match output with the Championship average and Charlton's targets for their position.</p>
         </div>
         {rows.length > 1 && <div className="pd-selection">
           <label htmlFor={rowSelectId}>Tracked sample</label>
@@ -203,20 +192,13 @@ const PhysicalDataTab: React.FC<{ playerId: string }> = ({ playerId }) => {
         <button type="button" onClick={() => setAttempt((value) => value + 1)}>Try again</button>
       </div>}
       {data && <>
-        {row && <ScoreSummary row={row} average={average} target={target} />}
+        {row && <ScoreSummary row={row} target={target} context={mentions.join(" · ")} />}
         {!row && <div className="pd-state" role="status">{reasons[data.benchmark.reason || "no_verified_match"]}
           {data.benchmark.reason === "source_unavailable" && <button type="button" onClick={() => setAttempt((value) => value + 1)}>Try again</button>}
         </div>}
         {row && <>
-          <div className="pd-breakdown-head">
-            <div>
-              <h3 id={chartTitleId}>Physical benchmark ranges</h3>
-              <p>{mentions.join(" · ")}. Select a metric for its exact benchmarks and score contribution.</p>
-            </div>
-            {row.matches < 5 && <span className="pd-sample">Early read · fewer than 5 appearances</span>}
-          </div>
           <div className="pd-range-chart" role="region" aria-labelledby={chartTitleId}>
-            <RangeLegend />
+            <h3 id={chartTitleId} className="pd-sr-only">Physical benchmark ranges</h3>
             <RangeAxis axis={axis} />
             <ul className="pd-range-list" aria-label="Physical metric comparison bars">
               {row.metrics.map((metric, index) => {
@@ -237,8 +219,7 @@ const PhysicalDataTab: React.FC<{ playerId: string }> = ({ playerId }) => {
                       <MetricTrack score={metric.score} axis={axis} />
                     </div>
                     <div className="pd-range-reading">
-                      <span className="pd-player">{fmtRate(metric, metric.value)} <small>{rateUnit(metric)} per 90</small></span>
-                      <span className={"pd-range-gap" + (metric.target_met ? " pd-positive" : " pd-subtle")}>{formatGap(metric)}</span>
+                      <span className="pd-player">{fmtRate(metric, metric.value)} <small>{metric.unit === "m" ? "m" : ""}</small></span>
                     </div>
                   </div>
                   <div id={detailId} role="group" aria-labelledby={toggleId} className="pd-metric-detail" hidden={!isOpen}>
@@ -248,10 +229,16 @@ const PhysicalDataTab: React.FC<{ playerId: string }> = ({ playerId }) => {
               })}
             </ul>
           </div>
-          <p className="pd-note">
-            The shaded bands are position benchmarks, not player distributions. The bars use a common score scale; the readings and gaps are per 90 filtered minutes.
-            {row.min_filtered_minutes !== null && " The shortest appearance in this dataset was " + whole.format(row.min_filtered_minutes) + " filtered minutes."}
-          </p>
+          <details className="pd-method">
+            <summary>How to read this</summary>
+            <p>The dot is the player's score. Shading shows the lower, typical, and target benchmark bands for this position, not a distribution of other players.</p>
+            <p>{average} is the Championship average. {target} is Charlton's target. Select a metric to see the raw benchmarks and how it contributes.</p>
+            <p>Readings are per 90 filtered minutes.
+              {row.date_to && " Dataset through " + (showDate(row.date_to) || row.date_to) + "."}
+              {row.min_filtered_minutes !== null && " The shortest appearance included was " + whole.format(row.min_filtered_minutes) + " filtered minutes."}
+              {row.matches < 5 && " Fewer than five appearances is an early read."}
+            </p>
+          </details>
         </>}
       </>}
     </section>
