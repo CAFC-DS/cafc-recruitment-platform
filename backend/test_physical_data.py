@@ -60,7 +60,7 @@ class PhysicalDataTest(unittest.TestCase):
     def test_legacy_skillcorner_remains_separate_and_latest_first(self):
         old = parse_legacy_physical({"rows": {
             "a": dict(player_id=23, pos="fbwb", season="25/26", matches=14, physical=107),
-            "b": dict(player_id=23, pos="fbwb", season="26/27", matches=12, physical=109),
+            "23|Championship|26/27|fbwb": dict(player_id=23.0, pos="fbwb", season="26/27", matches=12.0, physical=109),
             "c": dict(player_id=23, pos="winger", season="26/27", matches=12, physical=115, position_basis="secondary_all_matches"),
             "d": dict(player_id=83, pos="fbwb", season="26/27", matches=1, physical=None),
         }})

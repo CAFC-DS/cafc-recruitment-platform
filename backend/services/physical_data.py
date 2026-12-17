@@ -146,17 +146,25 @@ def parse_legacy_physical(payload):
     if not isinstance(rows, dict):
         return {}
     by_player = {}
-    for row in rows.values():
+    for row_key, row in rows.items():
         if not isinstance(row, dict) or row.get("position_basis") == "secondary_all_matches":
             continue
-        player_id = _id(row.get("player_id"))
+        key_id = _id(row_key.split("|", 1)[0]) if isinstance(row_key, str) and "|" in row_key else None
+        raw_id = row.get("player_id")
+        # pandas keeps missing IDs in float columns; packaged sidecar keys are lossless integers.
+        if isinstance(raw_id, float) and raw_id.is_integer():
+            raw_id = int(raw_id)
+        row_id = _id(raw_id)
+        if key_id and row_id and key_id != row_id:
+            continue
+        player_id = key_id or row_id
         score, position, season, matches = (row.get(key) for key in ("physical", "pos", "season", "matches"))
         if not player_id or not _number(score) or not _short_text(position) or not _short_text(season):
             continue
         by_player.setdefault(int(player_id), []).append({
             "score": score, "position": position, "season": season,
             "club": _short_text(row.get("club")), "league": _short_text(row.get("league")),
-            "matches": matches if type(matches) is int and matches > 0 else None,
+            "matches": int(matches) if _number(matches) and matches > 0 and int(matches) == matches else None,
         })
     def recency(row):
         # Calendar-year seasons (2026) and split seasons (26/27) are both present.
