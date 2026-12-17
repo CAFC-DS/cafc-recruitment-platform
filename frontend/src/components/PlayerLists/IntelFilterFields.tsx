@@ -31,8 +31,9 @@ export default function IntelFilterFields({ filters, onChange }: Props) {
   );
 
   return (
-    <section className="list-intel-filters" aria-labelledby={`${id}-heading`}>
+    <section className="list-intel-filters" aria-labelledby={`${id}-heading`} aria-describedby={`${id}-sources`}>
       <h3 id={`${id}-heading`}>Intel</h3>
+      <p id={`${id}-sources`} className="filter-drawer__hint">Includes Club Intel and linked Agent Recs.</p>
       <Form.Check id={`${id}-only`} label="Only show players with intel"
         checked={filters.intelOnly === true}
         onChange={event => onChange({ intelOnly: event.target.checked })} />
@@ -68,7 +69,7 @@ export default function IntelFilterFields({ filters, onChange }: Props) {
       </div>
       {moneyRange("Salary (£ per week)", "intelSalaryMin", "intelSalaryMax")}
       {moneyRange("Transfer fee (£)", "intelFeeMin", "intelFeeMax")}
-      <p className="filter-drawer__hint">Filters use club intel reports. Salary matches current or expected wages; all criteria must match the same report.</p>
+      <p className="filter-drawer__hint">Salary matches current or expected wages. All criteria must match the same report or recommendation.</p>
     </section>
   );
 }

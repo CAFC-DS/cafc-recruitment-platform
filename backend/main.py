@@ -1,7 +1,7 @@
 import logging
 import canonical_players
 import agent_contacts
-from list_intel_filters import DEAL_TYPES as INTEL_DEAL_TYPES, intel_matches
+from list_intel_filters import DEAL_TYPES as INTEL_DEAL_TYPES, agent_rec_matches, intel_matches
 from decimal import Decimal
 
 # Configure logging
@@ -18949,21 +18949,59 @@ def get_all_lists_with_details(
                     """,
                     params,
                 )
+                criteria = dict(
+                    date_from=intel_date_from, date_to=intel_date_to, deal_types=selected_deal_types,
+                    salary_min=intel_salary_min, salary_max=intel_salary_max,
+                    fee_min=intel_fee_min, fee_max=intel_fee_max,
+                )
                 external_matches = set()
                 internal_matches = set()
-                for report_id, source, resolved_cafc_id, *values in cursor.fetchall():
-                    if not intel_matches(
-                        *values, date_from=intel_date_from, date_to=intel_date_to, deal_types=selected_deal_types,
-                        salary_min=intel_salary_min, salary_max=intel_salary_max,
-                        fee_min=intel_fee_min, fee_max=intel_fee_max,
-                    ):
-                        continue
+
+                def add_intel_match(player_id, source, resolved_cafc_id):
                     if source == "internal":
-                        internal_matches.add(report_id)
+                        internal_matches.add(player_id)
                     else:
-                        external_matches.add(report_id)
+                        external_matches.add(player_id)
                         if resolved_cafc_id is not None:
                             internal_matches.add(resolved_cafc_id)
+
+                for report_id, source, resolved_cafc_id, *values in cursor.fetchall():
+                    if intel_matches(*values, **criteria):
+                        add_intel_match(report_id, source, resolved_cafc_id)
+
+                # Do not infer links from names. Match the recommendation's saved
+                # player link and resolve external aliases to the same CAFC player.
+                rec_ids: List[Union[str, int]] = [f"external_{player_id}" for player_id in sorted(all_player_ids)]
+                rec_ids.extend(f"internal_{player_id}" for player_id in sorted(intel_cafc_ids))
+                rec_placeholders = ", ".join(["%s"] * len(rec_ids))
+                rec_where = f"LOWER(TRIM(pr.LINKED_UNIVERSAL_ID)) IN ({rec_placeholders})"
+                if intel_cafc_ids:
+                    canonical_placeholders = ", ".join(["%s"] * len(intel_cafc_ids))
+                    rec_where += f" OR r.CAFC_PLAYER_ID IN ({canonical_placeholders})"
+                    rec_ids.extend(sorted(intel_cafc_ids))
+                cursor.execute(
+                    f"""
+                    SELECT TRY_TO_NUMBER(SPLIT_PART(TRIM(pr.LINKED_UNIVERSAL_ID), '_', 2)),
+                           LOWER(SPLIT_PART(TRIM(pr.LINKED_UNIVERSAL_ID), '_', 1)), r.CAFC_PLAYER_ID,
+                           COALESCE(TRY_TO_DATE(pr.DATE::VARCHAR), CAST(pr.CREATED_AT AS DATE)),
+                           pr.POTENTIAL_DEAL_TYPE, pr.TRANSFER_FEE, pr.TRANSFER_FEE_CURRENCY,
+                           pr.TRANSFER_FEE_MIN, pr.TRANSFER_FEE_MAX, pr.TRANSFER_FEE_AMOUNT,
+                           pr.EXPECTED_WAGES_CURRENCY, pr.EXPECTED_WAGES_MIN, pr.EXPECTED_WAGES_MAX,
+                           COALESCE(pr.EXPECTED_WAGES_AMOUNT, TRY_TO_DECIMAL(pr.EXPECTED_WAGES::VARCHAR, 38, 2)),
+                           pr.CURRENT_WAGES_CURRENCY, pr.CURRENT_WAGES_MIN, pr.CURRENT_WAGES_MAX,
+                           COALESCE(pr.CURRENT_WAGES_AMOUNT, TRY_TO_DECIMAL(pr.CURRENT_WAGES::VARCHAR, 38, 2))
+                    FROM {core_table('player_recommendations')} pr
+                    LEFT JOIN {core_table('core_player_id_resolutions')} r
+                      ON r.SOURCE_SYSTEM = 'IMPECT'
+                      AND LOWER(TRIM(pr.LINKED_UNIVERSAL_ID)) = CONCAT('external_', r.SOURCE_PLAYER_ID)
+                    WHERE {rec_where}
+                    """,
+                    rec_ids,
+                )
+                for player_id, source, resolved_cafc_id, *values in cursor.fetchall():
+                    if player_id is not None and agent_rec_matches(*values, **criteria):
+                        add_intel_match(player_id, source, resolved_cafc_id)
+
                 player_rows = [
                     row for row in player_rows
                     if row[2] in external_matches or row[18] in internal_matches
