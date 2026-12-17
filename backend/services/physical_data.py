@@ -275,6 +275,18 @@ def _inline_from_env(env):
         return _index_inline(digest, chunks)
 
 
+def warm_inline_snapshot(env=os.environ):
+    """Best-effort, local-only warmup. Do not access the bucket or a volume."""
+    if env.get("PHYSICAL_TARGET_BUCKET_KEY") or env.get("PHYSICAL_TARGET_FILE"):
+        return
+    if not any(name.startswith(INLINE_PREFIX) for name in env):
+        return
+    try:
+        _inline_from_env(env)
+    except Exception as exc:
+        logger.warning("Physical target inline warmup failed: %s", type(exc).__name__)
+
+
 def target_for_player(cafc_player_id, impect_player_id, env=os.environ):
     filename = env.get("PHYSICAL_TARGET_FILE")
     key = env.get("PHYSICAL_TARGET_BUCKET_KEY")

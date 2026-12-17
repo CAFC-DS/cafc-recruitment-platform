@@ -108,6 +108,20 @@ class PhysicalTransportTest(unittest.TestCase):
         self.assertEqual(first["rows"][0]["score"], 110)
         self.assertNotIn("player_id", first["rows"][0])
 
+    def test_startup_warms_inline_only_and_shares_request_cache(self):
+        env = inline_env(production_snapshot())
+        with patch.object(physical, "_read_bucket_snapshot") as bucket, self.assertLogs(
+                physical.logger, level="INFO") as log:
+            physical.warm_inline_snapshot({**env, **self.env})
+            physical.warm_inline_snapshot({})
+            physical.warm_inline_snapshot(env)
+            self.assertTrue(target_for_player(120, 95, env)["available"])
+            bucket.assert_not_called()
+        self.assertEqual(len(log.output), 1)
+        with self.assertLogs(physical.logger, level="WARNING") as failed:
+            physical.warm_inline_snapshot({**env, physical.INLINE_DIGEST: "0" * 64})
+        self.assertTrue(any("warmup failed" in line for line in failed.output))
+
     def test_inline_invalid_integrity_and_chunk_validation(self):
         env = inline_env(production_snapshot())
         pref = physical.INLINE_PREFIX

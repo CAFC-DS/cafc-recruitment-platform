@@ -55,7 +55,7 @@ from services.sql_generator import SQLGeneratorService
 from services.schema_service import SchemaService
 from services.club_moves import get_club_move
 from services.data_scores import data_scores
-from services.physical_data import SCALE as PHYSICAL_SCALE, target_for_player
+from services.physical_data import SCALE as PHYSICAL_SCALE, target_for_player, warm_inline_snapshot
 from services.ollama_service import ollama_service
 
 # Import iteration mapping
@@ -441,6 +441,7 @@ async def startup_event():
 
     loop = asyncio.get_event_loop()
     loop.run_in_executor(None, _load_caches)
+    loop.run_in_executor(None, warm_inline_snapshot)
     print("✅ Application startup complete (cache loading running in background)")
 
 

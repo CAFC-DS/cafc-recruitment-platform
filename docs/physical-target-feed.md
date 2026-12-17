@@ -32,7 +32,9 @@ score and per-metric value/score. Remove player names, raw tracking-provider IDs
 per-match data, and unmatched rows. No snapshots are bundled with application
 code. To disable inline, remove the digest and all numbered parts in one change.
 
-After enabling, use an authorized linked player profile to trigger the first
-read and verify the expected score, an unlinked profile's no-match state, and the
+Inline configuration is validated in an independent background startup task;
+misconfigured data leaves the feed unavailable without blocking HTTP startup.
+Bucket data is not read during startup. After enabling, use an authorized linked
+player profile to verify the expected score, an unlinked profile's no-match state, and the
 existing authorization boundary. A successful read logs only source type and
 counts of indexed canonical/provider IDs.
