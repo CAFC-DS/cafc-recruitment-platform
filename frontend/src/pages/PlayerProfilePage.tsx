@@ -49,6 +49,7 @@ import ShimmerLoading from "../components/ShimmerLoading";
 
 import PlayerPositionPitchMap from "../components/player/PlayerPositionPitchMap";
 import PlayerDataScore from "../components/player/PlayerDataScore";
+import PlayerPhysicalScore from "../components/player/PlayerPhysicalScore";
 import "../components/player/TechnicalDataSection.css";
 import "../components/player/PlayerProfileTabs.css";
 import {
@@ -1746,8 +1747,9 @@ const PlayerProfilePage: React.FC = () => {
                         )}
 
                         {canAccessScoutApp && actualPlayerId && (
-                          <div className="profile-score-strip" role="region" aria-label="Data and Style scores">
-                            <PlayerDataScore playerId={actualPlayerId} />
+                          <div className="profile-score-strip" role="region" aria-label="Player scores">
+                            <PlayerDataScore playerId={actualPlayerId}
+                              belowScores={<PlayerPhysicalScore key="cafc-physical-score" playerId={actualPlayerId} onOpen={() => selectProfileTab("physical")} />} />
                           </div>
                         )}
 
