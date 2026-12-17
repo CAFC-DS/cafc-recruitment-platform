@@ -1,0 +1,22 @@
+.cafc-physical-score-button {
+  border: 1px solid var(--color-border, #aeb5bf);
+  border-radius: 4px;
+  color: var(--color-text, #20242a);
+  background: var(--color-surface, #f3f4f6);
+  font-weight: 700;
+}
+.cafc-physical-score-button[data-at-target="true"] {
+  color: #185a3d;
+  background: #e3f1e8;
+  border-color: #a7ceb7;
+}
+.theme-dark .cafc-physical-score-button[data-at-target="true"] {
+  color: #a6e4c7;
+  background: #203d33;
+  border-color: #456e60;
+}
+.cafc-physical-score-button:hover { text-decoration: underline; }
+.cafc-physical-score-button:focus-visible {
+  outline: 2px solid var(--color-primary, #b91c1c);
+  outline-offset: 2px;
+}

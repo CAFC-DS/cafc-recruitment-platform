@@ -231,7 +231,7 @@ export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle; history?: SeasonPositi
 };
 
 /** The data-scoring app's CH index for the profile header (weekly, from its Railway bucket). */
-const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
+const PlayerDataScore: React.FC<{ playerId: string; belowScores?: React.ReactNode }> = ({ playerId, belowScores }) => {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{
     playerId: string;
@@ -284,6 +284,7 @@ const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
 
   const current = result?.playerId === playerId && result.attempt === attempt ? result : null;
   if (!current || current.failed) return (
+    <>
     <div className="info-row">
       <span className="info-label">Profile scores</span>
       {!current ? <span className="data-score-context" role="status">Loading scores…</span> : (
@@ -295,10 +296,12 @@ const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
         </div>
       )}
     </div>
+    {belowScores}
+    </>
   );
   const data = current.data;
   const head = data?.available ? data.headline : null;
-  if (!head) return null;
+  if (!head) return <>{belowScores}</>;
   const hasCareer = head.rel != null; // no career score yet: headline that season's CH index instead
 
   const popover = (
@@ -357,6 +360,7 @@ const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
       </div>
     </div>
     {data!.cafc && <PlayerCafcStyle cafc={data!.cafc} history={data!.history ?? []} />}
+    {belowScores}
     <OtherPositions rows={data!.other_positions ?? []} />
     </>
   );
