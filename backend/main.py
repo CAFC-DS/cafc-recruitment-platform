@@ -12938,6 +12938,33 @@ def get_player_technical_metrics(
             conn.close()
 
 
+@app.get("/players/{player_id}/style-data")
+@offload_read
+def get_player_style_data(player_id: str, current_user: User = Depends(get_current_user)):
+    """CAFC Style role, attribute and metric readings from the private scout snapshot."""
+    if current_user.role not in [ROLE_ADMIN, ROLE_SENIOR_MANAGER]:
+        raise HTTPException(status_code=403, detail="Not authorized to view style data")
+    conn = None
+    try:
+        conn = get_snowflake_connection()
+        cursor = conn.cursor()
+        player_data, data_source = find_player_by_universal_or_legacy_id(player_id, cursor)
+        if not player_data:
+            raise HTTPException(status_code=404, detail="Player not found")
+        if data_source != "external" or player_data[0] is None:
+            return {"available": False, "message": "Style data is only available for external players.",
+                    "run": None, "rows": []}
+        return data_scores.style_for_player(int(player_data[0]))
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.exception(e)
+        raise HTTPException(status_code=500, detail="Error fetching style data")
+    finally:
+        if conn:
+            conn.close()
+
+
 @app.get("/players/{player_id}/technical-data")
 @offload_read
 def get_player_technical_data(player_id: str, current_user: User = Depends(get_current_user)):

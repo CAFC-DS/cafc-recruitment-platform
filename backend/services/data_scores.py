@@ -21,6 +21,8 @@ import time
 from array import array
 from pathlib import Path
 
+from .style_score_details import STYLE_COLUMNS, StyleScoreDetails
+
 logger = logging.getLogger(__name__)
 
 CHECK_SECONDS = 30 * 60  # how often latest.json is re-read; a weekly refresh shows up within this
@@ -161,6 +163,7 @@ class ScoreIndex:
         # scored but kept out of every pool. Held apart from the rows above so nothing that reads by_player (the
         # headline, the list score, the technical tab, similar players, references) can ever pick one up.
         self.secondary = {}  # player -> [row dict]
+        self.style_details = StyleScoreDetails()
 
     def _code(self, word):
         if word not in self.codes:
@@ -553,8 +556,9 @@ def parse_page(html):
     index = ScoreIndex()
     index.positions = {key: {"label": spec.get("label", key), "categories": spec.get("categories") or [],
                              "metrics": None} for key, spec in meta["positions"].items()}
-    technical = [k for k in TECHNICAL + OPTIONAL_NUMBERS + OPTIONAL_TEXT + ("fit",) + CAFC_COLUMNS if k in columns]
+    technical = [k for k in TECHNICAL + OPTIONAL_NUMBERS + OPTIONAL_TEXT + ("fit",) + CAFC_COLUMNS + STYLE_COLUMNS if k in columns]
     index.cafc_roles = {k: [r.get("label") or r.get("role", "") for r in v] for k, v in (meta.get("cafc") or {}).items()}
+    index.style_details.spec = meta.get("cafc") or {}
     index.profiles = {k: [{"name": p.get("name", ""), "desc": p.get("desc", "")} for p in v]
                       for k, v in (meta.get("profiles") or {}).items()}
     for position in meta["positions"]:  # one position at a time keeps the peak small
@@ -570,10 +574,12 @@ def parse_page(html):
         del cols
         metric_rows = _metric_breakdown(index, position, blobs.pop(f"metrics_{position}", None), len(ids))
         start = len(index.numbers["t"])
+        index.style_details.add_pool(position, start, len(ids), blobs.pop(f"cafc_metrics_{position}", None))
         for i, player_id in enumerate(ids):
             values = dict({k: c[i] for k, c in kept.items()}, position=label, position_key=position)
             if metric_rows is not None:
                 values["mCh"], values["mVal"] = metric_rows(i)
+            index.style_details.add_row(start + i, values)
             index.add(int(player_id), values)
         index.build_reference(start, len(index.numbers["t"]))
     return index
@@ -667,6 +673,15 @@ class DataScores:
                 # the packaged page, so they are not listed)
                 "other_positions": [r for r in history if r["kind"] == "secondary" and r["season"] == rows[0]["season"]],
                 "history": history}
+
+    def style_for_player(self, impect_id):
+        """Role, attribute and metric detail from the same snapshot as the profile score."""
+        run, index = self.current()
+        if index is None:
+            return {"available": False, "message": "Data scores are unavailable right now.", "run": None, "rows": []}
+        rows = index.style_details.for_player(index, int(impect_id), MAX_ROLES)
+        return {"available": bool(rows), "message": None if rows else "No CAFC Style Score for this player.",
+                "run": run, "rows": rows}
 
     def technical_for_player(self, impect_id):
         """Every scored season x position for the technical data tab, headline first, with category and metric
