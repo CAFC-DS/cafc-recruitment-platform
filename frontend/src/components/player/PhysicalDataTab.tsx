@@ -1,3 +1,4 @@
+/* eslint-disable jsx-a11y/no-redundant-roles -- Preserve table semantics with the mobile block and grid layout. */
 import React, { useEffect, useId, useState } from "react";
 import axiosInstance from "../../axiosInstance";
 import "./PhysicalDataTab.css";
