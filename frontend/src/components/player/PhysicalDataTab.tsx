@@ -2,38 +2,8 @@ import React, { useEffect, useId, useState } from "react";
 import axiosInstance from "../../axiosInstance";
 import "./PhysicalDataTab.css";
 
-interface PhysicalMetric {
-  key: string;
-  label: string;
-  unit: string;
-  weight: number;
-  value: number;
-  score: number;
-  mean: number;
-  target: number;
-  target_met: boolean;
-}
-
-interface BenchmarkRow {
-  club: string;
-  pos: string;
-  matches: number;
-  score: number;
-  targets_met: number;
-  date_from: string | null;
-  date_to: string | null;
-  min_filtered_minutes: number | null;
-  metrics: PhysicalMetric[];
-}
-
-export interface PhysicalDataResponse {
-  scale: { championship_average: number; charlton_target: number };
-  benchmark: {
-    available: boolean;
-    reason: "not_configured" | "no_verified_match" | "source_unavailable" | null;
-    rows: BenchmarkRow[];
-  };
-}
+import { physicalBenchmarkRows, type BenchmarkRow, type PhysicalDataResponse, type PhysicalMetric } from "./physicalData";
+export type { PhysicalDataResponse } from "./physicalData";
 
 type State =
   | { playerId: string; status: "loading" | "error" }
@@ -161,7 +131,7 @@ const PhysicalDataTab: React.FC<{ playerId: string }> = ({ playerId }) => {
   const loading = state.playerId !== playerId || state.status === "loading";
   const failed = state.playerId === playerId && state.status === "error";
   const data = state.playerId === playerId && state.status === "loaded" ? state.data : null;
-  const rows = data?.benchmark.rows || [];
+  const rows = physicalBenchmarkRows(data);
   const row = rows[selection] || rows[0];
   const average = data?.scale.championship_average ?? 100;
   const target = data?.scale.charlton_target ?? 110;
@@ -233,9 +203,9 @@ const PhysicalDataTab: React.FC<{ playerId: string }> = ({ playerId }) => {
             <summary>How to read this</summary>
             <p>The dot is the player's score. Shading shows the lower, typical, and target benchmark bands for this position, not a distribution of other players.</p>
             <p>{average} is the Championship average. {target} is Charlton's target. Select a metric to see the raw benchmarks and how it contributes.</p>
-            <p>Readings are per 90 filtered minutes.
+            <p>{data.benchmark.source === "SkillCorner" && "Data source: SkillCorner. "}Readings are per 90.
               {row.date_to && " Dataset through " + (showDate(row.date_to) || row.date_to) + "."}
-              {row.min_filtered_minutes !== null && " The shortest appearance included was " + whole.format(row.min_filtered_minutes) + " filtered minutes."}
+              {row.min_filtered_minutes !== null && " The shortest appearance included was " + whole.format(row.min_filtered_minutes) + " minutes."}
               {row.matches < 5 && " Fewer than five appearances is an early read."}
             </p>
           </details>
