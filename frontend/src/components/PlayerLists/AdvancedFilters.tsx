@@ -1,11 +1,13 @@
 import { SlidersHorizontal, X } from "lucide-react";
 import "./AdvancedFiltersDrawer.css";
+import IntelFilterFields from "./IntelFilterFields";
+import { EMPTY_INTEL_FILTERS, INTEL_DEAL_TYPES, intelFilterCount, intelFilterError, type IntelListFilters } from "../../utils/intelListFilters";
 import { ALL_STAGES } from "../../constants/stages";
 import React, { useEffect, useId, useState } from "react";
 import { ActiveFilterBadge, ClearFiltersButton } from "../FilterHeaderControls";
 import { Card, Collapse, Button, Row, Col, Form, Dropdown, Offcanvas } from "react-bootstrap";
 
-export interface PlayerListFilters {
+export interface PlayerListFilters extends IntelListFilters {
   playerName: string;
   position: string;
   club: string;
@@ -94,6 +96,7 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
       minScore: "", maxScore: "", minDataScore: "", maxDataScore: "", minStyleScore: "", maxStyleScore: "", minAge: "", maxAge: "", minReports: "",
       maxReports: "", stages: [], archivedReasons: [], initialReasons: [],
       recencyMonths: "", addedFrom: "", addedTo: "",
+      ...EMPTY_INTEL_FILTERS,
     });
     onShowArchivedChange(false);
     onIncludeArchivedReportsChange(false);
@@ -107,7 +110,9 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
     appliedOnIncludeArchivedReportsChange(false);
     appliedOnIncludeFlagReportsChange(false);
   };
+  const intelError = intelFilterError(filters);
   const applyAllFilters = () => {
+    if (intelError) return;
     appliedOnFilterChange({ ...filters });
     appliedOnShowArchivedChange(showArchived);
     appliedOnIncludeArchivedReportsChange(includeArchivedReports);
@@ -125,7 +130,7 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
     filters.minAge || filters.maxAge, filters.minReports || filters.maxReports,
     filters.stages.length, filters.recencyMonths, filters.addedFrom || filters.addedTo, showArchived,
     filters.showSummerTransfers === false, filters.showFavourites === false,
-    includeArchivedReports, includeFlagReports, filters.initialReasons.length, filters.archivedReasons.length].filter(Boolean).length;
+    includeArchivedReports, includeFlagReports, filters.initialReasons.length, filters.archivedReasons.length].filter(Boolean).length + intelFilterCount(filters);
   const hasPendingChanges = JSON.stringify(filters) !== JSON.stringify(appliedFilters)
     || showArchived !== appliedShowArchived
     || includeArchivedReports !== appliedIncludeArchivedReports
@@ -138,7 +143,7 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
     appliedFilters.stages.length, appliedFilters.recencyMonths, appliedFilters.addedFrom || appliedFilters.addedTo, appliedShowArchived,
     appliedFilters.showSummerTransfers === false, appliedFilters.showFavourites === false,
     appliedIncludeArchivedReports, appliedIncludeFlagReports, appliedFilters.initialReasons.length,
-    appliedFilters.archivedReasons.length].filter(Boolean).length;
+    appliedFilters.archivedReasons.length].filter(Boolean).length + intelFilterCount(appliedFilters);
   const hasAppliedFilters = appliedFilterCount > 0;
   if (compact) {
     const chips: { label: string; clear: () => void }[] = [];
@@ -155,6 +160,24 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
     if (appliedFilters.recencyMonths) addChip(`Last ${appliedFilters.recencyMonths} months`, () => appliedOnFilterChange({ recencyMonths: "" }));
     const formatAdded = (d?: string) => d ? new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "Any";
     if (appliedFilters.addedFrom || appliedFilters.addedTo) addChip(`Added ${formatAdded(appliedFilters.addedFrom)}–${formatAdded(appliedFilters.addedTo)}`, () => appliedOnFilterChange({ addedFrom: "", addedTo: "" }));
+    if (appliedFilters.intelOnly) addChip("Has intel", () => appliedOnFilterChange({ intelOnly: false }));
+    if (appliedFilters.intelDateFrom || appliedFilters.intelDateTo) addChip(
+      `Intel date: ${formatAdded(appliedFilters.intelDateFrom)}–${formatAdded(appliedFilters.intelDateTo)}`,
+      () => appliedOnFilterChange({ intelDateFrom: "", intelDateTo: "" })
+    );
+    if (appliedFilters.intelDealTypes?.length) addChip(
+      `Intel deal: ${INTEL_DEAL_TYPES.filter(deal => appliedFilters.intelDealTypes?.includes(deal.value)).map(deal => deal.label).join(", ")}`,
+      () => appliedOnFilterChange({ intelDealTypes: [] })
+    );
+    const formatGbp = (amount?: string) => amount ? `£${Number(amount).toLocaleString("en-GB")}` : "Any";
+    if (appliedFilters.intelSalaryMin || appliedFilters.intelSalaryMax) addChip(
+      `Intel salary: ${formatGbp(appliedFilters.intelSalaryMin)}–${formatGbp(appliedFilters.intelSalaryMax)} per week`,
+      () => appliedOnFilterChange({ intelSalaryMin: "", intelSalaryMax: "" })
+    );
+    if (appliedFilters.intelFeeMin || appliedFilters.intelFeeMax) addChip(
+      `Intel fee: ${formatGbp(appliedFilters.intelFeeMin)}–${formatGbp(appliedFilters.intelFeeMax)}`,
+      () => appliedOnFilterChange({ intelFeeMin: "", intelFeeMax: "" })
+    );
     if (!pitchView && appliedFilters.stages.length) addChip(appliedFilters.stages.join(", "), () => appliedOnFilterChange({ stages: [] }));
     if (appliedFilters.initialReasons.length) addChip(`Initial reasons: ${appliedFilters.initialReasons.join(", ")}`, () => appliedOnFilterChange({ initialReasons: [] }));
     if (!pitchView && appliedFilters.archivedReasons.length) addChip(`Archived reasons: ${appliedFilters.archivedReasons.join(", ")}`, () => appliedOnFilterChange({ archivedReasons: [] }));
@@ -176,7 +199,7 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
       </div>
       <Offcanvas show={showFilters} onHide={() => setShowFilters(false)} placement="end" className="filter-drawer" aria-labelledby={`${filterId}-title`}>
         <Offcanvas.Header closeButton><div><Offcanvas.Title id={`${filterId}-title`}>Filters</Offcanvas.Title><p>Refine the selected lists</p></div></Offcanvas.Header>
-        <Form id={filterId} className="filter-drawer__form" onSubmit={event => { event.preventDefault(); applyAllFilters(); setShowFilters(false); }}>
+        <Form id={filterId} className="filter-drawer__form" onSubmit={event => { event.preventDefault(); if (!intelError) { applyAllFilters(); setShowFilters(false); } }}>
           <Offcanvas.Body>
             <section aria-labelledby={`${filterId}-player`}><h3 id={`${filterId}-player`}>Player</h3>
               {textField("Player name", "playerName")}
@@ -194,6 +217,7 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
               {rangeField("Report count", "minReports", "maxReports")}
               <label className="filter-drawer__field">Last reported<Form.Select aria-label="Last reported" value={filters.recencyMonths} onChange={event => onFilterChange({ recencyMonths: event.target.value })}><option value="">Any time</option>{[1,3,6,12].map(months => <option key={months} value={months}>Last {months} {months === 1 ? "month" : "months"}</option>)}</Form.Select></label>
             </section>
+            <IntelFilterFields filters={filters} onChange={onFilterChange} />
             <section aria-labelledby={`${filterId}-recruitment`}><h3 id={`${filterId}-recruitment`}>Recruitment</h3>
               <fieldset className="filter-drawer__range"><legend>Date added to list</legend><div>{(["addedFrom", "addedTo"] as const).map((key, index) => <label key={key}>{index ? "To" : "From"}<Form.Control type="date" aria-label={`Date added ${index ? "to" : "from"}`} value={filters[key] ?? ""} min={index ? filters.addedFrom || undefined : undefined} max={index ? undefined : filters.addedTo || undefined} onChange={event => onFilterChange({ [key]: event.target.value })} /></label>)}</div></fieldset>
               {multiSelect("Initial reasons", "initialReasons", initialReasonOptions)}
@@ -208,7 +232,7 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
               <Form.Check type="switch" id={`${filterId}-show-summer-transfers`} label="Show summer transfers" checked={filters.showSummerTransfers !== false} onChange={event => onFilterChange({ showSummerTransfers: event.target.checked })} />
             </section>
           </Offcanvas.Body>
-          <footer className="filter-drawer__footer"><p role="status" aria-live="polite">{hasPendingChanges ? "Changes ready to apply" : "Adjust filters, then apply"}</p><div><Button type="submit" variant="primary">Apply filters</Button><Button type="button" variant="outline-secondary" disabled={!activeCount && !hasAppliedFilters && !hasPendingChanges} onClick={onClearFilters}>Reset filters</Button></div></footer>
+          <footer className="filter-drawer__footer">{intelError && <p className="text-danger" role="alert">{intelError}</p>}<p role="status" aria-live="polite">{hasPendingChanges ? "Changes ready to apply" : "Adjust filters, then apply"}</p><div><Button type="submit" variant="primary" disabled={!!intelError}>Apply filters</Button><Button type="button" variant="outline-secondary" disabled={!activeCount && !hasAppliedFilters && !hasPendingChanges} onClick={onClearFilters}>Reset filters</Button></div></footer>
         </Form>
       </Offcanvas>
     </>;
@@ -625,10 +649,13 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
             </Col>
           </Row>
 
+          <IntelFilterFields filters={filters} onChange={onFilterChange} />
+          {intelError && <p className="text-danger small" role="alert">{intelError}</p>}
+
           {/* Apply or reset pending filter selections */}
           {!compact && <Row className="mb-3">
             <Col md={4} className="d-flex align-items-end">
-              <Button variant="primary" size="sm" className="w-100" onClick={applyAllFilters}>
+              <Button variant="primary" size="sm" className="w-100" onClick={applyAllFilters} disabled={!!intelError}>
                 Apply All
               </Button>
             </Col>

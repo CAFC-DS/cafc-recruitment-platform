@@ -1,3 +1,4 @@
+import { EMPTY_INTEL_FILTERS, pickIntelFilters } from "../utils/intelListFilters";
 import { favoriteTooltip } from "../utils/favoriteTooltip";
 /**
  * PlayerListsPage Component - REDESIGNED
@@ -247,6 +248,7 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
     recencyMonths: "",
     addedFrom: "",
     addedTo: "",
+    ...EMPTY_INTEL_FILTERS,
   });
 
   // Debounced filters for API. Seed with the category so the very first fetch is
@@ -459,7 +461,7 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
     prevTextKeyRef.current = textKey;
 
     const apply = () => {
-      const apiFilters: PlayerListFilters = {};
+      const apiFilters: PlayerListFilters = pickIntelFilters(filters);
 
       if (filters.playerName) apiFilters.playerName = filters.playerName;
       if (filters.position) apiFilters.position = filters.position;
@@ -544,6 +546,7 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
       recencyMonths: "",
       addedFrom: "",
       addedTo: "",
+      ...EMPTY_INTEL_FILTERS,
     });
     setShowArchived(false);
     setIncludeArchivedReports(false);
