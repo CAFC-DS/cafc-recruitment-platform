@@ -744,11 +744,11 @@ const RecommendationForm: React.FC<RecommendationFormProps> = ({
           </div>
           <div>
             <MultiSelectDropdown
-              label="Options in the player’s current contract *"
+              label="Contract Options *"
               values={values.contract_options}
               options={CONTRACT_OPTION_OPTIONS}
-              placeholder="Select current contract options"
-              helpText="Only select options already in the player’s current contract, not terms for a new deal. Choose None if there are no options."
+              placeholder="Select contract options"
+              helpText="Please select any options that are in the player's contract"
               onChange={(nextValues) => onChange('contract_options', nextValues)}
             />
           </div>
