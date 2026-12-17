@@ -160,7 +160,7 @@ const AgentSubmissionDetailPage: React.FC = () => {
                 ['Current wages', formatCurrency(item.current_wages_per_week, item.current_wages_currency, item.wage_basis || item.current_wages_basis)],
                 ['Expected wages', formatCurrency(item.expected_wages_per_week, item.expected_wages_currency, item.wage_basis || item.expected_wages_basis)],
                 ['Contract expiry', formatDate(item.confirmed_contract_expiry)],
-                ['Contract options', item.contract_options || '-'],
+                ['Current contract options', item.contract_options || '-'],
                 ['Transfermarkt link', item.transfermarkt_link || '-'],
               ].map(([label, value]) => (
                 <div key={label} className="agent-portal-info-card">

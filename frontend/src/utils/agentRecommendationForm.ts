@@ -204,7 +204,7 @@ export const validateRecommendationFormValues = (
   if (!values.transfermarkt_link.trim()) return 'Transfermarkt link is required.';
   if (values.agreement_type.length === 0) return 'Agreement type is required.';
   if (!values.confirmed_contract_expiry) return 'Confirmed contract expiry is required.';
-  if (values.contract_options.length === 0) return 'Contract options are required.';
+  if (values.contract_options.length === 0) return 'Select the options in the player’s current contract, or choose None.';
   if (values.potential_deal_type.length === 0) return 'Potential deal type is required.';
   if (!values.expected_wages_per_week.trim()) return 'Expected wages are required.';
   if (values.potential_deal_type.includes('Permanent Transfer') && !values.transfer_fee.trim()) {

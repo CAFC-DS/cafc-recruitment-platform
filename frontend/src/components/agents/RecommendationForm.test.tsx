@@ -66,3 +66,16 @@ test('agent details and submission date at the top of the form are read-only', (
     expect(screen.getByDisplayValue(value)).toHaveAttribute('readonly');
   }
 });
+
+test('the contract field asks for existing options and keeps the original values', () => {
+  render(<ResubmitForm />);
+  expect(screen.getByText('Options in the player’s current contract *')).toBeInTheDocument();
+  const trigger = screen.getByRole('button', { name: /Select current contract options/ });
+  expect(trigger).toHaveAccessibleDescription(
+    'Only select options already in the player’s current contract, not terms for a new deal. Choose None if there are no options.',
+  );
+  fireEvent.click(trigger);
+  expect(screen.getByRole('button', { name: 'None' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '+1 Club' }));
+  expect(screen.getByRole('button', { name: /\+1 Club.*▾/ })).toBeInTheDocument();
+});

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import {
   AgentPlayerSearchResult,
   AgentProfile,
@@ -136,6 +136,7 @@ interface MultiSelectDropdownProps<T extends string> {
   values: T[];
   options: readonly T[];
   placeholder: string;
+  helpText?: string;
   onChange: (values: T[]) => void;
 }
 
@@ -196,16 +197,20 @@ function MultiSelectDropdown<T extends string>({
   values,
   options,
   placeholder,
+  helpText,
   onChange,
 }: MultiSelectDropdownProps<T>) {
+  const helpId = useId();
   const [open, setOpen] = useState(false);
 
   return (
     <div className="agent-select-root">
       <label className="agent-portal-label">{label}</label>
+      {helpText && <p className="agent-portal-meta mb-2" id={helpId}>{helpText}</p>}
       <button
         type="button"
         className={`agent-select-trigger${open ? ' open' : ''}`}
+        aria-describedby={helpText ? helpId : undefined}
         onClick={() => setOpen((current) => !current)}
         onBlur={() => window.setTimeout(() => setOpen(false), 120)}
       >
@@ -739,15 +744,13 @@ const RecommendationForm: React.FC<RecommendationFormProps> = ({
           </div>
           <div>
             <MultiSelectDropdown
-              label="Contract Options *"
+              label="Options in the player’s current contract *"
               values={values.contract_options}
               options={CONTRACT_OPTION_OPTIONS}
-              placeholder="Select contract options"
+              placeholder="Select current contract options"
+              helpText="Only select options already in the player’s current contract, not terms for a new deal. Choose None if there are no options."
               onChange={(nextValues) => onChange('contract_options', nextValues)}
             />
-            <div className="agent-portal-meta" style={{ marginTop: '0.4rem' }}>
-              Does either the club or the player hold a contract option?
-            </div>
           </div>
           <MultiSelectDropdown
             label="Potential Deal Type *"
