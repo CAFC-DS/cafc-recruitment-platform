@@ -21,6 +21,8 @@ import time
 from array import array
 from pathlib import Path
 
+from services.physical_data import parse_legacy_physical
+
 logger = logging.getLogger(__name__)
 
 CHECK_SECONDS = 30 * 60  # how often latest.json is re-read; a weekly refresh shows up within this
@@ -140,6 +142,7 @@ class ScoreIndex:
         self.text = {k: array("I") for k in self.TEXT}
         self.words, self.codes = [], {}
         self.by_player = {}
+        self.physical = {}
         self.position_key = array("I")  # code of the d-meta position key ("striker"), for its categories
         self.cat_ch = array("f")  # MAX_CATS per row
         self.metric_ch = array("f")  # MAX_CATS * MAX_METRICS per row
@@ -551,6 +554,13 @@ def parse_page(html):
     if missing:
         raise ValueError(f"data scores: page is missing columns {missing}")
     index = ScoreIndex()
+    physical = blobs.pop("physical", None)
+    if physical is not None:
+        # An unavailable optional sidecar must never disable technical and style scores.
+        try:
+            index.physical = parse_legacy_physical(_blob(physical))
+        except (OSError, ValueError, TypeError, OverflowError, EOFError) as exc:
+            logger.warning("SkillCorner physical sidecar unavailable: %s", type(exc).__name__)
     index.positions = {key: {"label": spec.get("label", key), "categories": spec.get("categories") or [],
                              "metrics": None} for key, spec in meta["positions"].items()}
     technical = [k for k in TECHNICAL + OPTIONAL_NUMBERS + OPTIONAL_TEXT + ("fit",) + CAFC_COLUMNS if k in columns]
@@ -667,6 +677,10 @@ class DataScores:
                 # the packaged page, so they are not listed)
                 "other_positions": [r for r in history if r["kind"] == "secondary" and r["season"] == rows[0]["season"]],
                 "history": history}
+
+    def physical_for_player(self, impect_id):
+        _, index = self.current()
+        return index.physical.get(impect_id, []) if index is not None else []
 
     def technical_for_player(self, impect_id):
         """Every scored season x position for the technical data tab, headline first, with category and metric
