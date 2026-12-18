@@ -13,18 +13,22 @@ NOT_APPLICABLE (born before its youth cut-off; the user's call, 18 Dec):
   ESC Route Possible: partly meets an applicable criterion, or is under 23 in a Band 1-5 league.
   ESC Route Currently Unlikely: the rest.
 
-FMDB is not yet linked to CAFC players in CORE.PLAYER_IDENTITIES. FMDB_SCHEMA names the FMDB raw schema in CAFC_DB and
-turns the feature on; FMDB_LINKS_TABLE (dev only) names a table of FMDB_ID / CAFC_PLAYER_ID links to read instead of
-PLAYER_IDENTITIES. Unset, no pills and no queries.
+Two sources. FMDB_SCHEMA names the FMDB raw schema in CAFC_DB and reads it live; FMDB_LINKS_TABLE (dev only) names a
+table of FMDB_ID / CAFC_PLAYER_ID links to read instead of CORE.PLAYER_IDENTITIES, which has no FMDB rows until the FMDB
+linker is applied. Without FMDB_SCHEMA the backend serves the static snapshot data/fmdb_eligibility.ndjson.gz (built by
+tools/build_fmdb_snapshot.py; FMDB_SNAPSHOT_FILE overrides the path, FMDB_SNAPSHOT=off turns it off). With neither,
+no pills and no queries.
 """
 from __future__ import annotations
 
+import gzip
 import json
 import logging
 import os
 import re
 import threading
 import time
+import zlib
 from datetime import date
 
 logger = logging.getLogger(__name__)
@@ -49,6 +53,8 @@ ESC_SHORT = {
     "continentalCompetition": "1 continental club match",
     "domesticSeniorCompetition": "5 domestic senior matches",
 }
+SNAPSHOT_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data",
+                             "fmdb_eligibility.ndjson.gz")
 _IDENT = re.compile(r"^[A-Z][A-Z0-9_]*(\.[A-Z][A-Z0-9_]*){0,2}$")
 
 
@@ -252,11 +258,59 @@ def _json(v):
         return None
 
 
+class FmdbSnapshot:
+    """The static snapshot: one line per player. Each player's summary stays zlib-compressed in memory against a
+    dictionary drawn from the first records (they repeat the same labels), and is unpacked only when asked for."""
+    DICT_RECORDS = 40
+
+    def __init__(self, path):
+        self.path = path
+        self.meta = {}
+        self._loaded = False
+        self._lock = threading.Lock()
+
+    def _load(self):
+        with self._lock:
+            if self._loaded:
+                return
+            rows, index = [], {"cafc": {}, "impect": {}}
+            with gzip.open(self.path, "rt", encoding="utf-8") as f:
+                meta = json.loads(f.readline())
+                first = [line for _, line in zip(range(self.DICT_RECORDS), f)]
+                zdict = "".join(line.split("\t", 2)[2] for line in first).encode()[-32768:]
+
+                def add(line):
+                    cid, impect, body = line.rstrip("\n").split("\t", 2)
+                    packer = zlib.compressobj(6, zdict=zdict)
+                    index["cafc"][int(cid)] = len(rows)
+                    for i in filter(None, impect.split(",")):
+                        index["impect"][int(i)] = len(rows)
+                    rows.append(packer.compress(body.encode()) + packer.flush())
+
+                for line in first:
+                    add(line)
+                for line in f:
+                    add(line)
+            self.meta, self._zdict, self._rows, self._index = meta, zdict, rows, index
+            self._loaded = True
+            logger.info("FMDB snapshot %s: %d players", meta.get("built_at"), len(rows))
+
+    def get(self, key):
+        if not self._loaded:
+            self._load()
+        n = self._index.get(key[0], {}).get(key[1])
+        if n is None:
+            return None
+        unpacker = zlib.decompressobj(zdict=self._zdict)
+        return json.loads(unpacker.decompress(self._rows[n]) + unpacker.flush())
+
+
 class FmdbEligibility:
     """Reads FMDB records for CAFC players (or their IMPECT ids), one query per request, with a short cache for list pages."""
     TTL_SECONDS = 30 * 60
 
-    def __init__(self, schema=None, links_table=None, identities_table="CAFC_DB.CORE.PLAYER_IDENTITIES"):
+    def __init__(self, schema=None, links_table=None, identities_table="CAFC_DB.CORE.PLAYER_IDENTITIES",
+                 snapshot_file=None):
         schema = (schema if schema is not None else os.getenv("FMDB_SCHEMA") or "").strip().upper()
         links = (links_table if links_table is not None else os.getenv("FMDB_LINKS_TABLE") or "").strip().upper()
         for name in (schema, links, identities_table.upper()):
@@ -267,12 +321,19 @@ class FmdbEligibility:
                           f"SELECT CAFC_PLAYER_ID, SOURCE_PLAYER_ID AS FMDB_ID FROM {identities_table} "
                           "WHERE SOURCE_SYSTEM = 'FMDB'")
         self.identities = identities_table.upper()
+        if snapshot_file is None:
+            snapshot_file = "" if os.getenv("FMDB_SNAPSHOT", "").lower() == "off" else (
+                os.getenv("FMDB_SNAPSHOT_FILE") or SNAPSHOT_FILE)
+        # The live schema wins; the snapshot serves when there is none.
+        self.snapshot = FmdbSnapshot(snapshot_file) if not schema and snapshot_file and os.path.exists(snapshot_file) else None
+        if self.snapshot is not None and os.getenv("FMDB_SNAPSHOT_PRELOAD", "1") != "0":
+            threading.Thread(target=self.snapshot._load, name="fmdb-snapshot", daemon=True).start()
         self._cache: dict[tuple, tuple[float, dict | None]] = {}
         self._lock = threading.Lock()
 
     @property
     def enabled(self):
-        return self.players is not None
+        return self.players is not None or self.snapshot is not None
 
     def _query(self, cursor, keys, detail):
         """keys: ("cafc", CAFC_PLAYER_ID) or ("impect", IMPECT id), as list rows hold one or the other. An IMPECT id
@@ -318,6 +379,11 @@ class FmdbEligibility:
         """The pills and GBE breakdown for one CAFC player, or None when FMDB has no linked record."""
         if not self.enabled or cafc_id is None:
             return None
+        if self.players is None:
+            out = self.snapshot.get(("cafc", int(cafc_id)))
+            if out:
+                out["as_of"] = self.snapshot.meta.get("built_at")
+            return out
         return self._query(cursor, [("cafc", int(cafc_id))], detail=True).get(("cafc", int(cafc_id)))
 
     @staticmethod
@@ -334,6 +400,9 @@ class FmdbEligibility:
         if not self.enabled:
             return {}
         keys = {k for k in keys if k is not None}
+        if self.players is None:
+            found = {k: self.snapshot.get(k) for k in keys}
+            return {k: {**v, "breakdown": None} for k, v in found.items() if v}
         now = time.monotonic()
         with self._lock:
             hits = {k: v for k, (exp, v) in ((k, self._cache[k]) for k in keys if k in self._cache) if exp > now}

@@ -143,7 +143,7 @@ def test_summarise_detail_reports_total_and_checks_sections_add_up():
 
 
 def test_reader_is_off_without_a_schema_and_never_queries():
-    reader = FmdbEligibility(schema="", links_table="")
+    reader = FmdbEligibility(schema="", links_table="", snapshot_file="")
     cursor = MagicMock()
     assert reader.for_players(cursor, [1, 2]) == {} and reader.for_player(cursor, 1) is None
     cursor.execute.assert_not_called()
@@ -175,3 +175,30 @@ def test_row_key_prefers_the_cafc_id():
     assert FmdbEligibility.row_key(7, 70) == ("cafc", 7)
     assert FmdbEligibility.row_key(None, 70) == ("impect", 70)
     assert FmdbEligibility.row_key(None, None) is None
+
+
+def test_snapshot_serves_pills_by_cafc_and_impect_id(tmp_path):
+    import gzip
+    path = tmp_path / "snap.ndjson.gz"
+    lewis = summarise(rec(status="PANEL", points=14, band=2), TODAY, detail=True)
+    other = summarise(rec(status="EXEMPT", exemption="nationality", country="Scotland"), TODAY, detail=True)
+    with gzip.open(path, "wt", encoding="utf-8") as f:
+        f.write(json.dumps({"built_at": "2026-12-18T15:00:00+00:00", "source": "test", "players": 2}) + "\n")
+        f.write(f"7\t70,71\t{json.dumps(lewis)}\n8\t\t{json.dumps(other)}\n")
+    reader = FmdbEligibility(schema="", links_table="", snapshot_file=str(path))
+    cursor = MagicMock()
+    assert reader.enabled
+    profile = reader.for_player(cursor, 7)
+    assert profile["gbe"]["key"] == "borderline" and profile["breakdown"]["total"] == 14
+    assert profile["as_of"] == "2026-12-18T15:00:00+00:00"
+    rows = reader.for_players(cursor, [("impect", 71), ("cafc", 8), ("impect", 99)])
+    assert set(rows) == {("impect", 71), ("cafc", 8)}
+    assert rows[("impect", 71)]["gbe"]["key"] == "borderline" and rows[("impect", 71)]["breakdown"] is None
+    assert rows[("cafc", 8)]["gbe"]["key"] == "exempt"
+    cursor.execute.assert_not_called()  # the snapshot needs no Snowflake
+
+
+def test_live_schema_wins_over_the_snapshot(tmp_path):
+    path = tmp_path / "snap.ndjson.gz"
+    path.write_bytes(b"")
+    assert FmdbEligibility(schema="FMDB_RAW", links_table="", snapshot_file=str(path)).snapshot is None
