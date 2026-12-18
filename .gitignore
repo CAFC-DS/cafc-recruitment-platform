@@ -85,3 +85,6 @@ test_deployment.py
 backend/create_users.py
 backend/test_snowflake_connection.py
 TEST_CREDENTIALS.md
+
+# FMDB eligibility snapshot: licensed player data, never commit (the repo is public)
+backend/data/fmdb_eligibility*.gz

@@ -49,6 +49,8 @@ import ShimmerLoading from "../components/ShimmerLoading";
 
 import PlayerPositionPitchMap from "../components/player/PlayerPositionPitchMap";
 import PlayerDataScore from "../components/player/PlayerDataScore";
+import PlayerEligibility from "../components/player/PlayerEligibility";
+import useEligibility from "../components/eligibility/useEligibility";
 import "../components/player/TechnicalDataSection.css";
 import "../components/player/PlayerProfileTabs.css";
 import {
@@ -65,6 +67,7 @@ import {
   ClipboardList,
   BarChart3,
   Target,
+  BadgeCheck,
 } from "lucide-react";
 import { getStageBgColor, getStageTextColor } from "../styles/playerLists.theme";
 import { getRecommendationStatusConfig } from "../utils/agentRecommendationStatus";
@@ -84,12 +87,14 @@ import {
 const TechnicalDataSection = lazy(() => import("../components/player/TechnicalDataSection"));
 const PhysicalDataTab = lazy(() => import("../components/player/PhysicalDataTab"));
 const PlayerStyleData = lazy(() => import("../components/player/PlayerStyleData"));
+const GbeTab = lazy(() => import("../components/player/GbeTab"));
 
 const PLAYER_PROFILE_TABS = [
   { id: "profile", label: "Profile", Icon: ClipboardList },
   { id: "technical", label: "Technical Data", Icon: BarChart3 },
   { id: "physical", label: "Physical Data", Icon: Activity },
   { id: "style", label: "Style Score", Icon: Target },
+  { id: "gbe", label: "GBE", Icon: BadgeCheck },
 ] as const;
 type PlayerProfileTab = typeof PLAYER_PROFILE_TABS[number]["id"];
 
@@ -680,8 +685,12 @@ const PlayerProfilePage: React.FC = () => {
   const [attributeBreakdownExpanded, setAttributeBreakdownExpanded] = useState(true);
   const [profileSearchParams, setProfileSearchParams] = useSearchParams();
   const requestedProfileTab = profileSearchParams.get("tab");
+  // The GBE tab shows once the platform answers with FMDB connected, so nobody sees an empty tab before then.
+  const eligibility = useEligibility(canAccessScoutApp && actualPlayerId ? actualPlayerId : "");
+  const fmdbConnected = !!eligibility && eligibility !== "error" && eligibility.connected !== false;
+  const profileTabs = PLAYER_PROFILE_TABS.filter(({ id }) => id !== "gbe" || fmdbConnected);
   const activeProfileTab = canAccessScoutApp && actualPlayerId
-    ? PLAYER_PROFILE_TABS.find(({ id }) => id === requestedProfileTab)?.id ?? "profile"
+    ? profileTabs.find(({ id }) => id === requestedProfileTab)?.id ?? "profile"
     : "profile";
   const selectProfileTab = (tab: PlayerProfileTab) => {
     if (tab === activeProfileTab) return;
@@ -1751,6 +1760,8 @@ const PlayerProfilePage: React.FC = () => {
                           </div>
                         )}
 
+                        {canAccessScoutApp && actualPlayerId && <PlayerEligibility playerId={actualPlayerId} />}
+
                         {(playerStages.length > 0 || archiveInfo.length > 0) && (
                           <div className="info-row">
                             <span className="info-label">Status</span>
@@ -1862,14 +1873,14 @@ const PlayerProfilePage: React.FC = () => {
 
         {canAccessScoutApp && actualPlayerId && (
           <div className="profile-section-tabs" role="tablist" aria-label="Player profile sections">
-            {PLAYER_PROFILE_TABS.map(({ id, label, Icon }, index) => (
+            {profileTabs.map(({ id, label, Icon }, index) => (
               <button key={id} id={`profile-tab-${id}`} type="button" role="tab"
                 aria-controls="player-profile-panel" aria-selected={activeProfileTab === id}
                 tabIndex={activeProfileTab === id ? 0 : -1}
                 className={activeProfileTab === id ? "is-active" : ""}
                 onClick={() => selectProfileTab(id)}
                 onKeyDown={(event) => {
-                  const count = PLAYER_PROFILE_TABS.length;
+                  const count = profileTabs.length;
                   const next = event.key === "ArrowRight" ? (index + 1) % count
                     : event.key === "ArrowLeft" ? (index + count - 1) % count
                     : event.key === "Home" ? 0 : event.key === "End" ? count - 1 : -1;
@@ -1892,6 +1903,7 @@ const PlayerProfilePage: React.FC = () => {
             {activeProfileTab === "technical" && <TechnicalDataSection playerId={actualPlayerId} />}
             {activeProfileTab === "physical" && <PhysicalDataTab playerId={actualPlayerId} />}
             {activeProfileTab === "style" && <PlayerStyleData playerId={actualPlayerId} />}
+            {activeProfileTab === "gbe" && <GbeTab playerId={actualPlayerId} />}
           </Suspense>
         ) : (
         <>

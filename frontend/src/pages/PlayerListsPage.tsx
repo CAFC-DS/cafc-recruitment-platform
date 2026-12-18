@@ -72,6 +72,7 @@ import {
 import GradeChip from "../components/GradeChip";
 import ListDataScore from "../components/PlayerLists/ListDataScore";
 import ListCafcStyle from "../components/PlayerLists/ListCafcStyle";
+import EligibilityPills from "../components/eligibility/EligibilityPills";
 import ScoutingTypeBadge from "../components/ScoutingTypeBadge";
 import {
   Goal,
@@ -1894,6 +1895,7 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
                         <th onClick={() => handleSort("cafcStyle")} style={{ cursor: "pointer" }} title="CAFC Style Score: style fit to the Charlton brief, 0–100">
                           Style {sortField === "cafcStyle" && (sortDirection === "asc" ? "↑" : "↓")}
                         </th>
+                        <th title="GBE and ESC eligibility from FMDB">GBE / ESC</th>
                         <th onClick={() => handleSort("reports")} style={{ cursor: "pointer" }}>
                           Reports {sortField === "reports" && (sortDirection === "asc" ? "↑" : "↓")}
                         </th>
@@ -2139,6 +2141,9 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
                             </td>
                             <td>
                               <ListCafcStyle cafc={player.data_score?.cafc} />
+                            </td>
+                            <td>
+                              <EligibilityPills gbe={player.eligibility?.gbe} esc={player.eligibility?.esc} size="sm" emptyDash />
                             </td>
                             <td>
                               <div className="d-inline-flex align-items-center gap-2">
