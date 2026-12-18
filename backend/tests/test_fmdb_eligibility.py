@@ -84,11 +84,10 @@ def test_esc_pass_possible_and_unlikely():
     assert esc_pill(na, gbe_pill(na), TODAY)["key"] == "unlikely"
 
 
-def test_esc_not_applicable_is_unlikely_with_fmdb_reason_and_ignores_partial_matches():
-    r = rec(esc_status="NOT_APPLICABLE", dob="1998-12-05", criteria=[crit(matches=3)],
+def test_no_esc_pill_when_esc_does_not_apply():
+    r = rec(esc_status="NOT_APPLICABLE", dob="1998-12-05", band=1, criteria=[crit(met=True, matches=6)],
             esc_reason="Not a Youth Player: ESC only applies to players born on or after 2003-01-01")
-    pill = esc_pill(r, gbe_pill(r), TODAY)
-    assert pill["key"] == "unlikely" and pill["lines"][0].startswith("Not a Youth Player")
+    assert esc_pill(r, gbe_pill(r), TODAY) is None
 
 
 def test_no_esc_pill_when_exempt_or_no_esc_status():

@@ -7,11 +7,11 @@ Rules approved 17 Dec 2026 (work-os items/gbe-esc-pill.md). GBE, the first rule 
   4. GBE Unlikely: everything else with GBE data.
   No pill when FMDB has no GBE data. Our rules decide the pill; when FMDB's own gbe.status maps to a different pill,
   the pill carries FMDB's verdict so the page can show a warning mark.
-ESC (no pill when the player needs no GBE, or FMDB has no ESC status):
+ESC applies to youth players only. No pill when the player needs no GBE, FMDB has no ESC status, or FMDB marks ESC
+NOT_APPLICABLE (born before its youth cut-off; the user's call, 18 Dec):
   ESC Pass: meets at least one applicable criterion.
   ESC Route Possible: partly meets an applicable criterion, or is under 23 in a Band 1-5 league.
-  ESC Route Currently Unlikely: the rest. ESC applies to youth players only, so FMDB's NOT_APPLICABLE (born before its
-  youth cut-off) lands here, with FMDB's reason in the hover; partial matches count only when ESC applies to him.
+  ESC Route Currently Unlikely: the rest.
 
 FMDB is not yet linked to CAFC players in CORE.PLAYER_IDENTITIES. FMDB_SCHEMA names the FMDB raw schema in CAFC_DB and
 turns the feature on; FMDB_LINKS_TABLE (dev only) names a table of FMDB_ID / CAFC_PLAYER_ID links to read instead of
@@ -128,7 +128,7 @@ def esc_pill(rec: dict, gbe: dict | None, today: date | None = None) -> dict | N
         return None
     esc = rec.get("esc") or {}
     status = esc.get("status")
-    if not status:
+    if not status or status == "NOT_APPLICABLE":
         return None
     today = today or date.today()
     criteria = [c for c in esc.get("criteria") or [] if isinstance(c, dict) and c.get("applies")]
