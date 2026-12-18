@@ -10,6 +10,9 @@ one CAFC player. Rebuild and redeploy to refresh: the pills show FMDB as of buil
 Usage (a role that can read the FMDB schema, the links table and CAFC_DB.CORE):
     python tools/build_fmdb_snapshot.py --schema FMDB_RAW_DEV_HUMARJI \
         --links CAFC_DB.FMDB_RAW_STAGING_DEV_HUMARJI.DEV_FMDB_CAFC_LINKS
+--upload then puts the file in the private bucket the backend reads (FMDB_SNAPSHOT_BUCKET, _ENDPOINT, _REGION,
+_ACCESS_KEY_ID, _SECRET_ACCESS_KEY: the bucket's own read-write credentials); the backend picks it up within 30 minutes.
+The file is licensed player data: never commit it (the repo is public).
 Without --links the links come from CORE.PLAYER_IDENTITIES (SOURCE_SYSTEM = 'FMDB').
 Connection: SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER, SNOWFLAKE_PRIVATE_KEY_PATH, SNOWFLAKE_ROLE, SNOWFLAKE_WAREHOUSE.
 """
@@ -21,7 +24,7 @@ import sys
 from datetime import date, datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from services.fmdb_eligibility import FmdbEligibility, _int, _json, summarise  # noqa: E402
+from services.fmdb_eligibility import BucketObject, FmdbEligibility, _int, _json, summarise  # noqa: E402
 
 from services.fmdb_eligibility import SNAPSHOT_FILE as OUT  # noqa: E402
 
@@ -43,6 +46,7 @@ def main(argv=None):
     ap.add_argument("--schema", required=True, help="FMDB raw schema in CAFC_DB, e.g. FMDB_RAW")
     ap.add_argument("--links", default="", help="dev links table (FMDB_ID, CAFC_PLAYER_ID); default PLAYER_IDENTITIES")
     ap.add_argument("--out", default=OUT)
+    ap.add_argument("--upload", action="store_true", help="upload to the FMDB_SNAPSHOT_BUCKET bucket")
     a = ap.parse_args(argv)
     reader = FmdbEligibility(schema=a.schema, links_table=a.links)  # validates the names
     cur = connect().cursor()
@@ -87,6 +91,10 @@ def main(argv=None):
             f.write(f"{cid}\t{ids}\t{json.dumps(records[cid], separators=(',', ':'), ensure_ascii=False)}\n")
     print(f"{len(records)} players ({sum(map(len, impect.values()))} IMPECT ids) -> {a.out} "
           f"({os.path.getsize(a.out) / 1e6:.1f} MB)")
+    if a.upload:
+        target = BucketObject()
+        target._client().upload_file(a.out, os.environ["FMDB_SNAPSHOT_BUCKET"], target.key)
+        print(f"uploaded to {os.environ['FMDB_SNAPSHOT_BUCKET']}/{target.key}")
 
 if __name__ == "__main__":
     main()

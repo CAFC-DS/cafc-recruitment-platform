@@ -15,9 +15,12 @@ NOT_APPLICABLE (born before its youth cut-off; the user's call, 18 Dec):
 
 Two sources. FMDB_SCHEMA names the FMDB raw schema in CAFC_DB and reads it live; FMDB_LINKS_TABLE (dev only) names a
 table of FMDB_ID / CAFC_PLAYER_ID links to read instead of CORE.PLAYER_IDENTITIES, which has no FMDB rows until the FMDB
-linker is applied. Without FMDB_SCHEMA the backend serves the static snapshot data/fmdb_eligibility.ndjson.gz (built by
-tools/build_fmdb_snapshot.py; FMDB_SNAPSHOT_FILE overrides the path, FMDB_SNAPSHOT=off turns it off). With neither,
-no pills and no queries.
+linker is applied. Without FMDB_SCHEMA the backend serves a static snapshot built by tools/build_fmdb_snapshot.py, from
+the private bucket named by FMDB_SNAPSHOT_BUCKET (with FMDB_SNAPSHOT_ENDPOINT, _REGION, _ACCESS_KEY_ID,
+_SECRET_ACCESS_KEY; object FMDB_SNAPSHOT_KEY, default fmdb_eligibility.ndjson.gz; checked for a new upload every 30
+minutes), or from the local file FMDB_SNAPSHOT_FILE (development; default data/fmdb_eligibility.ndjson.gz if present).
+The snapshot is licensed player data: it never goes in git (the repo is public). With none of these, no pills and no
+queries.
 """
 from __future__ import annotations
 
@@ -260,49 +263,105 @@ def _json(v):
 
 class FmdbSnapshot:
     """The static snapshot: one line per player. Each player's summary stays zlib-compressed in memory against a
-    dictionary drawn from the first records (they repeat the same labels), and is unpacked only when asked for."""
+    dictionary drawn from the first records (they repeat the same labels), and is unpacked only when asked for.
+    `source` is a local path, or a bucket reader with etag() and fetch() (a new upload replaces the copy in memory)."""
     DICT_RECORDS = 40
+    CHECK_SECONDS = 30 * 60
 
-    def __init__(self, path):
-        self.path = path
+    def __init__(self, source):
+        self.source = source
         self.meta = {}
         self._loaded = False
+        self._tag = None
+        self._next_check = 0.0
         self._lock = threading.Lock()
 
     def _load(self):
         with self._lock:
             if self._loaded:
                 return
-            rows, index = [], {"cafc": {}, "impect": {}}
-            with gzip.open(self.path, "rt", encoding="utf-8") as f:
-                meta = json.loads(f.readline())
-                first = [line for _, line in zip(range(self.DICT_RECORDS), f)]
-                zdict = "".join(line.split("\t", 2)[2] for line in first).encode()[-32768:]
-
-                def add(line):
-                    cid, impect, body = line.rstrip("\n").split("\t", 2)
-                    packer = zlib.compressobj(6, zdict=zdict)
-                    index["cafc"][int(cid)] = len(rows)
-                    for i in filter(None, impect.split(",")):
-                        index["impect"][int(i)] = len(rows)
-                    rows.append(packer.compress(body.encode()) + packer.flush())
-
-                for line in first:
-                    add(line)
-                for line in f:
-                    add(line)
-            self.meta, self._zdict, self._rows, self._index = meta, zdict, rows, index
+            try:
+                self._read()
+            except Exception as e:  # serve nothing rather than fail the page; retry at the next check
+                logger.error("FMDB snapshot: load failed: %s: %s", type(e).__name__, e)
+                self._rows, self._index, self._zdict = [], {}, b""
             self._loaded = True
-            logger.info("FMDB snapshot %s: %d players", meta.get("built_at"), len(rows))
+            self._next_check = time.monotonic() + self.CHECK_SECONDS
+
+    def _read(self):
+        if isinstance(self.source, str):
+            opened, tag = gzip.open(self.source, "rt", encoding="utf-8"), None
+        else:
+            tag = self.source.etag()
+            if tag is not None and tag == self._tag:
+                return
+            opened = gzip.open(self.source.fetch(), "rt", encoding="utf-8")
+        rows, index = [], {"cafc": {}, "impect": {}}
+        with opened as f:
+            meta = json.loads(f.readline())
+            first = [line for _, line in zip(range(self.DICT_RECORDS), f)]
+            zdict = "".join(line.split("\t", 2)[2] for line in first).encode()[-32768:]
+
+            def add(line):
+                cid, impect, body = line.rstrip("\n").split("\t", 2)
+                packer = zlib.compressobj(6, zdict=zdict)
+                index["cafc"][int(cid)] = len(rows)
+                for i in filter(None, impect.split(",")):
+                    index["impect"][int(i)] = len(rows)
+                rows.append(packer.compress(body.encode()) + packer.flush())
+
+            for line in first:
+                add(line)
+            for line in f:
+                add(line)
+        self.meta, self._zdict, self._rows, self._index, self._tag = meta, zdict, rows, index, tag
+        # print, because production only logs errors: this line confirms the read worked.
+        print(f"FMDB snapshot: loaded {meta.get('built_at')} ({len(rows)} players)", flush=True)
+
+    def _refresh(self):
+        with self._lock:
+            try:
+                self._read()
+            except Exception as e:  # keep the copy in memory
+                logger.error("FMDB snapshot: refresh failed: %s: %s", type(e).__name__, e)
 
     def get(self, key):
         if not self._loaded:
             self._load()
+        if not isinstance(self.source, str) and time.monotonic() >= self._next_check:
+            self._next_check = time.monotonic() + self.CHECK_SECONDS
+            threading.Thread(target=self._refresh, name="fmdb-snapshot-refresh", daemon=True).start()
         n = self._index.get(key[0], {}).get(key[1])
         if n is None:
             return None
         unpacker = zlib.decompressobj(zdict=self._zdict)
         return json.loads(unpacker.decompress(self._rows[n]) + unpacker.flush())
+
+
+class BucketObject:
+    """The snapshot object in a private S3-compatible bucket (a Railway bucket)."""
+
+    def __init__(self, env=os.environ):
+        self.env = env
+        self.key = env.get("FMDB_SNAPSHOT_KEY") or "fmdb_eligibility.ndjson.gz"
+
+    def _client(self):
+        import boto3
+        from botocore.config import Config
+        return boto3.client(
+            "s3", endpoint_url=self.env.get("FMDB_SNAPSHOT_ENDPOINT"), region_name=self.env.get("FMDB_SNAPSHOT_REGION"),
+            aws_access_key_id=self.env.get("FMDB_SNAPSHOT_ACCESS_KEY_ID"),
+            aws_secret_access_key=self.env.get("FMDB_SNAPSHOT_SECRET_ACCESS_KEY"),
+            config=Config(connect_timeout=5, read_timeout=60, retries={"max_attempts": 2}),
+        )
+
+    def etag(self):
+        return self._client().head_object(Bucket=self.env["FMDB_SNAPSHOT_BUCKET"], Key=self.key).get("ETag")
+
+    def fetch(self):
+        import io
+        body = self._client().get_object(Bucket=self.env["FMDB_SNAPSHOT_BUCKET"], Key=self.key)["Body"].read()
+        return io.BytesIO(body)
 
 
 class FmdbEligibility:
@@ -321,11 +380,18 @@ class FmdbEligibility:
                           f"SELECT CAFC_PLAYER_ID, SOURCE_PLAYER_ID AS FMDB_ID FROM {identities_table} "
                           "WHERE SOURCE_SYSTEM = 'FMDB'")
         self.identities = identities_table.upper()
+        source = None
         if snapshot_file is None:
-            snapshot_file = "" if os.getenv("FMDB_SNAPSHOT", "").lower() == "off" else (
-                os.getenv("FMDB_SNAPSHOT_FILE") or SNAPSHOT_FILE)
+            if os.getenv("FMDB_SNAPSHOT", "").lower() == "off":
+                snapshot_file = ""
+            elif os.getenv("FMDB_SNAPSHOT_BUCKET"):
+                source = BucketObject()
+            else:
+                snapshot_file = os.getenv("FMDB_SNAPSHOT_FILE") or SNAPSHOT_FILE
+        if source is None and snapshot_file and os.path.exists(snapshot_file):
+            source = snapshot_file
         # The live schema wins; the snapshot serves when there is none.
-        self.snapshot = FmdbSnapshot(snapshot_file) if not schema and snapshot_file and os.path.exists(snapshot_file) else None
+        self.snapshot = FmdbSnapshot(source) if not schema and source is not None else None
         if self.snapshot is not None and os.getenv("FMDB_SNAPSHOT_PRELOAD", "1") != "0":
             threading.Thread(target=self.snapshot._load, name="fmdb-snapshot", daemon=True).start()
         self._cache: dict[tuple, tuple[float, dict | None]] = {}

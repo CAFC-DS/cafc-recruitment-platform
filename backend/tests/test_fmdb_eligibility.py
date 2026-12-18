@@ -202,3 +202,42 @@ def test_live_schema_wins_over_the_snapshot(tmp_path):
     path = tmp_path / "snap.ndjson.gz"
     path.write_bytes(b"")
     assert FmdbEligibility(schema="FMDB_RAW", links_table="", snapshot_file=str(path)).snapshot is None
+
+
+def test_snapshot_from_a_bucket_reloads_only_on_a_new_upload(tmp_path):
+    import gzip, io
+    from services.fmdb_eligibility import FmdbSnapshot
+
+    def blob(points):
+        out = summarise(rec(status="PANEL", points=points, band=2), TODAY, detail=True)
+        return gzip.compress((json.dumps({"built_at": f"b{points}", "players": 1}) + "\n"
+                              + f"7\t70\t{json.dumps(out)}\n").encode())
+
+    class Bucket:
+        tag, data, fetches = "a", blob(12), 0
+
+        def etag(self):
+            return self.tag
+
+        def fetch(self):
+            Bucket.fetches += 1
+            return io.BytesIO(self.data)
+
+    bucket = Bucket()
+    snap = FmdbSnapshot(bucket)
+    assert snap.get(("impect", 70))["gbe"]["points"] == 12
+    snap._refresh()  # same upload: not fetched again
+    assert Bucket.fetches == 1
+    bucket.tag, bucket.data = "b", blob(14)
+    snap._refresh()
+    assert snap.get(("cafc", 7))["gbe"]["points"] == 14 and snap.meta["built_at"] == "b14"
+
+
+def test_snapshot_that_cannot_load_serves_nothing():
+    from services.fmdb_eligibility import FmdbSnapshot
+
+    class Broken:
+        def etag(self):
+            raise OSError("bucket down")
+
+    assert FmdbSnapshot(Broken()).get(("cafc", 7)) is None
