@@ -1048,6 +1048,8 @@ ALLOWED_RELEVANCE_OF_RELATIONSHIP = [
     "Historic (2+ Years)",
 ]
 
+PLAYER_INFORMATION_RECOMMENDATIONS = {"beyond us", "unavailable", "discuss urgently", "monitor", "no action"}
+
 ALLOWED_REFERENCE_RATING = [
     "Extremely Positive",
     "Positive",
@@ -18638,6 +18640,7 @@ def get_all_lists_with_details(
     intel_date_to: Optional[date] = None,
     intel_deal_types: Optional[str] = None,
     intel_reference_ratings: Optional[str] = None,
+    intel_player_recommendations: Optional[str] = None,
     intel_salary_min: Optional[Decimal] = None,
     intel_salary_max: Optional[Decimal] = None,
     intel_fee_min: Optional[Decimal] = None,
@@ -18663,6 +18666,12 @@ def get_all_lists_with_details(
     }
     if selected_reference_ratings - {rating.casefold() for rating in ALLOWED_REFERENCE_RATING}:
         raise HTTPException(status_code=422, detail="Invalid reference rating")
+    selected_player_recommendations = {
+        part.strip().casefold() for part in (intel_player_recommendations or "").split(",") if part.strip()
+    }
+    if selected_player_recommendations - PLAYER_INFORMATION_RECOMMENDATIONS:
+        raise HTTPException(status_code=422, detail="Invalid Player Information recommendation")
+    form_filters_active = bool(selected_reference_ratings or selected_player_recommendations)
     for label, low, high in (
         ("Intel date", intel_date_from, intel_date_to),
         ("Intel salary", intel_salary_min, intel_salary_max),
@@ -18926,7 +18935,7 @@ def get_all_lists_with_details(
                 all_cafc_ids.add(cafc_player_id)
                 cafc_id_to_key[cafc_player_id] = key
 
-        if intel_filter_active or selected_reference_ratings:
+        if intel_filter_active or form_filters_active:
             intel_cafc_ids = {row[18] for row in player_rows if row[18] is not None}
             if player_rows and (all_player_ids or intel_cafc_ids):
                 conditions = []
@@ -18959,37 +18968,44 @@ def get_all_lists_with_details(
                       AND COALESCE(LOWER(pi.DATA_SOURCE), 'external') = 'external'
                     WHERE ({" OR ".join(conditions)})
                 """
-                reference_matches = None
-                if selected_reference_ratings:
-                    # A reference is a player-level qualifier. A separate Club Intel
-                    # report or Agent Rec can still supply the financial criteria.
-                    rating_placeholders = ", ".join(["%s"] * len(selected_reference_ratings))
+                # Form-specific choices are independent player qualifiers.
+                # Deal, wage and fee criteria can still come from a linked Agent Rec.
+                form_match_sets = []
+                for selected, type_condition, value_expr in (
+                    (selected_reference_ratings, "LOWER(TRIM(pi.INTEL_TYPE)) = 'reference_form'",
+                     "LOWER(TRIM(pi.REFERENCE_RATING))"),
+                    (selected_player_recommendations,
+                     "COALESCE(NULLIF(LOWER(TRIM(pi.INTEL_TYPE)), ''), 'player_information') = 'player_information'",
+                     "LOWER(TRIM(pi.ACTION_REQUIRED))"),
+                ):
+                    if not selected:
+                        continue
+                    placeholders = ", ".join(["%s"] * len(selected))
                     date_conditions = []
-                    reference_params = [*params, *sorted(selected_reference_ratings)]
+                    form_params = [*params, *sorted(selected)]
                     for operator, bound in ((">=", intel_date_from), ("<=", intel_date_to)):
                         if bound is not None:
                             date_conditions.append(f"AND CAST(pi.DATE_OF_INFORMATION AS DATE) {operator} %s")
-                            reference_params.append(bound)
+                            form_params.append(bound)
                     cursor.execute(
                         f"""
                         SELECT DISTINCT pi.PLAYER_ID, LOWER(pi.DATA_SOURCE), r.CAFC_PLAYER_ID
                         {intel_reports_from}
-                          AND LOWER(TRIM(pi.INTEL_TYPE)) = 'reference_form'
-                          AND LOWER(TRIM(pi.REFERENCE_RATING)) IN ({rating_placeholders})
+                          AND {type_condition}
+                          AND {value_expr} IN ({placeholders})
                           {" ".join(date_conditions)}
                         """,
-                        reference_params,
+                        form_params,
                     )
                     for report_id, source, resolved_cafc_id in cursor.fetchall():
                         add_intel_match(report_id, source, resolved_cafc_id)
-                    reference_matches = external_matches, internal_matches
+                    form_match_sets.append((external_matches, internal_matches))
                     external_matches, internal_matches = set(), set()
 
-                # Rating, presence and date alone are already satisfied by a
-                # matching reference. Preserve the existing same-record rules
-                # for deal, salary, fee and their date when combining them.
+                # A matching form already satisfies intel presence and date.
+                # Keep the existing date and financial rules for other intel.
                 match_other_intel = intel_filter_active and (
-                    not selected_reference_ratings or selected_deal_types or any(
+                    not form_filters_active or selected_deal_types or any(
                         value is not None for value in (intel_salary_min, intel_salary_max, intel_fee_min, intel_fee_max)
                     )
                 )
@@ -19048,8 +19064,8 @@ def get_all_lists_with_details(
 
                 player_rows = [
                     row for row in player_rows
-                    if (
-                        reference_matches is None or row[2] in reference_matches[0] or row[18] in reference_matches[1]
+                    if all(
+                        row[2] in external or row[18] in canonical for external, canonical in form_match_sets
                     ) and (
                         not match_other_intel or row[2] in external_matches or row[18] in internal_matches
                     )

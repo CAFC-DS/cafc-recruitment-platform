@@ -4,6 +4,7 @@ export interface IntelListFilters {
   intelDateTo?: string;
   intelDealTypes?: string[];
   intelReferenceRatings?: string[];
+  intelPlayerRecommendations?: string[];
   intelSalaryMin?: string;
   intelSalaryMax?: string;
   intelFeeMin?: string;
@@ -16,6 +17,7 @@ export const EMPTY_INTEL_FILTERS = {
   intelDateTo: "",
   intelDealTypes: [] as string[],
   intelReferenceRatings: [] as string[],
+  intelPlayerRecommendations: [] as string[],
   intelSalaryMin: "",
   intelSalaryMax: "",
   intelFeeMin: "",
@@ -36,6 +38,7 @@ export function intelFilterCount(filters: IntelListFilters): number {
     filters.intelDateFrom || filters.intelDateTo,
     filters.intelDealTypes?.length,
     filters.intelReferenceRatings?.length,
+    filters.intelPlayerRecommendations?.length,
     filters.intelSalaryMin || filters.intelSalaryMax,
     filters.intelFeeMin || filters.intelFeeMax,
   ].filter(Boolean).length;
@@ -61,9 +64,9 @@ export function intelFilterError(filters: IntelListFilters): string | undefined 
 
 export function pickIntelFilters(filters: IntelListFilters): IntelListFilters {
   if (intelFilterError(filters)) return {};
-  const { intelOnly, intelDateFrom, intelDateTo, intelDealTypes, intelReferenceRatings,
+  const { intelOnly, intelDateFrom, intelDateTo, intelDealTypes, intelReferenceRatings, intelPlayerRecommendations,
     intelSalaryMin, intelSalaryMax, intelFeeMin, intelFeeMax } = filters;
-  return { intelOnly, intelDateFrom, intelDateTo, intelDealTypes, intelReferenceRatings,
+  return { intelOnly, intelDateFrom, intelDateTo, intelDealTypes, intelReferenceRatings, intelPlayerRecommendations,
     intelSalaryMin, intelSalaryMax, intelFeeMin, intelFeeMax };
 }
 
@@ -75,6 +78,7 @@ export function appendIntelFilters(params: URLSearchParams, filters: IntelListFi
     ["intel_date_to", valid.intelDateTo],
     ["intel_deal_types", valid.intelDealTypes?.join(",")],
     ["intel_reference_ratings", valid.intelReferenceRatings?.join(",")],
+    ["intel_player_recommendations", valid.intelPlayerRecommendations?.join(",")],
     ["intel_salary_min", valid.intelSalaryMin],
     ["intel_salary_max", valid.intelSalaryMax],
     ["intel_fee_min", valid.intelFeeMin],

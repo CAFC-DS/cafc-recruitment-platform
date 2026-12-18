@@ -3,6 +3,7 @@ import "./AdvancedFiltersDrawer.css";
 import IntelFilterFields from "./IntelFilterFields";
 import { EMPTY_INTEL_FILTERS, INTEL_DEAL_TYPES, intelFilterCount, intelFilterError, type IntelListFilters } from "../../utils/intelListFilters";
 import { ALL_STAGES } from "../../constants/stages";
+import { PLAYER_INFORMATION_RECOMMENDATIONS } from "../../constants/playerInformationRecommendations";
 import { REFERENCE_RATINGS } from "../../constants/referenceRatings";
 import React, { useEffect, useId, useState } from "react";
 import { ActiveFilterBadge, ClearFiltersButton } from "../FilterHeaderControls";
@@ -173,6 +174,12 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
     if (appliedFilters.intelReferenceRatings?.length) addChip(
       `Reference rating: ${REFERENCE_RATINGS.filter(rating => appliedFilters.intelReferenceRatings?.includes(rating)).join(", ")}`,
       () => appliedOnFilterChange({ intelReferenceRatings: [] })
+    );
+    if (appliedFilters.intelPlayerRecommendations?.length) addChip(
+      `Player Information recommendation: ${PLAYER_INFORMATION_RECOMMENDATIONS.filter(
+        option => appliedFilters.intelPlayerRecommendations?.includes(option.value)
+      ).map(option => option.label).join(", ")}`,
+      () => appliedOnFilterChange({ intelPlayerRecommendations: [] })
     );
     const formatGbp = (amount?: string) => amount ? `£${Number(amount).toLocaleString("en-GB")}` : "Any";
     if (appliedFilters.intelSalaryMin || appliedFilters.intelSalaryMax) addChip(

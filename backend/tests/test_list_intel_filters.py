@@ -39,6 +39,7 @@ def test_intel_ranges_overlap_inclusively():
 @pytest.mark.parametrize("filters", [
     {"intel_deal_types": "made_up"},
     {"intel_reference_ratings": "made_up"},
+    {"intel_player_recommendations": "Mixed"},
     {"intel_date_from": date(2026, 12, 17), "intel_date_to": date(2026, 12, 16)},
     {"intel_salary_min": 9000, "intel_salary_max": 8000},
     {"intel_fee_min": -1},
@@ -147,7 +148,7 @@ def test_agents_not_used_to_expand_list_permissions():
     assert exc.value.status_code == 403
 
 
-def test_reference_filter_http_uses_form_rating_date_and_linked_intel(monkeypatch):
+def test_form_filters_http_keep_form_types_dates_and_linked_intel_separate(monkeypatch):
     cursor = MagicMock()
     conn = MagicMock()
     conn.cursor.return_value = cursor
@@ -168,6 +169,13 @@ def test_reference_filter_http_uses_form_rating_date_and_linked_intel(monkeypatc
         (105, "external", "reference_form", "Positive", "2026-01-01"),
         (1105, "internal", "reference_form", "Negative", "2026-12-01"),
     ]
+    forms = [(*form, "monitor" if form[0] == 103 else None) for form in forms] + [
+        (101, "external", "player_information", None, "2026-12-01", " Discuss Urgently "),
+        (1102, "internal", None, None, "2026-12-01", "monitor"),
+        (104, "external", "player_information", None, "2026-12-01", "no action"),
+        (105, "external", "player_information", None, "2026-01-01", "monitor"),
+        (106, "external", "general_note", None, "2026-12-01", "monitor"),
+    ]
     queried_agent_filters = []
 
     def fetch():
@@ -176,12 +184,12 @@ def test_reference_filter_http_uses_form_rating_date_and_linked_intel(monkeypatc
             return lists
         if "ORDER BY pli.LIST_ID, pli.DISPLAY_ORDER" in query:
             return players
-        if "pi.REFERENCE_RATING" in query:
+        if "pi.REFERENCE_RATING" in query or "pi.ACTION_REQUIRED" in query:
             # Execute the actual predicates with SQLite's equivalent casts/bind markers.
             with sqlite3.connect(":memory:") as sqlite:
                 sqlite.execute("CREATE TABLE player_information (PLAYER_ID INTEGER, DATA_SOURCE TEXT, "
-                               "INTEL_TYPE TEXT, REFERENCE_RATING TEXT, DATE_OF_INFORMATION TEXT)")
-                sqlite.executemany("INSERT INTO player_information VALUES (?, ?, ?, ?, ?)", forms)
+                               "INTEL_TYPE TEXT, REFERENCE_RATING TEXT, DATE_OF_INFORMATION TEXT, ACTION_REQUIRED TEXT)")
+                sqlite.executemany("INSERT INTO player_information VALUES (?, ?, ?, ?, ?, ?)", forms)
                 sqlite.execute("CREATE TABLE core_player_id_resolutions "
                                "(SOURCE_SYSTEM TEXT, SOURCE_PLAYER_ID TEXT, CAFC_PLAYER_ID INTEGER)")
                 sqlite.execute("INSERT INTO core_player_id_resolutions VALUES ('IMPECT', '202', 1102)")
@@ -220,4 +228,13 @@ def test_reference_filter_http_uses_form_rating_date_and_linked_intel(monkeypatc
     assert not queried_agent_filters
     assert get_items({**criteria, "intel_deal_types": "loan", "intel_salary_min": 7000}) == [1]
     assert queried_agent_filters == [True]
+    dates = {key: val for key, val in criteria.items() if key != "intel_reference_ratings"}
+    assert get_items({**dates, "intel_player_recommendations": "monitor,No Action"}) == [2, 4]
+    assert get_items({**criteria, "intel_player_recommendations": "monitor"}) == [2]
+    assert get_items({
+        **criteria, "intel_player_recommendations": "discuss urgently",
+        "intel_deal_types": "loan", "intel_salary_min": 7000,
+    }) == [1]
+    assert queried_agent_filters == [True, True]
+
     assert client.get("/player-lists/all-with-details", params={"intel_reference_ratings": "Monitor"}).status_code == 422

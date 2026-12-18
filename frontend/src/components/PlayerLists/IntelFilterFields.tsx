@@ -1,6 +1,7 @@
 import React, { useId } from "react";
 import { Dropdown, Form } from "react-bootstrap";
 import { IntelListFilters, INTEL_DEAL_TYPES } from "../../utils/intelListFilters";
+import { PLAYER_INFORMATION_RECOMMENDATIONS } from "../../constants/playerInformationRecommendations";
 import { REFERENCE_RATINGS } from "../../constants/referenceRatings";
 
 type AmountKey = "intelSalaryMin" | "intelSalaryMax" | "intelFeeMin" | "intelFeeMax";
@@ -13,7 +14,7 @@ interface Props {
 export default function IntelFilterFields({ filters, onChange }: Props) {
   const id = useId();
   const multiSelect = (
-    key: "intelDealTypes" | "intelReferenceRatings",
+    key: "intelDealTypes" | "intelReferenceRatings" | "intelPlayerRecommendations",
     label: string,
     options: readonly { value: string; label: string }[],
   ) => {
@@ -80,6 +81,8 @@ export default function IntelFilterFields({ filters, onChange }: Props) {
         value: rating, label: rating,
       })))}
       <p className="filter-drawer__hint">Matches Reference Forms within the selected intel dates.</p>
+      {multiSelect("intelPlayerRecommendations", "Player Information recommendation", PLAYER_INFORMATION_RECOMMENDATIONS)}
+      <p className="filter-drawer__hint">Matches Player Information reports within the selected intel dates.</p>
       {multiSelect("intelDealTypes", "Deal type", INTEL_DEAL_TYPES)}
       {moneyRange("Salary (£ per week)", "intelSalaryMin", "intelSalaryMax")}
       {moneyRange("Transfer fee (£)", "intelFeeMin", "intelFeeMax")}

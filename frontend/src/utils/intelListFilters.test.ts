@@ -25,3 +25,12 @@ it("serializes multiple reference form ratings and omits an empty selection", ()
   appendIntelFilters(empty, { intelReferenceRatings: [] });
   expect(empty.has("intel_reference_ratings")).toBe(false);
 });
+
+it("serializes Player Information recommendations separately from reference ratings", () => {
+  const params = new URLSearchParams();
+  appendIntelFilters(params, { intelPlayerRecommendations: ["discuss urgently", "monitor"], intelReferenceRatings: ["Mixed"] });
+  expect(Object.fromEntries(params)).toEqual({
+    intel_reference_ratings: "Mixed",
+    intel_player_recommendations: "discuss urgently,monitor",
+  });
+});

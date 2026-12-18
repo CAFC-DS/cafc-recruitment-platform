@@ -5,6 +5,7 @@ import axiosInstance from "../axiosInstance";
 import { Player } from "../types/Player";
 import { useTheme } from "../contexts/ThemeContext";
 import { getReactSelectStyles } from "../utils/reactSelectTheme";
+import { PLAYER_INFORMATION_RECOMMENDATIONS } from "../constants/playerInformationRecommendations";
 import { REFERENCE_RATINGS } from "../constants/referenceRatings";
 
 type IntelType = "player_information" | "general_note" | "reference_form";
@@ -75,14 +76,6 @@ const IntelModal: React.FC<IntelModalProps> = ({
     { value: "loan", label: "Loan" },
     { value: "loan_with_option", label: "Loan with Option" },
     { value: "na", label: "N/A" },
-  ];
-
-  const recommendationOptions = [
-    { value: "beyond us", label: "Beyond Us" },
-    { value: "unavailable", label: "Unavailable" },
-    { value: "discuss urgently", label: "Discuss Urgently" },
-    { value: "monitor", label: "Monitor" },
-    { value: "no action", label: "No Action" },
   ];
 
   const relationshipToPlayerOptions = [
@@ -779,7 +772,7 @@ const IntelModal: React.FC<IntelModalProps> = ({
           onChange={handleInputChange}
           required
         >
-          {recommendationOptions.map((option) => (
+          {PLAYER_INFORMATION_RECOMMENDATIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>

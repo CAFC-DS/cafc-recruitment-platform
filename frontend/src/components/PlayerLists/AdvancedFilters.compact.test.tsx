@@ -174,3 +174,22 @@ test('Reference rating uses the form choices and applies a removable multi-selec
   fireEvent.click(screen.getByRole('button', { name: 'Remove filter Reference rating: Extremely Positive, Positive' }));
   expect(props.onFilterChange).toHaveBeenLastCalledWith({ intelReferenceRatings: [] });
 });
+
+test('Player Information recommendations are a separate removable multi-select', () => {
+  const { rerender } = render(<AdvancedFilters {...props} filters={{...filters, intelReferenceRatings: ['Positive']}} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Player Information recommendation' }));
+  for (const name of ['Beyond Us', 'Unavailable', 'Discuss Urgently', 'Monitor', 'No Action']) {
+    expect(screen.getByRole('checkbox', { name })).toBeInTheDocument();
+  }
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Discuss Urgently' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Monitor' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Player Information recommendation' }));
+  expect(props.onFilterChange).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  const applied = props.onFilterChange.mock.calls[0][0];
+  expect(applied).toMatchObject({ intelPlayerRecommendations: ['discuss urgently', 'monitor'], intelReferenceRatings: ['Positive'] });
+  rerender(<AdvancedFilters {...props} filters={applied} showFilters={false} />);
+  expect(screen.getByRole('button', { name: 'Filters (2)' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove filter Player Information recommendation: Discuss Urgently, Monitor' }));
+  expect(props.onFilterChange).toHaveBeenLastCalledWith({ intelPlayerRecommendations: [] });
+});
