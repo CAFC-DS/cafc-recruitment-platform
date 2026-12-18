@@ -1,8 +1,10 @@
 import { SlidersHorizontal, X } from "lucide-react";
 import "./AdvancedFiltersDrawer.css";
 import IntelFilterFields from "./IntelFilterFields";
-import { EMPTY_INTEL_FILTERS, INTEL_DEAL_TYPES, intelFilterCount, intelFilterError, type IntelListFilters } from "../../utils/intelListFilters";
+import { EMPTY_INTEL_FILTERS, INTEL_DEAL_TYPES, formatIntelDate, intelFilterCount, intelFilterError, type IntelListFilters } from "../../utils/intelListFilters";
 import { ALL_STAGES } from "../../constants/stages";
+import { PLAYER_INFORMATION_RECOMMENDATIONS } from "../../constants/playerInformationRecommendations";
+import { REFERENCE_RATINGS } from "../../constants/referenceRatings";
 import React, { useEffect, useId, useState } from "react";
 import { ActiveFilterBadge, ClearFiltersButton } from "../FilterHeaderControls";
 import { Card, Collapse, Button, Row, Col, Form, Dropdown, Offcanvas } from "react-bootstrap";
@@ -162,12 +164,22 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
     if (appliedFilters.addedFrom || appliedFilters.addedTo) addChip(`Added ${formatAdded(appliedFilters.addedFrom)}–${formatAdded(appliedFilters.addedTo)}`, () => appliedOnFilterChange({ addedFrom: "", addedTo: "" }));
     if (appliedFilters.intelOnly) addChip("Has intel", () => appliedOnFilterChange({ intelOnly: false }));
     if (appliedFilters.intelDateFrom || appliedFilters.intelDateTo) addChip(
-      `Intel date: ${formatAdded(appliedFilters.intelDateFrom)}–${formatAdded(appliedFilters.intelDateTo)}`,
+      `Intel date: ${formatIntelDate(appliedFilters.intelDateFrom) || "Any"}–${formatIntelDate(appliedFilters.intelDateTo) || "Any"}`,
       () => appliedOnFilterChange({ intelDateFrom: "", intelDateTo: "" })
     );
     if (appliedFilters.intelDealTypes?.length) addChip(
       `Intel deal: ${INTEL_DEAL_TYPES.filter(deal => appliedFilters.intelDealTypes?.includes(deal.value)).map(deal => deal.label).join(", ")}`,
       () => appliedOnFilterChange({ intelDealTypes: [] })
+    );
+    if (appliedFilters.intelReferenceRatings?.length) addChip(
+      `Reference rating: ${REFERENCE_RATINGS.filter(rating => appliedFilters.intelReferenceRatings?.includes(rating)).join(", ")}`,
+      () => appliedOnFilterChange({ intelReferenceRatings: [] })
+    );
+    if (appliedFilters.intelPlayerRecommendations?.length) addChip(
+      `Player Information recommendation: ${PLAYER_INFORMATION_RECOMMENDATIONS.filter(
+        option => appliedFilters.intelPlayerRecommendations?.includes(option.value)
+      ).map(option => option.label).join(", ")}`,
+      () => appliedOnFilterChange({ intelPlayerRecommendations: [] })
     );
     const formatGbp = (amount?: string) => amount ? `£${Number(amount).toLocaleString("en-GB")}` : "Any";
     if (appliedFilters.intelSalaryMin || appliedFilters.intelSalaryMax) addChip(

@@ -1,11 +1,13 @@
 """Intel/date/deal/salary/fee filters use one report and stable player IDs."""
 import asyncio
+import sqlite3
 from datetime import date, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 import pytest
 
 import main
@@ -36,6 +38,8 @@ def test_intel_ranges_overlap_inclusively():
 
 @pytest.mark.parametrize("filters", [
     {"intel_deal_types": "made_up"},
+    {"intel_reference_ratings": "made_up"},
+    {"intel_player_recommendations": "Mixed"},
     {"intel_date_from": date(2026, 12, 17), "intel_date_to": date(2026, 12, 16)},
     {"intel_salary_min": 9000, "intel_salary_max": 8000},
     {"intel_fee_min": -1},
@@ -142,3 +146,95 @@ def test_agents_not_used_to_expand_list_permissions():
             current_user=SimpleNamespace(role=main.ROLE_SCOUT), intel_only=True
         ))
     assert exc.value.status_code == 403
+
+
+def test_form_filters_http_keep_form_types_dates_and_linked_intel_separate(monkeypatch):
+    cursor = MagicMock()
+    conn = MagicMock()
+    conn.cursor.return_value = cursor
+    now = datetime(2026, 12, 1)
+    lists = [(1, "List", None, 1, now, now, "admin", None, None)]
+    players = [(1, item, ext, internal, 0, None, 1, now, "Stage 1", "Player",
+                None, None, "RB", "Club", 24, "admin", "external", ext, canonical)
+               for item, ext, internal, canonical in [
+                   (1, 101, None, 1101), (2, None, 1102, 1102),
+                   (3, 103, None, 1103), (4, 104, None, 1104),
+                   (5, 105, None, 1105), (6, 106, None, 1106),
+               ]]
+    forms = [
+        (101, "external", "reference_form", " Positive ", "2026-12-01"),
+        (202, "external", "reference_form", "Extremely Positive", "2026-12-01"),
+        (103, "external", "reference_form", "Negative", "2026-12-01"),
+        (104, "external", "player_information", "Positive", "2026-12-01"),
+        (105, "external", "reference_form", "Positive", "2026-01-01"),
+        (1105, "internal", "reference_form", "Negative", "2026-12-01"),
+    ]
+    forms = [(*form, "monitor" if form[0] == 103 else None) for form in forms] + [
+        (101, "external", "player_information", None, "2026-12-01", " Discuss Urgently "),
+        (1102, "internal", None, None, "2026-12-01", "monitor"),
+        (104, "external", "player_information", None, "2026-12-01", "no action"),
+        (105, "external", "player_information", None, "2026-01-01", "monitor"),
+        (106, "external", "general_note", None, "2026-12-01", "monitor"),
+    ]
+    queried_agent_filters = []
+
+    def fetch():
+        query, *args = cursor.execute.call_args.args
+        if "pl.LIST_CATEGORY" in query:
+            return lists
+        if "ORDER BY pli.LIST_ID, pli.DISPLAY_ORDER" in query:
+            return players
+        if "pi.REFERENCE_RATING" in query or "pi.ACTION_REQUIRED" in query:
+            # Execute the actual predicates with SQLite's equivalent casts/bind markers.
+            with sqlite3.connect(":memory:") as sqlite:
+                sqlite.execute("CREATE TABLE player_information (PLAYER_ID INTEGER, DATA_SOURCE TEXT, "
+                               "INTEL_TYPE TEXT, REFERENCE_RATING TEXT, DATE_OF_INFORMATION TEXT, ACTION_REQUIRED TEXT)")
+                sqlite.executemany("INSERT INTO player_information VALUES (?, ?, ?, ?, ?, ?)", forms)
+                sqlite.execute("CREATE TABLE core_player_id_resolutions "
+                               "(SOURCE_SYSTEM TEXT, SOURCE_PLAYER_ID TEXT, CAFC_PLAYER_ID INTEGER)")
+                sqlite.execute("INSERT INTO core_player_id_resolutions VALUES ('IMPECT', '202', 1102)")
+                return sqlite.execute(
+                    query.replace("pi.PLAYER_ID::varchar", "CAST(pi.PLAYER_ID AS TEXT)")
+                    .replace("CAST(pi.DATE_OF_INFORMATION AS DATE)", "date(pi.DATE_OF_INFORMATION)")
+                    .replace("%s", "?"),
+                    [param.isoformat() if isinstance(param, date) else param for param in args[0]],
+                ).fetchall()
+        if "FROM player_recommendations pr" in query and "COALESCE(TRY_TO_DATE(pr.DATE" in query:
+            queried_agent_filters.append(True)
+            return [
+                (101, "external", None, now.date(), "Loan", None, "GBP", 0, 0, 0,
+                 "GBP", 7000, 8000, None, None, None, None, None),
+                (106, "external", None, now.date(), "Loan", None, "GBP", 0, 0, 0,
+                 "GBP", 7000, 8000, None, None, None, None, None),
+            ]
+        return []
+
+    cursor.fetchall.side_effect = fetch
+    monkeypatch.setattr(main, "core_table", lambda table: table)
+    monkeypatch.setattr(main, "get_snowflake_connection", lambda: conn)
+    monkeypatch.setattr(main, "ensure_player_lists_category_column", lambda cursor: None)
+    monkeypatch.setitem(main.app.dependency_overrides, main.get_current_user,
+                        lambda: SimpleNamespace(role=main.ROLE_ADMIN))
+    client = TestClient(main.app)
+    criteria = {"intel_reference_ratings": "Positive,Extremely Positive", "intel_date_from": "2026-12-01",
+                "intel_date_to": "2026-12-01"}
+
+    def get_items(params):
+        response = client.get("/player-lists/all-with-details", params=params)
+        assert response.status_code == 200, response.text
+        return [player["item_id"] for player in response.json()["lists"][0]["players"]]
+
+    assert get_items(criteria) == [1, 2]
+    assert not queried_agent_filters
+    assert get_items({**criteria, "intel_deal_types": "loan", "intel_salary_min": 7000}) == [1]
+    assert queried_agent_filters == [True]
+    dates = {key: val for key, val in criteria.items() if key != "intel_reference_ratings"}
+    assert get_items({**dates, "intel_player_recommendations": "monitor,No Action"}) == [2, 4]
+    assert get_items({**criteria, "intel_player_recommendations": "monitor"}) == [2]
+    assert get_items({
+        **criteria, "intel_player_recommendations": "discuss urgently",
+        "intel_deal_types": "loan", "intel_salary_min": 7000,
+    }) == [1]
+    assert queried_agent_filters == [True, True]
+
+    assert client.get("/player-lists/all-with-details", params={"intel_reference_ratings": "Monitor"}).status_code == 422

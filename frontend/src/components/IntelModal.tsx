@@ -5,6 +5,8 @@ import axiosInstance from "../axiosInstance";
 import { Player } from "../types/Player";
 import { useTheme } from "../contexts/ThemeContext";
 import { getReactSelectStyles } from "../utils/reactSelectTheme";
+import { PLAYER_INFORMATION_RECOMMENDATIONS } from "../constants/playerInformationRecommendations";
+import { REFERENCE_RATINGS } from "../constants/referenceRatings";
 
 type IntelType = "player_information" | "general_note" | "reference_form";
 
@@ -76,14 +78,6 @@ const IntelModal: React.FC<IntelModalProps> = ({
     { value: "na", label: "N/A" },
   ];
 
-  const recommendationOptions = [
-    { value: "beyond us", label: "Beyond Us" },
-    { value: "unavailable", label: "Unavailable" },
-    { value: "discuss urgently", label: "Discuss Urgently" },
-    { value: "monitor", label: "Monitor" },
-    { value: "no action", label: "No Action" },
-  ];
-
   const relationshipToPlayerOptions = [
     { value: "Managed/Coached", label: "Managed/Coached" },
     { value: "Worked With", label: "Worked With" },
@@ -104,14 +98,6 @@ const IntelModal: React.FC<IntelModalProps> = ({
     { value: "Current", label: "Current" },
     { value: "Recent (Within 2 Years)", label: "Recent (Within 2 Years)" },
     { value: "Historic (2+ Years)", label: "Historic (2+ Years)" },
-  ];
-
-  const referenceRatingOptions = [
-    { value: "Extremely Positive", label: "Extremely Positive" },
-    { value: "Positive", label: "Positive" },
-    { value: "Mixed", label: "Mixed" },
-    { value: "Negative", label: "Negative" },
-    { value: "Extremely Negative", label: "Extremely Negative" },
   ];
 
   const effectiveIntelType: IntelType | null = editMode
@@ -786,7 +772,7 @@ const IntelModal: React.FC<IntelModalProps> = ({
           onChange={handleInputChange}
           required
         >
-          {recommendationOptions.map((option) => (
+          {PLAYER_INFORMATION_RECOMMENDATIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
@@ -968,9 +954,9 @@ const IntelModal: React.FC<IntelModalProps> = ({
             required
           >
             <option value="">Select rating...</option>
-            {referenceRatingOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
+            {REFERENCE_RATINGS.map((rating) => (
+              <option key={rating} value={rating}>
+                {rating}
               </option>
             ))}
           </Form.Select>

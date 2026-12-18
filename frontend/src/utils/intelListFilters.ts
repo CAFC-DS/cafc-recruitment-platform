@@ -3,6 +3,8 @@ export interface IntelListFilters {
   intelDateFrom?: string;
   intelDateTo?: string;
   intelDealTypes?: string[];
+  intelReferenceRatings?: string[];
+  intelPlayerRecommendations?: string[];
   intelSalaryMin?: string;
   intelSalaryMax?: string;
   intelFeeMin?: string;
@@ -14,6 +16,8 @@ export const EMPTY_INTEL_FILTERS = {
   intelDateFrom: "",
   intelDateTo: "",
   intelDealTypes: [] as string[],
+  intelReferenceRatings: [] as string[],
+  intelPlayerRecommendations: [] as string[],
   intelSalaryMin: "",
   intelSalaryMax: "",
   intelFeeMin: "",
@@ -33,14 +37,32 @@ export function intelFilterCount(filters: IntelListFilters): number {
     filters.intelOnly,
     filters.intelDateFrom || filters.intelDateTo,
     filters.intelDealTypes?.length,
+    filters.intelReferenceRatings?.length,
+    filters.intelPlayerRecommendations?.length,
     filters.intelSalaryMin || filters.intelSalaryMax,
     filters.intelFeeMin || filters.intelFeeMax,
   ].filter(Boolean).length;
 }
 
+// Existing saved filters and the API use ISO. The drawer always shows day first.
+export function formatIntelDate(value = ""): string {
+  return value.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1");
+}
+
+export function parseIntelDate(value = ""): string | undefined {
+  const iso = value.trim().replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, "$3-$2-$1");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso.startsWith("0000")) return undefined;
+  const date = new Date(`${iso}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : undefined;
+}
+
 export function intelFilterError(filters: IntelListFilters): string | undefined {
   const { intelDateFrom, intelDateTo } = filters;
-  if (intelDateFrom && intelDateTo && intelDateFrom > intelDateTo) {
+  const from = parseIntelDate(intelDateFrom);
+  const to = parseIntelDate(intelDateTo);
+  if (intelDateFrom?.trim() && !from) return "Intel date: Enter a valid From date as DD/MM/YYYY.";
+  if (intelDateTo?.trim() && !to) return "Intel date: Enter a valid To date as DD/MM/YYYY.";
+  if (from && to && from > to) {
     return "Intel date: From must be on or before To.";
   }
   for (const [min, max, label] of [
@@ -58,10 +80,13 @@ export function intelFilterError(filters: IntelListFilters): string | undefined 
 
 export function pickIntelFilters(filters: IntelListFilters): IntelListFilters {
   if (intelFilterError(filters)) return {};
-  const { intelOnly, intelDateFrom, intelDateTo, intelDealTypes, intelSalaryMin,
-    intelSalaryMax, intelFeeMin, intelFeeMax } = filters;
-  return { intelOnly, intelDateFrom, intelDateTo, intelDealTypes, intelSalaryMin,
-    intelSalaryMax, intelFeeMin, intelFeeMax };
+  const { intelOnly, intelDateFrom, intelDateTo, intelDealTypes, intelReferenceRatings, intelPlayerRecommendations,
+    intelSalaryMin, intelSalaryMax, intelFeeMin, intelFeeMax } = filters;
+  return {
+    intelOnly, intelDateFrom: parseIntelDate(intelDateFrom), intelDateTo: parseIntelDate(intelDateTo),
+    intelDealTypes, intelReferenceRatings, intelPlayerRecommendations,
+    intelSalaryMin, intelSalaryMax, intelFeeMin, intelFeeMax,
+  };
 }
 
 export function appendIntelFilters(params: URLSearchParams, filters: IntelListFilters): void {
@@ -71,6 +96,8 @@ export function appendIntelFilters(params: URLSearchParams, filters: IntelListFi
     ["intel_date_from", valid.intelDateFrom],
     ["intel_date_to", valid.intelDateTo],
     ["intel_deal_types", valid.intelDealTypes?.join(",")],
+    ["intel_reference_ratings", valid.intelReferenceRatings?.join(",")],
+    ["intel_player_recommendations", valid.intelPlayerRecommendations?.join(",")],
     ["intel_salary_min", valid.intelSalaryMin],
     ["intel_salary_max", valid.intelSalaryMax],
     ["intel_fee_min", valid.intelFeeMin],
