@@ -9,12 +9,14 @@ body.theme-dark .gbe { --gbe-s1: #338ced; --gbe-s2: #e76624; --gbe-s3: #00a888; 
 .gbe-summary > div:first-child { padding-inline-start: 0; }
 .gbe-summary span { font: 600 .78rem var(--font-body); text-transform: uppercase; letter-spacing: .07em; }
 .gbe-summary strong { font: 700 1.65rem var(--font-mono); }
+.gbe-summary strong.gbe-word { font-family: var(--font-display); }
 .gbe-summary strong small { font-size: .85rem; }
 .gbe-chart { margin: 1.25rem 0 1.5rem; }
 .gbe-chart h3, .gbe-sections h3 { margin: 0 0 .25rem; font: 700 1.2rem var(--font-display); }
 .gbe-plot { position: relative; margin: 1.6rem 0 .35rem; }
-.gbe-track { position: relative; display: flex; gap: 2px; height: 28px; background: color-mix(in srgb, var(--color-border, #ccc) 45%, transparent); border-radius: 4px; }
-.gbe-seg { height: 100%; background: var(--seg); outline: none; cursor: default; }
+.gbe-track { position: relative; display: flex; height: 28px; background: color-mix(in srgb, var(--color-border, #ccc) 45%, transparent); border-radius: 4px; }
+/* 2px surface gap between segments, inside each segment's width so the bar stays true to the 0–60 scale. */
+.gbe-seg { height: 100%; box-sizing: border-box; background: var(--seg) padding-box; border-right: 2px solid var(--color-background, var(--gbe-surface)); outline: none; cursor: default; }
 .gbe-seg:first-child { border-radius: 4px 0 0 4px; }
 .gbe-seg:last-child { border-radius: 0 4px 4px 0; }
 .gbe-seg:only-child { border-radius: 4px; }

@@ -19315,7 +19315,10 @@ def get_all_lists_with_details(
         eligibility_lookup = {}
         if fmdb_eligibility.enabled:
             try:
-                eligibility_lookup = fmdb_eligibility.for_players(cursor, {row[3] for row in player_rows})
+                eligibility_lookup = fmdb_eligibility.for_players(
+                    cursor,
+                    {fmdb_eligibility.row_key(row[3], row[2] if row[16] == "external" else None) for row in player_rows},
+                )
             except Exception as eligibility_error:
                 logging.warning(f"Could not enrich lists with GBE/ESC eligibility: {eligibility_error}")
 
@@ -19445,7 +19448,8 @@ def get_all_lists_with_details(
                 "intel_reports_count": intel_reports_count,
                 "club_move": get_club_move(row[17], category),
                 "data_score": data_score,
-                "eligibility": eligibility_lookup.get(cafc_player_id),
+                "eligibility": eligibility_lookup.get(
+                    fmdb_eligibility.row_key(cafc_player_id, player_id if data_source == "external" else None)),
                 "recent_squad_change": squad_change_lookup.get((player_id, cafc_player_id))
                 or squad_change_name_lookup.get(str(row[9] or "").strip().casefold()),
             }

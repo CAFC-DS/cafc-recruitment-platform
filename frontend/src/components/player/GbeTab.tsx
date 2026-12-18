@@ -101,8 +101,8 @@ function GbeView({ playerId }: { playerId: string }) {
         <>
           <div className="gbe-summary">
             <div><span>Total points</span><strong>{pts(b.total)}<small> / {b.max}</small></strong><small>{b.pass_mark} to pass</small></div>
-            <div><span>FMDB verdict</span><strong>{gbe.fmdb_label}</strong><small>{gbe.disagrees ? `Our rules give ${gbe.label}` : "Agrees with the pill"}</small></div>
-            <div><span>FMDB accuracy</span><strong>{b.accuracy ? b.accuracy.split(" ")[0] : "–"}</strong><small>{b.accuracy?.split(" ").slice(1).join(" ") || "How complete FMDB's data is"}</small></div>
+            <div><span>FMDB verdict</span><strong className="gbe-word">{gbe.fmdb_label}</strong><small>{gbe.disagrees ? `Our rules give ${gbe.label}` : "Agrees with the pill"}</small></div>
+            <div><span>FMDB accuracy</span><strong className="gbe-word">{b.accuracy ? b.accuracy.split(" ")[0] : "–"}</strong><small>{b.accuracy?.split(" ").slice(1).join(" ") || "How complete FMDB's data is"}</small></div>
           </div>
           {b.total != null && b.sections.length > 0 && <PointsBar sections={b.sections} total={b.total} max={b.max} passMark={b.pass_mark} />}
           <h3 className="gbe-sections-title">Breakdown</h3>

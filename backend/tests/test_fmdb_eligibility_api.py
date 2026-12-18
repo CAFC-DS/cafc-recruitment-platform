@@ -11,6 +11,7 @@ from fastapi import HTTPException
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import main
+from services.fmdb_eligibility import FmdbEligibility
 
 PILLS = {"fmdb_id": "1", "gbe": {"key": "pass", "label": "GBE Pass"}, "esc": None}
 ADMIN = SimpleNamespace(id=1, role=main.ROLE_ADMIN)
@@ -21,6 +22,8 @@ def _lists(lookup):
     players = [
         (1, 11, 70, 7, 0, None, 1, datetime(2026, 1, 1), "Stage 1", "Linked", "L", "Player", "CB", "Club", 25, "u", "external", 70),
         (1, 12, 80, 8, 1, None, 1, datetime(2026, 1, 1), "Stage 1", "Unlinked", "U", "Player", "CB", "Club", 25, "u", "external", 80),
+        # External rows on the live lists often carry only the IMPECT id.
+        (1, 13, 90, None, 2, None, 1, datetime(2026, 1, 1), "Stage 1", "ImpectOnly", "I", "Player", "CB", "Club", 25, "u", "external", 90),
     ]
     cursor = MagicMock()
     cursor.description = []
@@ -43,7 +46,7 @@ def _lists(lookup):
         min_reports=None, max_reports=None, stages=None, archived_reasons=None, initial_reasons=None,
         recency_months=None, include_archived=False, include_flags=False, category="first_team",
     )
-    reader = MagicMock(enabled=True)
+    reader = MagicMock(enabled=True, row_key=FmdbEligibility.row_key)
     reader.for_players.side_effect = lookup
     with patch.object(main, "get_snowflake_connection", return_value=connection), \
          patch.object(main, "ensure_player_lists_category_column"), \
@@ -54,17 +57,18 @@ def _lists(lookup):
 
 
 def test_list_rows_carry_pills_from_one_batched_lookup():
-    reader, rows = _lists(lambda _cursor, ids: {7: PILLS} if 7 in ids else {})
-    assert rows == {"Linked": PILLS, "Unlinked": None}
+    other = {**PILLS, "fmdb_id": "2"}
+    reader, rows = _lists(lambda _cursor, keys: {k: v for k, v in {("cafc", 7): PILLS, ("impect", 90): other}.items() if k in keys})
+    assert rows == {"Linked": PILLS, "Unlinked": None, "ImpectOnly": other}
     reader.for_players.assert_called_once()
-    assert set(reader.for_players.call_args[0][1]) == {7, 8}
+    assert set(reader.for_players.call_args[0][1]) == {("cafc", 7), ("cafc", 8), ("impect", 90)}
 
 
 def test_list_still_loads_when_fmdb_fails():
     def boom(*_):
         raise RuntimeError("FMDB tables missing")
     _, rows = _lists(boom)
-    assert rows == {"Linked": None, "Unlinked": None}
+    assert rows == {"Linked": None, "Unlinked": None, "ImpectOnly": None}
 
 
 def _profile(reader, player=(70, 7, "Name")):

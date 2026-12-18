@@ -158,11 +158,20 @@ def test_reader_batches_one_query_and_caches():
     reader = FmdbEligibility(schema="FMDB_RAW_DEV", links_table="CAFC_DB.DEV.LINKS")
     r = rec(status="PASS", points=20, band=1)
     cursor = MagicMock()
-    cursor.fetchall.return_value = [(7, "99", "Player", json.dumps(r["gbe"]), json.dumps(r["esc"]), "Italy", None,
-                                     "1", "Serie A", "2004-02-04")]
-    first = reader.for_players(cursor, [7, 8, None])
-    assert set(first) == {7} and first[7]["gbe"]["key"] == "pass" and first[7]["fmdb_id"] == "99"
+    cursor.fetchall.return_value = [("impect", 90, "99", "Player", json.dumps(r["gbe"]), json.dumps(r["esc"]), "Italy",
+                                     None, "1", "Serie A", "2004-02-04")]
+    keys = [reader.row_key(None, 90), reader.row_key(8, 80), reader.row_key(None, None)]
+    first = reader.for_players(cursor, keys)
+    assert set(first) == {("impect", 90)} and first[("impect", 90)]["gbe"]["key"] == "pass"
     sql, params = cursor.execute.call_args[0]
-    assert "CAFC_DB.FMDB_RAW_DEV.PLAYERS" in sql and "CAFC_DB.DEV.LINKS" in sql and json.loads(params[0]) == [7, 8]
-    assert reader.for_players(cursor, [7, 8]) == first
-    assert cursor.execute.call_count == 1  # both ids cached, the unlinked one too
+    assert "CAFC_DB.FMDB_RAW_DEV.PLAYERS" in sql and "CAFC_DB.DEV.LINKS" in sql
+    assert "CAFC_DB.CORE.PLAYER_IDENTITIES" in sql and "SOURCE_SYSTEM = 'IMPECT'" in sql
+    assert json.loads(params[0]) == [["cafc", 8], ["impect", 90]]
+    assert reader.for_players(cursor, keys) == first
+    assert cursor.execute.call_count == 1  # both keys cached, the unlinked one too
+
+
+def test_row_key_prefers_the_cafc_id():
+    assert FmdbEligibility.row_key(7, 70) == ("cafc", 7)
+    assert FmdbEligibility.row_key(None, 70) == ("impect", 70)
+    assert FmdbEligibility.row_key(None, None) is None

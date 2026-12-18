@@ -253,7 +253,7 @@ def _json(v):
 
 
 class FmdbEligibility:
-    """Reads FMDB records for CAFC player ids, one query per request, with a short cache for list pages."""
+    """Reads FMDB records for CAFC players (or their IMPECT ids), one query per request, with a short cache for list pages."""
     TTL_SECONDS = 30 * 60
 
     def __init__(self, schema=None, links_table=None, identities_table="CAFC_DB.CORE.PLAYER_IDENTITIES"):
@@ -266,63 +266,85 @@ class FmdbEligibility:
         self.links_sql = (f"SELECT CAFC_PLAYER_ID, FMDB_ID FROM {links}" if links else
                           f"SELECT CAFC_PLAYER_ID, SOURCE_PLAYER_ID AS FMDB_ID FROM {identities_table} "
                           "WHERE SOURCE_SYSTEM = 'FMDB'")
-        self._cache: dict[int, tuple[float, dict | None]] = {}
+        self.identities = identities_table.upper()
+        self._cache: dict[tuple, tuple[float, dict | None]] = {}
         self._lock = threading.Lock()
 
     @property
     def enabled(self):
         return self.players is not None
 
-    def _query(self, cursor, ids, detail):
+    def _query(self, cursor, keys, detail):
+        """keys: ("cafc", CAFC_PLAYER_ID) or ("impect", IMPECT id), as list rows hold one or the other. An IMPECT id
+        counts only when it resolves to exactly one CAFC player."""
         gbe = "p.RECORD:gbe" if detail else (
             "OBJECT_INSERT(OBJECT_DELETE(p.RECORD:gbe, 'detail'), 'detail', "
             "OBJECT_CONSTRUCT('status', p.RECORD:gbe:detail:status))")
         cursor.execute(
             f"""
-            WITH l AS (
+            WITH want AS (
+                SELECT VALUE[0]::VARCHAR AS K, VALUE[1]::NUMBER AS I FROM TABLE(FLATTEN(INPUT => PARSE_JSON(%s)))
+            ), ids AS (
+                SELECT K, I, I AS CAFC_PLAYER_ID FROM want WHERE K = 'cafc'
+                UNION ALL
+                SELECT w.K, w.I, MIN(r.CAFC_PLAYER_ID) FROM want w
+                JOIN {self.identities} r ON r.SOURCE_SYSTEM = 'IMPECT' AND r.SOURCE_PLAYER_ID = TO_VARCHAR(w.I)
+                WHERE w.K = 'impect' GROUP BY w.K, w.I HAVING COUNT(DISTINCT r.CAFC_PLAYER_ID) = 1
+            ), l AS (
                 SELECT CAFC_PLAYER_ID, FMDB_ID FROM ({self.links_sql})
-                WHERE CAFC_PLAYER_ID IN (SELECT VALUE::NUMBER FROM TABLE(FLATTEN(INPUT => PARSE_JSON(%s))))
+                WHERE CAFC_PLAYER_ID IN (SELECT CAFC_PLAYER_ID FROM ids)
                 QUALIFY COUNT(*) OVER (PARTITION BY CAFC_PLAYER_ID) = 1
+            ), latest AS (
+                SELECT p.* FROM {self.players} p WHERE p.FMDB_ID IN (SELECT FMDB_ID FROM l)
+                QUALIFY ROW_NUMBER() OVER (PARTITION BY p.FMDB_ID ORDER BY p.LOADED_AT DESC) = 1
             )
-            SELECT l.CAFC_PLAYER_ID, p.FMDB_ID, COALESCE(p.RECORD:commonName, p.RECORD:name)::VARCHAR, {gbe},
+            SELECT ids.K, ids.I, p.FMDB_ID, COALESCE(p.RECORD:commonName, p.RECORD:name)::VARCHAR, {gbe},
                    p.RECORD:esc, p.RECORD:country:name::VARCHAR, p.RECORD:secondCountry:name::VARCHAR,
                    p.RECORD:clubsCompetitionGBEBand, p.RECORD:clubCompetition:name::VARCHAR,
                    p.RECORD:dateOfBirth::VARCHAR
-            FROM l JOIN {self.players} p ON p.FMDB_ID = l.FMDB_ID
-            QUALIFY ROW_NUMBER() OVER (PARTITION BY p.FMDB_ID ORDER BY p.LOADED_AT DESC) = 1
+            FROM ids JOIN l ON l.CAFC_PLAYER_ID = ids.CAFC_PLAYER_ID JOIN latest p ON p.FMDB_ID = l.FMDB_ID
             """,
-            (json.dumps(sorted(ids)),),
+            (json.dumps(sorted([k, int(i)] for k, i in keys)),),
         )
         out = {}
-        for cid, fid, name, gbe_v, esc_v, country, second, band, comp, dob in cursor.fetchall():
+        for kind, key_id, fid, name, gbe_v, esc_v, country, second, band, comp, dob in cursor.fetchall():
             rec = {"fmdb_id": str(fid), "name": name, "gbe": _json(gbe_v), "esc": _json(esc_v), "country": country,
                    "second_country": second, "band": _int(_json(band)) if band is not None else None,
                    "competition": comp, "dob": dob}
-            out[int(cid)] = summarise(rec, detail=detail)
+            out[(kind, int(key_id))] = summarise(rec, detail=detail)
         return out
 
     def for_player(self, cursor, cafc_id):
         """The pills and GBE breakdown for one CAFC player, or None when FMDB has no linked record."""
         if not self.enabled or cafc_id is None:
             return None
-        return self._query(cursor, [int(cafc_id)], detail=True).get(int(cafc_id))
+        return self._query(cursor, [("cafc", int(cafc_id))], detail=True).get(("cafc", int(cafc_id)))
 
-    def for_players(self, cursor, cafc_ids):
-        """{cafc_id: pills} for list rows; players with no linked FMDB record are left out."""
+    @staticmethod
+    def row_key(cafc_id, impect_id):
+        """A list row's lookup key: its CAFC id, else its IMPECT id (external rows often carry only that)."""
+        if cafc_id is not None:
+            return ("cafc", int(cafc_id))
+        if impect_id is not None:
+            return ("impect", int(impect_id))
+        return None
+
+    def for_players(self, cursor, keys):
+        """{row_key: pills} for list rows; rows with no linked FMDB record are left out."""
         if not self.enabled:
             return {}
-        ids = {int(i) for i in cafc_ids if i is not None}
+        keys = {k for k in keys if k is not None}
         now = time.monotonic()
         with self._lock:
-            hits = {i: v for i, (exp, v) in ((i, self._cache[i]) for i in ids if i in self._cache) if exp > now}
-        missing = ids - hits.keys()
+            hits = {k: v for k, (exp, v) in ((k, self._cache[k]) for k in keys if k in self._cache) if exp > now}
+        missing = keys - hits.keys()
         if missing:
             fresh = self._query(cursor, missing, detail=False)
             with self._lock:
-                for i in missing:
-                    self._cache[i] = (now + self.TTL_SECONDS, fresh.get(i))
-            hits.update({i: fresh.get(i) for i in missing})
-        return {i: v for i, v in hits.items() if v is not None}
+                for k in missing:
+                    self._cache[k] = (now + self.TTL_SECONDS, fresh.get(k))
+            hits.update({k: fresh.get(k) for k in missing})
+        return {k: v for k, v in hits.items() if v is not None}
 
 
 fmdb_eligibility = FmdbEligibility()
