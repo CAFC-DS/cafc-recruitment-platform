@@ -1,3 +1,4 @@
+import type { Eligibility } from "../components/eligibility/types";
 /**
  * Player Lists Service
  *
@@ -52,6 +53,8 @@ export interface ListDataScore {
 export interface PlayerInList {
   club_move?: ClubMove | null;
   data_score?: ListDataScore | null;
+  /** GBE / ESC pills from FMDB; null or absent when no FMDB record is linked. */
+  eligibility?: Eligibility | null;
   item_id: number;
   player_id: number | null;
   cafc_player_id: number | null;

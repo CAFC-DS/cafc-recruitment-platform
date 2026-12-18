@@ -49,6 +49,7 @@ import ShimmerLoading from "../components/ShimmerLoading";
 
 import PlayerPositionPitchMap from "../components/player/PlayerPositionPitchMap";
 import PlayerDataScore from "../components/player/PlayerDataScore";
+import PlayerEligibility from "../components/player/PlayerEligibility";
 import "../components/player/TechnicalDataSection.css";
 import "../components/player/PlayerProfileTabs.css";
 import {
@@ -65,6 +66,7 @@ import {
   ClipboardList,
   BarChart3,
   Target,
+  BadgeCheck,
 } from "lucide-react";
 import { getStageBgColor, getStageTextColor } from "../styles/playerLists.theme";
 import { getRecommendationStatusConfig } from "../utils/agentRecommendationStatus";
@@ -84,12 +86,14 @@ import {
 const TechnicalDataSection = lazy(() => import("../components/player/TechnicalDataSection"));
 const PhysicalDataTab = lazy(() => import("../components/player/PhysicalDataTab"));
 const PlayerStyleData = lazy(() => import("../components/player/PlayerStyleData"));
+const GbeTab = lazy(() => import("../components/player/GbeTab"));
 
 const PLAYER_PROFILE_TABS = [
   { id: "profile", label: "Profile", Icon: ClipboardList },
   { id: "technical", label: "Technical Data", Icon: BarChart3 },
   { id: "physical", label: "Physical Data", Icon: Activity },
   { id: "style", label: "Style Score", Icon: Target },
+  { id: "gbe", label: "GBE", Icon: BadgeCheck },
 ] as const;
 type PlayerProfileTab = typeof PLAYER_PROFILE_TABS[number]["id"];
 
@@ -1751,6 +1755,8 @@ const PlayerProfilePage: React.FC = () => {
                           </div>
                         )}
 
+                        {canAccessScoutApp && actualPlayerId && <PlayerEligibility playerId={actualPlayerId} />}
+
                         {(playerStages.length > 0 || archiveInfo.length > 0) && (
                           <div className="info-row">
                             <span className="info-label">Status</span>
@@ -1892,6 +1898,7 @@ const PlayerProfilePage: React.FC = () => {
             {activeProfileTab === "technical" && <TechnicalDataSection playerId={actualPlayerId} />}
             {activeProfileTab === "physical" && <PhysicalDataTab playerId={actualPlayerId} />}
             {activeProfileTab === "style" && <PlayerStyleData playerId={actualPlayerId} />}
+            {activeProfileTab === "gbe" && <GbeTab playerId={actualPlayerId} />}
           </Suspense>
         ) : (
         <>
