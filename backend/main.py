@@ -57,6 +57,7 @@ from services.sql_generator import SQLGeneratorService
 from services.schema_service import SchemaService
 from services.club_moves import get_club_move
 from services.data_scores import data_scores
+from services.fmdb_eligibility import fmdb_eligibility
 from services.physical_data import SCALE as PHYSICAL_SCALE, target_for_player
 from services.ollama_service import ollama_service
 
@@ -13048,6 +13049,34 @@ def get_player_physical_data(
             conn.close()
 
 
+@app.get("/players/{player_id}/eligibility")
+@offload_read
+def get_player_eligibility(player_id: str, current_user: User = Depends(get_current_user)):
+    """GBE and ESC pills and FMDB's GBE points breakdown. available is False when FMDB is not configured or has
+    no record linked to the player."""
+    if not fmdb_eligibility.enabled:
+        return {"available": False, "message": "FMDB data is not connected.", "fmdb": None}
+    conn = None
+    try:
+        conn = get_snowflake_connection()
+        cursor = conn.cursor()
+        player_data, _ = find_player_by_universal_or_legacy_id(player_id, cursor)
+        if not player_data:
+            raise HTTPException(status_code=404, detail="Player not found")
+        fmdb = fmdb_eligibility.for_player(cursor, player_data[1])
+        if not fmdb:
+            return {"available": False, "message": "No FMDB record is linked to this player.", "fmdb": None}
+        return {"available": True, "message": None, "fmdb": fmdb}
+    except HTTPException:
+        raise
+    except Exception:
+        logging.exception("FMDB eligibility lookup failed")
+        raise HTTPException(status_code=500, detail="Could not load GBE / ESC eligibility.")
+    finally:
+        if conn:
+            conn.close()
+
+
 @app.get("/players/{player_id}/data-scores")
 @offload_read
 def get_player_data_scores(player_id: str, current_user: User = Depends(get_current_user)):
@@ -19282,6 +19311,14 @@ def get_all_lists_with_details(
             except Exception as squad_change_error:
                 logging.warning(f"Could not enrich lists with recent squad changes: {squad_change_error}")
 
+        # GBE / ESC pills from FMDB, one batched read for every row; never fails the list.
+        eligibility_lookup = {}
+        if fmdb_eligibility.enabled:
+            try:
+                eligibility_lookup = fmdb_eligibility.for_players(cursor, {row[3] for row in player_rows})
+            except Exception as eligibility_error:
+                logging.warning(f"Could not enrich lists with GBE/ESC eligibility: {eligibility_error}")
+
         score_set = None
         if performance_scores:
             score_set = {
@@ -19408,6 +19445,7 @@ def get_all_lists_with_details(
                 "intel_reports_count": intel_reports_count,
                 "club_move": get_club_move(row[17], category),
                 "data_score": data_score,
+                "eligibility": eligibility_lookup.get(cafc_player_id),
                 "recent_squad_change": squad_change_lookup.get((player_id, cafc_player_id))
                 or squad_change_name_lookup.get(str(row[9] or "").strip().casefold()),
             }

@@ -1,0 +1,328 @@
+"""GBE and ESC eligibility pills, and the GBE points breakdown, from FMDB player records. Data only: no manual flags.
+
+Rules approved 17 Dec 2026 (work-os items/gbe-esc-pill.md). GBE, the first rule that matches wins:
+  1. No GBE Needed: FMDB gbe.exemptionReason is set, or a first or second nationality is British or Irish.
+  2. GBE Pass: 15+ points, or gbe.qualified (FMDB AUTO_PASS can carry as few as 10 points).
+  3. GBE Borderline: 12-14 points, or fewer while his competition is GBE Band 1-3.
+  4. GBE Unlikely: everything else with GBE data.
+  No pill when FMDB has no GBE data. Our rules decide the pill; when FMDB's own gbe.status maps to a different pill,
+  the pill carries FMDB's verdict so the page can show a warning mark.
+ESC (no pill when the player needs no GBE, or FMDB has no ESC status):
+  ESC Pass: meets at least one applicable criterion.
+  ESC Route Possible: partly meets an applicable criterion, or is under 23 in a Band 1-5 league.
+  ESC Route Currently Unlikely: the rest. ESC applies to youth players only, so FMDB's NOT_APPLICABLE (born before its
+  youth cut-off) lands here, with FMDB's reason in the hover; partial matches count only when ESC applies to him.
+
+FMDB is not yet linked to CAFC players in CORE.PLAYER_IDENTITIES. FMDB_SCHEMA names the FMDB raw schema in CAFC_DB and
+turns the feature on; FMDB_LINKS_TABLE (dev only) names a table of FMDB_ID / CAFC_PLAYER_ID links to read instead of
+PLAYER_IDENTITIES. Unset, no pills and no queries.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import threading
+import time
+from datetime import date
+
+logger = logging.getLogger(__name__)
+
+UK_IRELAND = frozenset({"England", "Scotland", "Wales", "Northern Ireland", "Republic of Ireland", "Ireland"})
+PASS_POINTS, BORDERLINE_POINTS, MAX_POINTS = 15, 12, 60
+GBE_LABELS = {"exempt": "No GBE Needed", "pass": "GBE Pass", "borderline": "GBE Borderline", "unlikely": "GBE Unlikely"}
+ESC_LABELS = {"pass": "ESC Pass", "possible": "ESC Route Possible", "unlikely": "ESC Route Currently Unlikely"}
+# FMDB's own verdict, and the pill it would give, for the disagreement mark.
+FMDB_GBE = {"AUTO_PASS": ("Auto pass", "pass"), "PASS": ("Pass", "pass"), "PANEL": ("Panel", "borderline"),
+            "FAIL": ("Fail", "unlikely"), "EXEMPT": ("Exempt", "exempt")}
+FMDB_ESC = {"ELIGIBLE": "Eligible", "NOT_ELIGIBLE": "Not eligible", "NOT_APPLICABLE": "Not applicable",
+            "EXEMPT": "Exempt"}
+EXEMPTIONS = {"nationality": "British or Irish nationality", "residency": "UK residency"}
+ESC_SHORT = {
+    "youthInternationalTop50": "1 youth international (top-50 nation)",
+    "youthInternationalOutsideTop50": "5 youth internationals (outside top 50)",
+    "continentalYouthCompetition": "1 continental youth match",
+    "domesticYouthCompetition": "5 domestic youth matches",
+    "seniorInternationalTop50": "1 senior international (top-50 nation)",
+    "seniorInternationalOutsideTop50": "5 senior internationals (outside top 50)",
+    "continentalCompetition": "1 continental club match",
+    "domesticSeniorCompetition": "5 domestic senior matches",
+}
+_IDENT = re.compile(r"^[A-Z][A-Z0-9_]*(\.[A-Z][A-Z0-9_]*){0,2}$")
+
+
+def _int(v):
+    return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def _age(dob, today: date):
+    try:
+        born = date.fromisoformat(str(dob)[:10])
+    except (TypeError, ValueError):
+        return None
+    return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+
+
+def _band_text(band, competition):
+    if band is None:
+        return None
+    where = competition or "no competition"
+    return f"{where} · Band {band}" if band < 6 else f"{where} · Band 6 (unbanded)"
+
+
+def _accuracy(gbe):
+    acc = gbe.get("accuracy") or {}
+    level, pct = acc.get("level"), _int(acc.get("percentage"))
+    if not level:
+        return None
+    return f"{level.capitalize()}{f' ({pct}%)' if pct is not None else ''}"
+
+
+def gbe_pill(rec: dict) -> dict | None:
+    """rec: gbe (FMDB gbe object), country, second_country, band (clubsCompetitionGBEBand), competition."""
+    gbe = rec.get("gbe") or {}
+    status = gbe.get("status")
+    if not status:
+        return None
+    detail = (gbe.get("detail") or {}).get("status") or {}
+    points = _int(detail.get("totalPoints"))
+    band = _int(rec.get("band"))
+    nations = [n for n in (rec.get("country"), rec.get("second_country")) if n in UK_IRELAND]
+    reason = gbe.get("exemptionReason")
+    lines = []
+    if reason or nations:
+        key = "exempt"
+        if reason:
+            lines.append(f"FMDB exemption: {EXEMPTIONS.get(reason, reason)}")
+        if nations:
+            lines.append(f"Nationality: {', '.join(nations)}")
+    else:
+        if points is not None and points >= PASS_POINTS:
+            key = "pass"
+        elif gbe.get("qualified") is True:
+            key = "pass"
+            lines.append("FMDB marks him qualified")
+        elif (points is not None and points >= BORDERLINE_POINTS) or (band is not None and 1 <= band <= 3):
+            key = "borderline"
+        else:
+            key = "unlikely"
+        if points is not None:
+            lines.insert(0, f"{points} of {MAX_POINTS} points (15 to pass)")
+    league = _band_text(band, rec.get("competition"))
+    if league:
+        lines.append(league)
+    fmdb_label, fmdb_key = FMDB_GBE.get(status, (status.replace("_", " ").capitalize(), None))
+    accuracy = _accuracy(gbe)
+    if accuracy:
+        lines.append(f"FMDB accuracy: {accuracy}")
+    return {
+        "key": key, "label": GBE_LABELS[key], "points": points, "band": band, "lines": lines,
+        "fmdb_status": status, "fmdb_label": fmdb_label, "period": detail.get("period"),
+        "disagrees": fmdb_key is not None and fmdb_key != key,
+    }
+
+
+def esc_pill(rec: dict, gbe: dict | None, today: date | None = None) -> dict | None:
+    if gbe is None or gbe["key"] == "exempt":
+        return None
+    esc = rec.get("esc") or {}
+    status = esc.get("status")
+    if not status:
+        return None
+    today = today or date.today()
+    criteria = [c for c in esc.get("criteria") or [] if isinstance(c, dict) and c.get("applies")]
+    met = [c for c in criteria if c.get("met")]
+    applies = status in ("ELIGIBLE", "NOT_ELIGIBLE")
+    partial = [c for c in criteria if applies and not c.get("met")
+               and 0 < (_int(c.get("matches")) or 0) < (_int(c.get("requiredMatches")) or 0)]
+    age, band = _age(rec.get("dob"), today), _int(rec.get("band"))
+    young_banded = age is not None and age < 23 and band is not None and 1 <= band <= 5
+    short = lambda c: ESC_SHORT.get(c.get("key"), c.get("label") or c.get("key"))
+    lines = []
+    if met:
+        key = "pass"
+        lines += [f"Meets: {short(c)}" for c in met]
+    elif partial or young_banded:
+        key = "possible"
+        lines += [f"Partly: {short(c)}, {_int(c.get('matches'))} of {_int(c.get('requiredMatches'))}" for c in partial]
+        if young_banded:
+            lines.append(f"Under 23 ({age}) in a Band {band} league")
+    else:
+        key = "unlikely"
+        if not applies and esc.get("reason"):
+            lines.append(esc["reason"])
+        elif applies:
+            lines.append("No ESC criterion met or part-met in the last 24 months")
+    lines.append(f"FMDB ESC status: {FMDB_ESC.get(status, status)}")
+    return {"key": key, "label": ESC_LABELS[key], "lines": lines, "fmdb_status": status}
+
+
+def _pct(v):
+    n = _int(v)
+    return f"{n}%" if n is not None else "–"
+
+
+def _minutes(sec):
+    played, avail = _int(sec.get("totalMinutesPlayed")), _int(sec.get("totalAvailableMinutes"))
+    if not avail:
+        return "No minutes available to him"
+    return f"{played or 0:,} of {avail:,} minutes ({_pct(sec.get('percentageOfAvailableMinutes'))})"
+
+
+def _ordinal(n):
+    if n is None:
+        return "–"
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def gbe_sections(gbe: dict) -> list[dict]:
+    """FMDB's GBE breakdown, section by section: a line per criterion with its points, and a total per section."""
+    detail = gbe.get("detail") or {}
+    out = []
+
+    def line(label, value, points=None, max_points=None, note=None):
+        return {"label": label, "value": value, "points": _int(points), "max": _int(max_points), "note": note}
+
+    s = detail.get("internationalAppearances")
+    if isinstance(s, dict):
+        apps, fixtures = _int(s.get("appearances")) or 0, _int(s.get("totalCompetitiveFixtures")) or 0
+        out.append({"key": "international", "label": "International appearances", "points": _int(s.get("pointsAwarded")),
+                    "max": _int(s.get("maxPoints")), "lines": [
+                        line("Competitive internationals", f"{apps} of {fixtures} ({_pct(s.get('competitivePercentage'))})",
+                             s.get("pointsAwarded"), s.get("maxPoints")),
+                        line("FIFA ranking of his nation", str(_int(s.get("fifaRanking")) or "–")),
+                    ]})
+    for key, label in (("domesticMinutes", "Domestic minutes"), ("continentalMinutes", "Continental minutes")):
+        s = detail.get(key)
+        if isinstance(s, dict):
+            out.append({"key": "domestic" if key.startswith("dom") else "continental", "label": label,
+                        "points": _int(s.get("pointsAwarded")), "max": _int(s.get("maxPoints")), "lines": [
+                            line("Minutes played", _minutes(s), s.get("pointsAwarded"), s.get("maxPoints"),
+                                 f"{_int(s.get('totalAppearances')) or 0} appearances"),
+                            line("Competition band", s.get("band") or "–"),
+                        ]})
+    s = detail.get("currentClub")
+    if isinstance(s, dict):
+        league = s.get("league") or {}
+        out.append({"key": "current_club", "label": "Current club league", "points": _int(s.get("pointsAwarded")),
+                    "max": _int(s.get("maxPoints")), "lines": [
+                        line("League quality", f"{league.get('name') or '–'} ({league.get('band') or 'no band'})",
+                             s.get("pointsAwarded"), s.get("maxPoints")),
+                    ]})
+    s = detail.get("lastClub")
+    if isinstance(s, dict):
+        league, pos, prog = s.get("league") or {}, s.get("leaguePosition") or {}, s.get("continentalProgression") or {}
+        out.append({"key": "last_club", "label": "Last club's season", "points": _int(s.get("pointsAwarded")),
+                    "max": _int(s.get("maxPoints")), "lines": [
+                        line("League position", f"{_ordinal(_int(pos.get('position')))} in {league.get('name') or '–'} "
+                             f"({league.get('band') or 'no band'})", pos.get("pointsAwarded"), pos.get("maxPoints")),
+                        line("Continental progression", prog.get("competition") or "No continental competition",
+                             prog.get("pointsAwarded"), prog.get("maxPoints")),
+                    ]})
+    return out
+
+
+def summarise(rec: dict, today: date | None = None, detail: bool = False) -> dict:
+    gbe = gbe_pill(rec)
+    out = {"fmdb_id": rec.get("fmdb_id"), "gbe": gbe, "esc": esc_pill(rec, gbe, today)}
+    if detail:
+        raw = rec.get("gbe") or {}
+        status = (raw.get("detail") or {}).get("status") or {}
+        sections = gbe_sections(raw) if gbe and gbe["key"] != "exempt" else []
+        section_total = sum(s["points"] or 0 for s in sections)
+        out["breakdown"] = {
+            "name": rec.get("name"), "club": ((raw.get("detail") or {}).get("player") or {}).get("currentClub"),
+            "total": _int(status.get("totalPoints")), "max": _int(status.get("maxPoints")) or MAX_POINTS,
+            "pass_mark": PASS_POINTS, "period": status.get("period"), "accuracy": _accuracy(raw),
+            "reason": status.get("reason"), "sections": sections,
+            # FMDB's total stands; flag the (so far unseen) case where its sections don't add up to it.
+            "sections_match_total": not sections or section_total == _int(status.get("totalPoints")),
+        }
+    return out
+
+
+def _json(v):
+    if v is None or isinstance(v, (dict, list)):
+        return v
+    try:
+        return json.loads(v)
+    except (TypeError, ValueError):
+        return None
+
+
+class FmdbEligibility:
+    """Reads FMDB records for CAFC player ids, one query per request, with a short cache for list pages."""
+    TTL_SECONDS = 30 * 60
+
+    def __init__(self, schema=None, links_table=None, identities_table="CAFC_DB.CORE.PLAYER_IDENTITIES"):
+        schema = (schema if schema is not None else os.getenv("FMDB_SCHEMA") or "").strip().upper()
+        links = (links_table if links_table is not None else os.getenv("FMDB_LINKS_TABLE") or "").strip().upper()
+        for name in (schema, links, identities_table.upper()):
+            if name and not _IDENT.match(name):
+                raise ValueError(f"{name!r} is not a plain Snowflake name")
+        self.players = f"CAFC_DB.{schema}.PLAYERS" if schema else None
+        self.links_sql = (f"SELECT CAFC_PLAYER_ID, FMDB_ID FROM {links}" if links else
+                          f"SELECT CAFC_PLAYER_ID, SOURCE_PLAYER_ID AS FMDB_ID FROM {identities_table} "
+                          "WHERE SOURCE_SYSTEM = 'FMDB'")
+        self._cache: dict[int, tuple[float, dict | None]] = {}
+        self._lock = threading.Lock()
+
+    @property
+    def enabled(self):
+        return self.players is not None
+
+    def _query(self, cursor, ids, detail):
+        gbe = "p.RECORD:gbe" if detail else (
+            "OBJECT_INSERT(OBJECT_DELETE(p.RECORD:gbe, 'detail'), 'detail', "
+            "OBJECT_CONSTRUCT('status', p.RECORD:gbe:detail:status))")
+        cursor.execute(
+            f"""
+            WITH l AS (
+                SELECT CAFC_PLAYER_ID, FMDB_ID FROM ({self.links_sql})
+                WHERE CAFC_PLAYER_ID IN (SELECT VALUE::NUMBER FROM TABLE(FLATTEN(INPUT => PARSE_JSON(%s))))
+                QUALIFY COUNT(*) OVER (PARTITION BY CAFC_PLAYER_ID) = 1
+            )
+            SELECT l.CAFC_PLAYER_ID, p.FMDB_ID, COALESCE(p.RECORD:commonName, p.RECORD:name)::VARCHAR, {gbe},
+                   p.RECORD:esc, p.RECORD:country:name::VARCHAR, p.RECORD:secondCountry:name::VARCHAR,
+                   p.RECORD:clubsCompetitionGBEBand, p.RECORD:clubCompetition:name::VARCHAR,
+                   p.RECORD:dateOfBirth::VARCHAR
+            FROM l JOIN {self.players} p ON p.FMDB_ID = l.FMDB_ID
+            QUALIFY ROW_NUMBER() OVER (PARTITION BY p.FMDB_ID ORDER BY p.LOADED_AT DESC) = 1
+            """,
+            (json.dumps(sorted(ids)),),
+        )
+        out = {}
+        for cid, fid, name, gbe_v, esc_v, country, second, band, comp, dob in cursor.fetchall():
+            rec = {"fmdb_id": str(fid), "name": name, "gbe": _json(gbe_v), "esc": _json(esc_v), "country": country,
+                   "second_country": second, "band": _int(_json(band)) if band is not None else None,
+                   "competition": comp, "dob": dob}
+            out[int(cid)] = summarise(rec, detail=detail)
+        return out
+
+    def for_player(self, cursor, cafc_id):
+        """The pills and GBE breakdown for one CAFC player, or None when FMDB has no linked record."""
+        if not self.enabled or cafc_id is None:
+            return None
+        return self._query(cursor, [int(cafc_id)], detail=True).get(int(cafc_id))
+
+    def for_players(self, cursor, cafc_ids):
+        """{cafc_id: pills} for list rows; players with no linked FMDB record are left out."""
+        if not self.enabled:
+            return {}
+        ids = {int(i) for i in cafc_ids if i is not None}
+        now = time.monotonic()
+        with self._lock:
+            hits = {i: v for i, (exp, v) in ((i, self._cache[i]) for i in ids if i in self._cache) if exp > now}
+        missing = ids - hits.keys()
+        if missing:
+            fresh = self._query(cursor, missing, detail=False)
+            with self._lock:
+                for i in missing:
+                    self._cache[i] = (now + self.TTL_SECONDS, fresh.get(i))
+            hits.update({i: fresh.get(i) for i in missing})
+        return {i: v for i, v in hits.items() if v is not None}
+
+
+fmdb_eligibility = FmdbEligibility()
