@@ -50,6 +50,7 @@ import ShimmerLoading from "../components/ShimmerLoading";
 import PlayerPositionPitchMap from "../components/player/PlayerPositionPitchMap";
 import PlayerDataScore from "../components/player/PlayerDataScore";
 import PlayerEligibility from "../components/player/PlayerEligibility";
+import useEligibility from "../components/eligibility/useEligibility";
 import "../components/player/TechnicalDataSection.css";
 import "../components/player/PlayerProfileTabs.css";
 import {
@@ -684,8 +685,12 @@ const PlayerProfilePage: React.FC = () => {
   const [attributeBreakdownExpanded, setAttributeBreakdownExpanded] = useState(true);
   const [profileSearchParams, setProfileSearchParams] = useSearchParams();
   const requestedProfileTab = profileSearchParams.get("tab");
+  // The GBE tab shows once the platform answers with FMDB connected, so nobody sees an empty tab before then.
+  const eligibility = useEligibility(canAccessScoutApp && actualPlayerId ? actualPlayerId : "");
+  const fmdbConnected = !!eligibility && eligibility !== "error" && eligibility.connected !== false;
+  const profileTabs = PLAYER_PROFILE_TABS.filter(({ id }) => id !== "gbe" || fmdbConnected);
   const activeProfileTab = canAccessScoutApp && actualPlayerId
-    ? PLAYER_PROFILE_TABS.find(({ id }) => id === requestedProfileTab)?.id ?? "profile"
+    ? profileTabs.find(({ id }) => id === requestedProfileTab)?.id ?? "profile"
     : "profile";
   const selectProfileTab = (tab: PlayerProfileTab) => {
     if (tab === activeProfileTab) return;
@@ -1868,14 +1873,14 @@ const PlayerProfilePage: React.FC = () => {
 
         {canAccessScoutApp && actualPlayerId && (
           <div className="profile-section-tabs" role="tablist" aria-label="Player profile sections">
-            {PLAYER_PROFILE_TABS.map(({ id, label, Icon }, index) => (
+            {profileTabs.map(({ id, label, Icon }, index) => (
               <button key={id} id={`profile-tab-${id}`} type="button" role="tab"
                 aria-controls="player-profile-panel" aria-selected={activeProfileTab === id}
                 tabIndex={activeProfileTab === id ? 0 : -1}
                 className={activeProfileTab === id ? "is-active" : ""}
                 onClick={() => selectProfileTab(id)}
                 onKeyDown={(event) => {
-                  const count = PLAYER_PROFILE_TABS.length;
+                  const count = profileTabs.length;
                   const next = event.key === "ArrowRight" ? (index + 1) % count
                     : event.key === "ArrowLeft" ? (index + count - 1) % count
                     : event.key === "Home" ? 0 : event.key === "End" ? count - 1 : -1;

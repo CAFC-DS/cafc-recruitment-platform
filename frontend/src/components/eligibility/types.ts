@@ -60,6 +60,8 @@ export interface GbeBreakdown {
 
 export interface EligibilityResponse {
   available: boolean;
+  /** False when the platform has no FMDB data configured (the GBE tab stays hidden). */
+  connected?: boolean;
   message: string | null;
   fmdb: Eligibility | null;
 }

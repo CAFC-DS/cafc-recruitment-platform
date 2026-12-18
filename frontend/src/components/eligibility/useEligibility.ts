@@ -24,6 +24,7 @@ export default function useEligibility(playerId: string, attempt = 0) {
   useEffect(() => {
     let live = true;
     setState(null);
+    if (!playerId) return;
     fetchEligibility(playerId)
       .then((data) => { if (live) setState(data); })
       .catch(() => { if (live) setState("error"); });

@@ -84,17 +84,17 @@ def _profile(reader, player=(70, 7, "Name")):
 def test_profile_endpoint_reads_by_cafc_id():
     reader = MagicMock(enabled=True)
     reader.for_player.return_value = PILLS
-    assert _profile(reader) == {"available": True, "message": None, "fmdb": PILLS}
+    assert _profile(reader) == {"available": True, "connected": True, "message": None, "fmdb": PILLS}
     assert reader.for_player.call_args[0][1] == 7
 
 
 def test_profile_endpoint_says_when_nothing_is_linked_or_connected():
     unlinked = MagicMock(enabled=True)
     unlinked.for_player.return_value = None
-    assert _profile(unlinked)["available"] is False
+    assert _profile(unlinked)["available"] is False and _profile(unlinked)["connected"] is True
     off = MagicMock(enabled=False)
     out = _profile(off)
-    assert out["available"] is False and out["message"] == "FMDB data is not connected."
+    assert out["available"] is False and out["connected"] is False
     off.for_player.assert_not_called()
 
 

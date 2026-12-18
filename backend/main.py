@@ -13055,7 +13055,7 @@ def get_player_eligibility(player_id: str, current_user: User = Depends(get_curr
     """GBE and ESC pills and FMDB's GBE points breakdown. available is False when FMDB is not configured or has
     no record linked to the player."""
     if not fmdb_eligibility.enabled:
-        return {"available": False, "message": "FMDB data is not connected.", "fmdb": None}
+        return {"available": False, "connected": False, "message": "FMDB data is not connected.", "fmdb": None}
     conn = None
     try:
         conn = get_snowflake_connection()
@@ -13065,8 +13065,8 @@ def get_player_eligibility(player_id: str, current_user: User = Depends(get_curr
             raise HTTPException(status_code=404, detail="Player not found")
         fmdb = fmdb_eligibility.for_player(cursor, player_data[1])
         if not fmdb:
-            return {"available": False, "message": "No FMDB record is linked to this player.", "fmdb": None}
-        return {"available": True, "message": None, "fmdb": fmdb}
+            return {"available": False, "connected": True, "message": "No FMDB record is linked to this player.", "fmdb": None}
+        return {"available": True, "connected": True, "message": None, "fmdb": fmdb}
     except HTTPException:
         raise
     except Exception:
