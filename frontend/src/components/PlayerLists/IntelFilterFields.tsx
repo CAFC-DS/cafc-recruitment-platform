@@ -26,7 +26,7 @@ function IntelDateInput({ label, value, onChange }: {
       <label htmlFor={id}>{label}</label>
       <div className={canPick ? "intel-date-field__control intel-date-field__control--picker" : "intel-date-field__control"}>
         <Form.Control ref={text} id={id} type="text" aria-label={`Intel date ${label.toLowerCase()}`}
-          aria-describedby={`${id}-format`} autoComplete="off" placeholder="DD/MM/YYYY"
+          aria-describedby={`${id}-format`} autoComplete="off" placeholder="dd/mm/yyyy"
           value={formatIntelDate(value)} onChange={event => onChange(event.target.value)} />
         <span id={`${id}-format`} className="visually-hidden">Day, month, four-digit year.</span>
         {canPick && <>

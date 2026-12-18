@@ -197,7 +197,9 @@ test('Player Information recommendations are a separate removable multi-select',
 test('Intel date displays day first for saved filters, new dates, and applied chips', () => {
   const { rerender } = render(<AdvancedFilters {...props} filters={{...filters, intelDateFrom: '2026-12-05'}} />);
   expect(screen.getByLabelText('Intel date from')).toHaveValue('05/12/2026');
-  expect(screen.getByLabelText('Intel date to')).toHaveAttribute('placeholder', 'DD/MM/YYYY');
+  for (const label of ['Intel date from', 'Intel date to']) {
+    expect(screen.getByLabelText(label)).toHaveAttribute('placeholder', 'dd/mm/yyyy');
+  }
   fireEvent.change(screen.getByLabelText('Intel date to'), { target: { value: '31/02/2027' } });
   expect(screen.getByRole('alert')).toHaveTextContent('valid To date as DD/MM/YYYY');
   expect(screen.getByRole('button', { name: 'Apply filters' })).toBeDisabled();
