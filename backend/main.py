@@ -18637,6 +18637,7 @@ def get_all_lists_with_details(
     intel_date_from: Optional[date] = None,
     intel_date_to: Optional[date] = None,
     intel_deal_types: Optional[str] = None,
+    intel_reference_ratings: Optional[str] = None,
     intel_salary_min: Optional[Decimal] = None,
     intel_salary_max: Optional[Decimal] = None,
     intel_fee_min: Optional[Decimal] = None,
@@ -18657,6 +18658,11 @@ def get_all_lists_with_details(
     selected_deal_types = {part.strip().lower() for part in (intel_deal_types or "").split(",") if part.strip()}
     if selected_deal_types - INTEL_DEAL_TYPES:
         raise HTTPException(status_code=422, detail="Invalid intel deal type")
+    selected_reference_ratings = {
+        part.strip().casefold() for part in (intel_reference_ratings or "").split(",") if part.strip()
+    }
+    if selected_reference_ratings - {rating.casefold() for rating in ALLOWED_REFERENCE_RATING}:
+        raise HTTPException(status_code=422, detail="Invalid reference rating")
     for label, low, high in (
         ("Intel date", intel_date_from, intel_date_to),
         ("Intel salary", intel_salary_min, intel_salary_max),
@@ -18920,7 +18926,7 @@ def get_all_lists_with_details(
                 all_cafc_ids.add(cafc_player_id)
                 cafc_id_to_key[cafc_player_id] = key
 
-        if intel_filter_active:
+        if intel_filter_active or selected_reference_ratings:
             intel_cafc_ids = {row[18] for row in player_rows if row[18] is not None}
             if player_rows and (all_player_ids or intel_cafc_ids):
                 conditions = []
@@ -18935,25 +18941,6 @@ def get_all_lists_with_details(
                     params.extend(sorted(intel_cafc_ids))
                     conditions.append(f"r.CAFC_PLAYER_ID IN ({placeholders})")
                     params.extend(sorted(intel_cafc_ids))
-                cursor.execute(
-                    f"""
-                    SELECT pi.PLAYER_ID, LOWER(pi.DATA_SOURCE), r.CAFC_PLAYER_ID,
-                           CAST(pi.DATE_OF_INFORMATION AS DATE), pi.POTENTIAL_DEAL_TYPE, pi.TRANSFER_FEE,
-                           pi.EXPECTED_WAGES_MIN, pi.EXPECTED_WAGES_MAX, pi.EXPECTED_WAGES,
-                           pi.CURRENT_WAGES_MIN, pi.CURRENT_WAGES_MAX, pi.CURRENT_WAGES
-                    FROM {core_table('player_information')} pi
-                    LEFT JOIN {core_table('core_player_id_resolutions')} r
-                      ON r.SOURCE_SYSTEM = 'IMPECT' AND r.SOURCE_PLAYER_ID = pi.PLAYER_ID::varchar
-                      AND COALESCE(LOWER(pi.DATA_SOURCE), 'external') = 'external'
-                    WHERE {" OR ".join(conditions)}
-                    """,
-                    params,
-                )
-                criteria = dict(
-                    date_from=intel_date_from, date_to=intel_date_to, deal_types=selected_deal_types,
-                    salary_min=intel_salary_min, salary_max=intel_salary_max,
-                    fee_min=intel_fee_min, fee_max=intel_fee_max,
-                )
                 external_matches = set()
                 internal_matches = set()
 
@@ -18965,46 +18952,107 @@ def get_all_lists_with_details(
                         if resolved_cafc_id is not None:
                             internal_matches.add(resolved_cafc_id)
 
-                for report_id, source, resolved_cafc_id, *values in cursor.fetchall():
-                    if intel_matches(*values, **criteria):
-                        add_intel_match(report_id, source, resolved_cafc_id)
-
-                # Do not infer links from names. Match the recommendation's saved
-                # player link and resolve external aliases to the same CAFC player.
-                rec_ids: List[Union[str, int]] = [f"external_{player_id}" for player_id in sorted(all_player_ids)]
-                rec_ids.extend(f"internal_{player_id}" for player_id in sorted(intel_cafc_ids))
-                rec_placeholders = ", ".join(["%s"] * len(rec_ids))
-                rec_where = f"LOWER(TRIM(pr.LINKED_UNIVERSAL_ID)) IN ({rec_placeholders})"
-                if intel_cafc_ids:
-                    canonical_placeholders = ", ".join(["%s"] * len(intel_cafc_ids))
-                    rec_where += f" OR r.CAFC_PLAYER_ID IN ({canonical_placeholders})"
-                    rec_ids.extend(sorted(intel_cafc_ids))
-                cursor.execute(
-                    f"""
-                    SELECT TRY_TO_NUMBER(SPLIT_PART(TRIM(pr.LINKED_UNIVERSAL_ID), '_', 2)),
-                           LOWER(SPLIT_PART(TRIM(pr.LINKED_UNIVERSAL_ID), '_', 1)), r.CAFC_PLAYER_ID,
-                           COALESCE(TRY_TO_DATE(pr.DATE::VARCHAR), CAST(pr.CREATED_AT AS DATE)),
-                           pr.POTENTIAL_DEAL_TYPE, pr.TRANSFER_FEE, pr.TRANSFER_FEE_CURRENCY,
-                           pr.TRANSFER_FEE_MIN, pr.TRANSFER_FEE_MAX, pr.TRANSFER_FEE_AMOUNT,
-                           pr.EXPECTED_WAGES_CURRENCY, pr.EXPECTED_WAGES_MIN, pr.EXPECTED_WAGES_MAX,
-                           COALESCE(pr.EXPECTED_WAGES_AMOUNT, TRY_TO_DECIMAL(pr.EXPECTED_WAGES::VARCHAR, 38, 2)),
-                           pr.CURRENT_WAGES_CURRENCY, pr.CURRENT_WAGES_MIN, pr.CURRENT_WAGES_MAX,
-                           COALESCE(pr.CURRENT_WAGES_AMOUNT, TRY_TO_DECIMAL(pr.CURRENT_WAGES::VARCHAR, 38, 2))
-                    FROM {core_table('player_recommendations')} pr
+                intel_reports_from = f"""
+                    FROM {core_table('player_information')} pi
                     LEFT JOIN {core_table('core_player_id_resolutions')} r
-                      ON r.SOURCE_SYSTEM = 'IMPECT'
-                      AND LOWER(TRIM(pr.LINKED_UNIVERSAL_ID)) = CONCAT('external_', r.SOURCE_PLAYER_ID)
-                    WHERE {rec_where}
-                    """,
-                    rec_ids,
+                      ON r.SOURCE_SYSTEM = 'IMPECT' AND r.SOURCE_PLAYER_ID = pi.PLAYER_ID::varchar
+                      AND COALESCE(LOWER(pi.DATA_SOURCE), 'external') = 'external'
+                    WHERE ({" OR ".join(conditions)})
+                """
+                reference_matches = None
+                if selected_reference_ratings:
+                    # A reference is a player-level qualifier. A separate Club Intel
+                    # report or Agent Rec can still supply the financial criteria.
+                    rating_placeholders = ", ".join(["%s"] * len(selected_reference_ratings))
+                    date_conditions = []
+                    reference_params = [*params, *sorted(selected_reference_ratings)]
+                    for operator, bound in ((">=", intel_date_from), ("<=", intel_date_to)):
+                        if bound is not None:
+                            date_conditions.append(f"AND CAST(pi.DATE_OF_INFORMATION AS DATE) {operator} %s")
+                            reference_params.append(bound)
+                    cursor.execute(
+                        f"""
+                        SELECT DISTINCT pi.PLAYER_ID, LOWER(pi.DATA_SOURCE), r.CAFC_PLAYER_ID
+                        {intel_reports_from}
+                          AND LOWER(TRIM(pi.INTEL_TYPE)) = 'reference_form'
+                          AND LOWER(TRIM(pi.REFERENCE_RATING)) IN ({rating_placeholders})
+                          {" ".join(date_conditions)}
+                        """,
+                        reference_params,
+                    )
+                    for report_id, source, resolved_cafc_id in cursor.fetchall():
+                        add_intel_match(report_id, source, resolved_cafc_id)
+                    reference_matches = external_matches, internal_matches
+                    external_matches, internal_matches = set(), set()
+
+                # Rating, presence and date alone are already satisfied by a
+                # matching reference. Preserve the existing same-record rules
+                # for deal, salary, fee and their date when combining them.
+                match_other_intel = intel_filter_active and (
+                    not selected_reference_ratings or selected_deal_types or any(
+                        value is not None for value in (intel_salary_min, intel_salary_max, intel_fee_min, intel_fee_max)
+                    )
                 )
-                for player_id, source, resolved_cafc_id, *values in cursor.fetchall():
-                    if player_id is not None and agent_rec_matches(*values, **criteria):
-                        add_intel_match(player_id, source, resolved_cafc_id)
+                if match_other_intel:
+                    cursor.execute(
+                        f"""
+                        SELECT pi.PLAYER_ID, LOWER(pi.DATA_SOURCE), r.CAFC_PLAYER_ID,
+                               CAST(pi.DATE_OF_INFORMATION AS DATE), pi.POTENTIAL_DEAL_TYPE, pi.TRANSFER_FEE,
+                               pi.EXPECTED_WAGES_MIN, pi.EXPECTED_WAGES_MAX, pi.EXPECTED_WAGES,
+                               pi.CURRENT_WAGES_MIN, pi.CURRENT_WAGES_MAX, pi.CURRENT_WAGES
+                        {intel_reports_from}
+                        """,
+                        params,
+                    )
+                    criteria = dict(
+                        date_from=intel_date_from, date_to=intel_date_to, deal_types=selected_deal_types,
+                        salary_min=intel_salary_min, salary_max=intel_salary_max,
+                        fee_min=intel_fee_min, fee_max=intel_fee_max,
+                    )
+                    for report_id, source, resolved_cafc_id, *values in cursor.fetchall():
+                        if intel_matches(*values, **criteria):
+                            add_intel_match(report_id, source, resolved_cafc_id)
+
+                    # Do not infer links from names. Match the recommendation's saved
+                    # player link and resolve external aliases to the same CAFC player.
+                    rec_ids: List[Union[str, int]] = [f"external_{player_id}" for player_id in sorted(all_player_ids)]
+                    rec_ids.extend(f"internal_{player_id}" for player_id in sorted(intel_cafc_ids))
+                    rec_placeholders = ", ".join(["%s"] * len(rec_ids))
+                    rec_where = f"LOWER(TRIM(pr.LINKED_UNIVERSAL_ID)) IN ({rec_placeholders})"
+                    if intel_cafc_ids:
+                        canonical_placeholders = ", ".join(["%s"] * len(intel_cafc_ids))
+                        rec_where += f" OR r.CAFC_PLAYER_ID IN ({canonical_placeholders})"
+                        rec_ids.extend(sorted(intel_cafc_ids))
+                    cursor.execute(
+                        f"""
+                        SELECT TRY_TO_NUMBER(SPLIT_PART(TRIM(pr.LINKED_UNIVERSAL_ID), '_', 2)),
+                               LOWER(SPLIT_PART(TRIM(pr.LINKED_UNIVERSAL_ID), '_', 1)), r.CAFC_PLAYER_ID,
+                               COALESCE(TRY_TO_DATE(pr.DATE::VARCHAR), CAST(pr.CREATED_AT AS DATE)),
+                               pr.POTENTIAL_DEAL_TYPE, pr.TRANSFER_FEE, pr.TRANSFER_FEE_CURRENCY,
+                               pr.TRANSFER_FEE_MIN, pr.TRANSFER_FEE_MAX, pr.TRANSFER_FEE_AMOUNT,
+                               pr.EXPECTED_WAGES_CURRENCY, pr.EXPECTED_WAGES_MIN, pr.EXPECTED_WAGES_MAX,
+                               COALESCE(pr.EXPECTED_WAGES_AMOUNT, TRY_TO_DECIMAL(pr.EXPECTED_WAGES::VARCHAR, 38, 2)),
+                               pr.CURRENT_WAGES_CURRENCY, pr.CURRENT_WAGES_MIN, pr.CURRENT_WAGES_MAX,
+                               COALESCE(pr.CURRENT_WAGES_AMOUNT, TRY_TO_DECIMAL(pr.CURRENT_WAGES::VARCHAR, 38, 2))
+                        FROM {core_table('player_recommendations')} pr
+                        LEFT JOIN {core_table('core_player_id_resolutions')} r
+                          ON r.SOURCE_SYSTEM = 'IMPECT'
+                          AND LOWER(TRIM(pr.LINKED_UNIVERSAL_ID)) = CONCAT('external_', r.SOURCE_PLAYER_ID)
+                        WHERE {rec_where}
+                        """,
+                        rec_ids,
+                    )
+                    for player_id, source, resolved_cafc_id, *values in cursor.fetchall():
+                        if player_id is not None and agent_rec_matches(*values, **criteria):
+                            add_intel_match(player_id, source, resolved_cafc_id)
 
                 player_rows = [
                     row for row in player_rows
-                    if row[2] in external_matches or row[18] in internal_matches
+                    if (
+                        reference_matches is None or row[2] in reference_matches[0] or row[18] in reference_matches[1]
+                    ) and (
+                        not match_other_intel or row[2] in external_matches or row[18] in internal_matches
+                    )
                 ]
                 all_player_ids = {row[2] for row in player_rows if row[2] is not None}
                 all_cafc_ids = {row[3] for row in player_rows if row[3] is not None}

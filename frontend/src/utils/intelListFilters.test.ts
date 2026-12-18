@@ -16,3 +16,12 @@ it("rejects negative or reversed money ranges", () => {
   expect(intelFilterError({ intelFeeMin: "-1" })).toContain("non-negative");
   expect(intelFilterError({ intelSalaryMin: "6000", intelSalaryMax: "5000" })).toContain("minimum");
 });
+
+it("serializes multiple reference form ratings and omits an empty selection", () => {
+  const params = new URLSearchParams();
+  appendIntelFilters(params, { intelReferenceRatings: ["Extremely Positive", "Positive"] });
+  expect(params.get("intel_reference_ratings")).toBe("Extremely Positive,Positive");
+  const empty = new URLSearchParams();
+  appendIntelFilters(empty, { intelReferenceRatings: [] });
+  expect(empty.has("intel_reference_ratings")).toBe(false);
+});

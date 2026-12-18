@@ -1,6 +1,7 @@
 import React, { useId } from "react";
 import { Dropdown, Form } from "react-bootstrap";
 import { IntelListFilters, INTEL_DEAL_TYPES } from "../../utils/intelListFilters";
+import { REFERENCE_RATINGS } from "../../constants/referenceRatings";
 
 type AmountKey = "intelSalaryMin" | "intelSalaryMax" | "intelFeeMin" | "intelFeeMax";
 
@@ -11,7 +12,32 @@ interface Props {
 
 export default function IntelFilterFields({ filters, onChange }: Props) {
   const id = useId();
-  const deals = filters.intelDealTypes ?? [];
+  const multiSelect = (
+    key: "intelDealTypes" | "intelReferenceRatings",
+    label: string,
+    options: readonly { value: string; label: string }[],
+  ) => {
+    const selected = filters[key] ?? [];
+    return (
+      <div className="filter-drawer__field">
+        <span id={`${id}-${key}`}>{label}</span>
+        <Dropdown autoClose="outside">
+          <Dropdown.Toggle variant="outline-secondary" className="w-100 text-start"
+            aria-labelledby={`${id}-${key}`}>
+            {selected.length ? `${selected.length} selected` : "Any"}
+          </Dropdown.Toggle>
+          <Dropdown.Menu className="filter-drawer__menu">
+            {options.map(({ value, label }, index) => (
+              <Form.Check key={value} id={`${id}-${key}-${index}`} label={label}
+                checked={selected.includes(value)}
+                onChange={event => onChange({ [key]: event.target.checked
+                  ? [...selected, value] : selected.filter(item => item !== value) })} />
+            ))}
+          </Dropdown.Menu>
+        </Dropdown>
+      </div>
+    );
+  };
   const moneyRange = (label: string, min: AmountKey, max: AmountKey) => (
     <fieldset className="filter-drawer__range">
       <legend>{label}</legend>
@@ -50,26 +76,14 @@ export default function IntelFilterFields({ filters, onChange }: Props) {
           </label>
         </div>
       </fieldset>
-      <div className="filter-drawer__field">
-        <span id={`${id}-deal-type`}>Deal type</span>
-        <Dropdown autoClose="outside">
-          <Dropdown.Toggle variant="outline-secondary" className="w-100 text-start"
-            aria-labelledby={`${id}-deal-type`}>
-            {deals.length ? `${deals.length} selected` : "Any"}
-          </Dropdown.Toggle>
-          <Dropdown.Menu className="filter-drawer__menu">
-            {INTEL_DEAL_TYPES.map(({ value, label }) => (
-              <Form.Check key={value} id={`${id}-deal-${value}`} label={label}
-                checked={deals.includes(value)}
-                onChange={event => onChange({ intelDealTypes: event.target.checked
-                  ? [...deals, value] : deals.filter(deal => deal !== value) })} />
-            ))}
-          </Dropdown.Menu>
-        </Dropdown>
-      </div>
+      {multiSelect("intelReferenceRatings", "Reference rating", REFERENCE_RATINGS.map(rating => ({
+        value: rating, label: rating,
+      })))}
+      <p className="filter-drawer__hint">Matches Reference Forms within the selected intel dates.</p>
+      {multiSelect("intelDealTypes", "Deal type", INTEL_DEAL_TYPES)}
       {moneyRange("Salary (£ per week)", "intelSalaryMin", "intelSalaryMax")}
       {moneyRange("Transfer fee (£)", "intelFeeMin", "intelFeeMax")}
-      <p className="filter-drawer__hint">Salary matches current or expected wages. All criteria must match the same report or recommendation.</p>
+      <p className="filter-drawer__hint">Salary matches current or expected wages. Deal, salary and fee criteria must match the same intel report or Agent Rec.</p>
     </section>
   );
 }

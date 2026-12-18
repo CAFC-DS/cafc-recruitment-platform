@@ -155,3 +155,22 @@ test('Intel ranges reject reversed values and reset clears the Intel draft', () 
   expect(screen.getByRole('button', { name: 'Apply filters' })).toBeEnabled();
   expect(props.onClearFilters).toHaveBeenCalled();
 });
+
+test('Reference rating uses the form choices and applies a removable multi-select', () => {
+  const { rerender } = render(<AdvancedFilters {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Reference rating' }));
+  for (const name of ['Extremely Positive', 'Positive', 'Mixed', 'Negative', 'Extremely Negative']) {
+    expect(screen.getByRole('checkbox', { name })).toBeInTheDocument();
+  }
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Extremely Positive' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Positive' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reference rating' }));
+  expect(props.onFilterChange).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  const applied = props.onFilterChange.mock.calls[0][0];
+  expect(applied.intelReferenceRatings).toEqual(['Extremely Positive', 'Positive']);
+  rerender(<AdvancedFilters {...props} filters={applied} showFilters={false} />);
+  expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove filter Reference rating: Extremely Positive, Positive' }));
+  expect(props.onFilterChange).toHaveBeenLastCalledWith({ intelReferenceRatings: [] });
+});
