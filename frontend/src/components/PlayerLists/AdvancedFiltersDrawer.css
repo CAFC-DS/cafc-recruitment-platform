@@ -42,7 +42,19 @@
 @media(prefers-reduced-motion: reduce) { .filter-drawer.offcanvas { transition: none; } }
 
 .list-intel-filters > .form-check { margin-bottom: 1rem; }
-.list-intel-filters input[type="date"] { min-width: 0; }
+.intel-date-field__control { position: relative; }
+.intel-date-field__control--picker .form-control { padding-inline-end: 2.25rem; }
+.intel-date-field__button {
+  position: absolute; inset-block: 1px; inset-inline-end: 1px; width: 2.125rem;
+  display: grid; place-items: center; border: 0; border-radius: .25rem;
+  background: transparent; color: var(--color-text-secondary, #495057);
+}
+.intel-date-field__button:hover { color: var(--color-text-primary, #212529); }
+.intel-date-field__button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.intel-date-field__native {
+  position: absolute; inset-block-end: 0; inset-inline-start: 0;
+  width: 1px; height: 1px; opacity: 0; pointer-events: none;
+}
 .list-intel-filters .form-control { font-variant-numeric: tabular-nums; }
 .filter-section-improved .list-intel-filters { margin: 1rem 0; padding-top: 1rem; border-top: 1px solid var(--color-border, #dde1e6); }
 .filter-section-improved .list-intel-filters h3 { font-size: 1rem; font-weight: 600; }

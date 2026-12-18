@@ -44,9 +44,25 @@ export function intelFilterCount(filters: IntelListFilters): number {
   ].filter(Boolean).length;
 }
 
+// Existing saved filters and the API use ISO. The drawer always shows day first.
+export function formatIntelDate(value = ""): string {
+  return value.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1");
+}
+
+export function parseIntelDate(value = ""): string | undefined {
+  const iso = value.trim().replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, "$3-$2-$1");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso.startsWith("0000")) return undefined;
+  const date = new Date(`${iso}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : undefined;
+}
+
 export function intelFilterError(filters: IntelListFilters): string | undefined {
   const { intelDateFrom, intelDateTo } = filters;
-  if (intelDateFrom && intelDateTo && intelDateFrom > intelDateTo) {
+  const from = parseIntelDate(intelDateFrom);
+  const to = parseIntelDate(intelDateTo);
+  if (intelDateFrom?.trim() && !from) return "Intel date: Enter a valid From date as DD/MM/YYYY.";
+  if (intelDateTo?.trim() && !to) return "Intel date: Enter a valid To date as DD/MM/YYYY.";
+  if (from && to && from > to) {
     return "Intel date: From must be on or before To.";
   }
   for (const [min, max, label] of [
@@ -66,8 +82,11 @@ export function pickIntelFilters(filters: IntelListFilters): IntelListFilters {
   if (intelFilterError(filters)) return {};
   const { intelOnly, intelDateFrom, intelDateTo, intelDealTypes, intelReferenceRatings, intelPlayerRecommendations,
     intelSalaryMin, intelSalaryMax, intelFeeMin, intelFeeMax } = filters;
-  return { intelOnly, intelDateFrom, intelDateTo, intelDealTypes, intelReferenceRatings, intelPlayerRecommendations,
-    intelSalaryMin, intelSalaryMax, intelFeeMin, intelFeeMax };
+  return {
+    intelOnly, intelDateFrom: parseIntelDate(intelDateFrom), intelDateTo: parseIntelDate(intelDateTo),
+    intelDealTypes, intelReferenceRatings, intelPlayerRecommendations,
+    intelSalaryMin, intelSalaryMax, intelFeeMin, intelFeeMax,
+  };
 }
 
 export function appendIntelFilters(params: URLSearchParams, filters: IntelListFilters): void {

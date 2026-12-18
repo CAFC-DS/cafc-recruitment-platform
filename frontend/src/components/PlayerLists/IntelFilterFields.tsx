@@ -1,6 +1,7 @@
-import React, { useId } from "react";
+import React, { useId, useRef } from "react";
+import { CalendarDays } from "lucide-react";
 import { Dropdown, Form } from "react-bootstrap";
-import { IntelListFilters, INTEL_DEAL_TYPES } from "../../utils/intelListFilters";
+import { formatIntelDate, parseIntelDate, IntelListFilters, INTEL_DEAL_TYPES } from "../../utils/intelListFilters";
 import { PLAYER_INFORMATION_RECOMMENDATIONS } from "../../constants/playerInformationRecommendations";
 import { REFERENCE_RATINGS } from "../../constants/referenceRatings";
 
@@ -9,6 +10,38 @@ type AmountKey = "intelSalaryMin" | "intelSalaryMax" | "intelFeeMin" | "intelFee
 interface Props {
   filters: IntelListFilters;
   onChange: (changes: IntelListFilters) => void;
+}
+
+function IntelDateInput({ label, value, onChange }: {
+  label: "From" | "To";
+  value?: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const text = useRef<HTMLInputElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const canPick = typeof HTMLInputElement !== "undefined" && typeof HTMLInputElement.prototype.showPicker === "function";
+  return (
+    <div className="intel-date-field">
+      <label htmlFor={id}>{label}</label>
+      <div className={canPick ? "intel-date-field__control intel-date-field__control--picker" : "intel-date-field__control"}>
+        <Form.Control ref={text} id={id} type="text" aria-label={`Intel date ${label.toLowerCase()}`}
+          aria-describedby={`${id}-format`} autoComplete="off" placeholder="DD/MM/YYYY"
+          value={formatIntelDate(value)} onChange={event => onChange(event.target.value)} />
+        <span id={`${id}-format`} className="visually-hidden">Day, month, four-digit year.</span>
+        {canPick && <>
+          <button type="button" className="intel-date-field__button" aria-label={`Open Intel date ${label.toLowerCase()} calendar`}
+            onClick={() => {
+              try { picker.current?.showPicker(); } catch { text.current?.focus(); }
+            }}>
+            <CalendarDays size={16} aria-hidden="true" />
+          </button>
+          <input ref={picker} type="date" className="intel-date-field__native" tabIndex={-1} aria-hidden="true"
+            value={parseIntelDate(value) ?? ""} onChange={event => onChange(formatIntelDate(event.target.value))} />
+        </>}
+      </div>
+    </div>
+  );
 }
 
 export default function IntelFilterFields({ filters, onChange }: Props) {
@@ -67,14 +100,10 @@ export default function IntelFilterFields({ filters, onChange }: Props) {
       <fieldset className="filter-drawer__range">
         <legend>Intel date</legend>
         <div>
-          <label>From
-            <Form.Control type="date" aria-label="Intel date from" value={filters.intelDateFrom ?? ""}
-              onChange={event => onChange({ intelDateFrom: event.target.value })} />
-          </label>
-          <label>To
-            <Form.Control type="date" aria-label="Intel date to" value={filters.intelDateTo ?? ""}
-              onChange={event => onChange({ intelDateTo: event.target.value })} />
-          </label>
+          <IntelDateInput label="From" value={filters.intelDateFrom}
+            onChange={intelDateFrom => onChange({ intelDateFrom })} />
+          <IntelDateInput label="To" value={filters.intelDateTo}
+            onChange={intelDateTo => onChange({ intelDateTo })} />
         </div>
       </fieldset>
       {multiSelect("intelReferenceRatings", "Reference rating", REFERENCE_RATINGS.map(rating => ({

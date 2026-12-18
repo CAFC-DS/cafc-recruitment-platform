@@ -34,3 +34,21 @@ it("serializes Player Information recommendations separately from reference rati
     intel_player_recommendations: "discuss urgently,monitor",
   });
 });
+
+it("sends DD/MM/YYYY dates as ISO, including ranges across months and years", () => {
+  const params = new URLSearchParams();
+  appendIntelFilters(params, { intelDateFrom: "29/02/2024", intelDateTo: "03/01/2027" });
+  expect(params.get("intel_date_from")).toBe("2024-02-29");
+  expect(params.get("intel_date_to")).toBe("2027-01-03");
+  expect(intelFilterError({ intelDateFrom: "31/12/2026", intelDateTo: "03/01/2027" })).toBeUndefined();
+  expect(intelFilterError({ intelDateFrom: "01/02/2027", intelDateTo: "31/01/2027" })).toContain("before To");
+});
+
+it.each(["29/02/2025", "31/04/2026", "13/13/2026", "11/2", "01/01/0000"])(
+  "rejects invalid or incomplete dates: %s", (input) => {
+    expect(intelFilterError({ intelDateFrom: input })).toContain("valid From date");
+    const params = new URLSearchParams();
+    appendIntelFilters(params, { intelDateFrom: input });
+    expect(params.has("intel_date_from")).toBe(false);
+  }
+);

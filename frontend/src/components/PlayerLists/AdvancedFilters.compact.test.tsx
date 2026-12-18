@@ -123,8 +123,8 @@ test('Intel criteria stay in the drawer draft until applied and show independent
   const { rerender } = render(<AdvancedFilters {...props} />);
   expect(screen.getByText('Includes Club Intel and linked Agent Recs.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('checkbox', { name: 'Only show players with intel' }));
-  fireEvent.change(screen.getByLabelText('Intel date from'), { target: { value: '2026-01-01' } });
-  fireEvent.change(screen.getByLabelText('Intel date to'), { target: { value: '2026-03-31' } });
+  fireEvent.change(screen.getByLabelText('Intel date from'), { target: { value: '01/01/2026' } });
+  fireEvent.change(screen.getByLabelText('Intel date to'), { target: { value: '31/03/2026' } });
   fireEvent.click(screen.getByRole('button', { name: 'Deal type' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Loan with option' }));
   fireEvent.change(screen.getByLabelText('Minimum salary (£ per week)'), { target: { value: '0' } });
@@ -134,7 +134,7 @@ test('Intel criteria stay in the drawer draft until applied and show independent
   expect(props.onFilterChange).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
   const applied = props.onFilterChange.mock.calls[0][0];
-  expect(applied).toMatchObject({ intelOnly: true, intelDateFrom: '2026-01-01', intelDateTo: '2026-03-31',
+  expect(applied).toMatchObject({ intelOnly: true, intelDateFrom: '01/01/2026', intelDateTo: '31/03/2026',
     intelDealTypes: ['loan_with_option'], intelSalaryMin: '0', intelSalaryMax: '7500',
     intelFeeMin: '500000', intelFeeMax: '1500000' });
   rerender(<AdvancedFilters {...props} filters={applied} showFilters={false} />);
@@ -145,8 +145,8 @@ test('Intel criteria stay in the drawer draft until applied and show independent
 
 test('Intel ranges reject reversed values and reset clears the Intel draft', () => {
   render(<AdvancedFilters {...props} />);
-  fireEvent.change(screen.getByLabelText('Intel date from'), { target: { value: '2026-03-31' } });
-  fireEvent.change(screen.getByLabelText('Intel date to'), { target: { value: '2026-01-01' } });
+  fireEvent.change(screen.getByLabelText('Intel date from'), { target: { value: '31/03/2026' } });
+  fireEvent.change(screen.getByLabelText('Intel date to'), { target: { value: '01/01/2026' } });
   expect(screen.getByRole('alert')).toHaveTextContent('From must be on or before To');
   expect(screen.getByRole('button', { name: 'Apply filters' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
@@ -192,4 +192,18 @@ test('Player Information recommendations are a separate removable multi-select',
   expect(screen.getByRole('button', { name: 'Filters (2)' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Remove filter Player Information recommendation: Discuss Urgently, Monitor' }));
   expect(props.onFilterChange).toHaveBeenLastCalledWith({ intelPlayerRecommendations: [] });
+});
+
+test('Intel date displays day first for saved filters, new dates, and applied chips', () => {
+  const { rerender } = render(<AdvancedFilters {...props} filters={{...filters, intelDateFrom: '2026-12-05'}} />);
+  expect(screen.getByLabelText('Intel date from')).toHaveValue('05/12/2026');
+  expect(screen.getByLabelText('Intel date to')).toHaveAttribute('placeholder', 'DD/MM/YYYY');
+  fireEvent.change(screen.getByLabelText('Intel date to'), { target: { value: '31/02/2027' } });
+  expect(screen.getByRole('alert')).toHaveTextContent('valid To date as DD/MM/YYYY');
+  expect(screen.getByRole('button', { name: 'Apply filters' })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Intel date to'), { target: { value: '03/01/2027' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  const applied = props.onFilterChange.mock.calls[0][0];
+  rerender(<AdvancedFilters {...props} filters={applied} showFilters={false} />);
+  expect(screen.getByRole('button', { name: 'Remove filter Intel date: 05/12/2026–03/01/2027' })).toBeInTheDocument();
 });
