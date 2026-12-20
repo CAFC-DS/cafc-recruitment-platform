@@ -10,8 +10,9 @@ Rules approved 17 Dec 2026 (work-os items/gbe-esc-pill.md). GBE, the first rule 
 ESC applies to youth players only. No pill when the player needs no GBE, FMDB has no ESC status, or FMDB marks ESC
 NOT_APPLICABLE (born before its youth cut-off; the user's call, 18 Dec):
   ESC Pass: meets at least one applicable criterion.
-  ESC Route Possible: partly meets an applicable criterion, or is under 23 in a Band 1-5 league.
-  ESC Route Currently Unlikely: the rest.
+  ESC Borderline: partly meets an applicable criterion, or is under 23 in a Band 1-5 league.
+  ESC Unlikely: the rest.
+Pill names and the rule text in their hovers were set by the user on 20 Dec (GBE_RULES, ESC_RULES).
 
 Two sources. FMDB_SCHEMA names the FMDB raw schema in CAFC_DB and reads it live; FMDB_LINKS_TABLE (dev only) names a
 table of FMDB_ID / CAFC_PLAYER_ID links to read instead of CORE.PLAYER_IDENTITIES, which has no FMDB rows until the FMDB
@@ -39,7 +40,13 @@ logger = logging.getLogger(__name__)
 UK_IRELAND = frozenset({"England", "Scotland", "Wales", "Northern Ireland", "Republic of Ireland", "Ireland"})
 PASS_POINTS, BORDERLINE_POINTS, MAX_POINTS = 15, 12, 60
 GBE_LABELS = {"exempt": "No GBE Needed", "pass": "GBE Pass", "borderline": "GBE Borderline", "unlikely": "GBE Unlikely"}
-ESC_LABELS = {"pass": "ESC Pass", "possible": "ESC Route Possible", "unlikely": "ESC Route Currently Unlikely"}
+ESC_LABELS = {"pass": "ESC Pass", "possible": "ESC Borderline", "unlikely": "ESC Unlikely"}
+# The rule behind each pill, as the user worded it, for hovers and legends. Settled status has no data yet.
+GBE_RULES = {"exempt": "Has UK passport or has settled status", "pass": "FMDB 15+",
+             "borderline": "FMDB 12+, or under 12 but in a Band 1-3 league", "unlikely": "FMDB 0-11"}
+ESC_RULES = {"pass": "Already passes 1 or more of the ESC criteria",
+             "possible": "Ticks part of the criteria but not fully, or in a Band 1-5 league and under 23",
+             "unlikely": "Meets none of the ESC criteria"}
 # FMDB's own verdict, and the pill it would give, for the disagreement mark.
 FMDB_GBE = {"AUTO_PASS": ("Auto pass", "pass"), "PASS": ("Pass", "pass"), "PANEL": ("Panel", "borderline"),
             "FAIL": ("Fail", "unlikely"), "EXEMPT": ("Exempt", "exempt")}
@@ -126,7 +133,7 @@ def gbe_pill(rec: dict) -> dict | None:
     if accuracy:
         lines.append(f"FMDB accuracy: {accuracy}")
     return {
-        "key": key, "label": GBE_LABELS[key], "points": points, "band": band, "lines": lines,
+        "key": key, "label": GBE_LABELS[key], "rule": GBE_RULES[key], "points": points, "band": band, "lines": lines,
         "fmdb_status": status, "fmdb_label": fmdb_label, "period": detail.get("period"),
         "disagrees": fmdb_key is not None and fmdb_key != key,
     }
@@ -164,7 +171,7 @@ def esc_pill(rec: dict, gbe: dict | None, today: date | None = None) -> dict | N
         elif applies:
             lines.append("No ESC criterion met or part-met in the last 24 months")
     lines.append(f"FMDB ESC status: {FMDB_ESC.get(status, status)}")
-    return {"key": key, "label": ESC_LABELS[key], "lines": lines, "fmdb_status": status}
+    return {"key": key, "label": ESC_LABELS[key], "rule": ESC_RULES[key], "lines": lines, "fmdb_status": status}
 
 
 def _pct(v):
@@ -261,6 +268,15 @@ def _json(v):
         return None
 
 
+def relabel(out):
+    """Name each pill from its key with today's labels and rules, so an older snapshot shows current names."""
+    for part, labels, rules in (("gbe", GBE_LABELS, GBE_RULES), ("esc", ESC_LABELS, ESC_RULES)):
+        pill = out.get(part)
+        if pill and pill.get("key") in labels:
+            pill["label"], pill["rule"] = labels[pill["key"]], rules[pill["key"]]
+    return out
+
+
 class FmdbSnapshot:
     """The static snapshot: one line per player. Each player's summary stays zlib-compressed in memory against a
     dictionary drawn from the first records (they repeat the same labels), and is unpacked only when asked for.
@@ -335,7 +351,7 @@ class FmdbSnapshot:
         if n is None:
             return None
         unpacker = zlib.decompressobj(zdict=self._zdict)
-        return json.loads(unpacker.decompress(self._rows[n]) + unpacker.flush())
+        return relabel(json.loads(unpacker.decompress(self._rows[n]) + unpacker.flush()))
 
 
 class BucketObject:

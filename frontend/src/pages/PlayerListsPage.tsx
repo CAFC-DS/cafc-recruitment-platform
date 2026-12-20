@@ -1,4 +1,5 @@
 import { EMPTY_INTEL_FILTERS, pickIntelFilters } from "../utils/intelListFilters";
+import { ESC_FILTER_OPTIONS, GBE_FILTER_OPTIONS, filterLabels, matchesEligibility } from "../components/eligibility/labels";
 import { favoriteTooltip } from "../utils/favoriteTooltip";
 /**
  * PlayerListsPage Component - REDESIGNED
@@ -547,6 +548,8 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
       recencyMonths: "",
       addedFrom: "",
       addedTo: "",
+      gbeStatuses: [],
+      escStatuses: [],
       ...EMPTY_INTEL_FILTERS,
     });
     setShowArchived(false);
@@ -577,9 +580,17 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
   };
 
   // Get visible lists and merged players
+  // The GBE and ESC filters run here, on the rows' FMDB eligibility, so the table and the pitch both follow them.
+  const gbeStatuses = filters.gbeStatuses;
+  const escStatuses = filters.escStatuses;
   const visibleLists = useMemo(() => {
-    return lists.filter((list) => visibleListIds.has(list.id));
-  }, [lists, visibleListIds]);
+    const shown = lists.filter((list) => visibleListIds.has(list.id));
+    if (!gbeStatuses?.length && !escStatuses?.length) return shown;
+    return shown.map((list) => ({
+      ...list,
+      players: list.players.filter((player) => matchesEligibility(player.eligibility, gbeStatuses, escStatuses)),
+    }));
+  }, [lists, visibleListIds, gbeStatuses, escStatuses]);
 
   // Merge players from all visible lists (deduplicate by universal_id)
   const mergedPlayers = useMemo(() => {
@@ -1688,6 +1699,7 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
             archivedReasonOptions={archivedReasonOptions}
             initialReasonOptions={stage1ReasonOptions}
             stageCounts={stageCounts}
+            showEligibilityFilters
           />
 
 
@@ -1837,6 +1849,8 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
                 filters.recencyMonths && `Last ${filters.recencyMonths} months`,
                 (filters.addedFrom || filters.addedTo) && `Added: ${filters.addedFrom || "Any"} to ${filters.addedTo || "Any"}`,
                 filters.initialReasons.length > 0 && `Initial reasons: ${filters.initialReasons.join(", ")}`,
+                !!filters.gbeStatuses?.length && `GBE: ${filterLabels(GBE_FILTER_OPTIONS, filters.gbeStatuses).join(", ")}`,
+                !!filters.escStatuses?.length && `ESC: ${filterLabels(ESC_FILTER_OPTIONS, filters.escStatuses).join(", ")}`,
                 filters.showFavourites === false && "Favourites hidden",
                 filters.showSummerTransfers === false && "Summer transfers hidden",
                 includeArchivedReports && "Archived reports included",

@@ -241,3 +241,24 @@ def test_snapshot_that_cannot_load_serves_nothing():
             raise OSError("bucket down")
 
     assert FmdbSnapshot(Broken()).get(("cafc", 7)) is None
+
+
+def test_pills_carry_the_users_names_and_rules():
+    out = summarise(rec(status="FAIL", points=4, band=6, esc_status="NOT_ELIGIBLE", dob="2006-01-01",
+                        criteria=[{"key": "domesticSeniorCompetition", "applies": True, "met": False,
+                                   "matches": 2, "requiredMatches": 5}]), TODAY)
+    assert out["gbe"]["label"] == "GBE Unlikely" and out["gbe"]["rule"] == "FMDB 0-11"
+    assert out["esc"]["label"] == "ESC Borderline"
+    assert out["esc"]["rule"].startswith("Ticks part of the criteria")
+
+
+def test_an_older_snapshot_is_served_with_todays_names(tmp_path):
+    import gzip
+    old = summarise(rec(status="FAIL", points=4, band=6), TODAY, detail=True)
+    old["esc"] = {"key": "possible", "label": "ESC Route Possible", "lines": [], "fmdb_status": "NOT_ELIGIBLE"}
+    old["gbe"].pop("rule", None)
+    path = tmp_path / "old.ndjson.gz"
+    with gzip.open(path, "wt", encoding="utf-8") as f:
+        f.write(json.dumps({"built_at": "old", "players": 1}) + "\n" + f"7\t\t{json.dumps(old)}\n")
+    got = FmdbEligibility(schema="", links_table="", snapshot_file=str(path)).for_player(MagicMock(), 7)
+    assert got["esc"]["label"] == "ESC Borderline" and got["gbe"]["rule"] == "FMDB 0-11"
