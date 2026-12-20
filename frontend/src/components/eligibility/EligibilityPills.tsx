@@ -2,12 +2,13 @@ import React, { useId } from "react";
 import { OverlayTrigger, Tooltip } from "react-bootstrap";
 import { TriangleAlert } from "lucide-react";
 import type { EscPill, GbePill } from "./types";
+import { ESC_PILLS, GBE_PILLS } from "./labels";
 import "./EligibilityPills.css";
 
 type Size = "sm" | "md";
 
 /** One pill; the hover gives the reason. With `warning`, a mark says FMDB's own verdict differs. */
-const Pill: React.FC<{ kind: "gbe" | "esc"; pillKey: string; label: string; lines: string[]; warning?: string | null; size: Size }> = ({ kind, pillKey, label, lines, warning, size }) => {
+const Pill: React.FC<{ kind: "gbe" | "esc"; pillKey: string; label: string; rule?: string; lines: string[]; warning?: string | null; size: Size }> = ({ kind, pillKey, label, rule, lines, warning, size }) => {
   const id = useId();
   return (
     <OverlayTrigger
@@ -16,6 +17,7 @@ const Pill: React.FC<{ kind: "gbe" | "esc"; pillKey: string; label: string; line
       overlay={
         <Tooltip id={`elig-${kind}-${id}`} className="elig-tooltip">
           <strong>{label}</strong>
+          {rule && <div className="elig-tip-rule">{rule}</div>}
           {lines.map((line) => <div key={line}>{line}</div>)}
           {warning && <div className="elig-tip-warn">{warning}</div>}
         </Tooltip>
@@ -42,8 +44,8 @@ const EligibilityPills: React.FC<{ gbe?: GbePill | null; esc?: EscPill | null; s
   }
   return (
     <span className="elig-pills">
-      {gbe && <Pill kind="gbe" pillKey={gbe.key} label={gbe.label} lines={gbe.lines} warning={gbeWarning(gbe)} size={size} />}
-      {esc && <Pill kind="esc" pillKey={esc.key} label={esc.label} lines={esc.lines} size={size} />}
+      {gbe && <Pill kind="gbe" pillKey={gbe.key} {...(GBE_PILLS[gbe.key] ?? { label: gbe.label })} lines={gbe.lines} warning={gbeWarning(gbe)} size={size} />}
+      {esc && <Pill kind="esc" pillKey={esc.key} {...(ESC_PILLS[esc.key] ?? { label: esc.label })} lines={esc.lines} size={size} />}
     </span>
   );
 };

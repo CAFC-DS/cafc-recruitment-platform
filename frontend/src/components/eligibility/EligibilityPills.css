@@ -25,3 +25,9 @@ body.theme-dark .elig-warn { color: #f2b544; }
 .elig-tooltip .tooltip-inner { max-width: 340px; text-align: left; }
 .elig-tooltip strong { display: block; margin-bottom: .15rem; }
 .elig-tooltip .elig-tip-warn { margin-top: .35rem; padding-top: .35rem; border-top: 1px solid rgba(255,255,255,.25); }
+
+.elig-tooltip .elig-tip-rule {
+  font-style: italic;
+  opacity: 0.85;
+  margin-bottom: 0.25rem;
+}

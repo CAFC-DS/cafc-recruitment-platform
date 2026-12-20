@@ -5,6 +5,7 @@ import { EMPTY_INTEL_FILTERS, INTEL_DEAL_TYPES, formatIntelDate, intelFilterCoun
 import { ALL_STAGES } from "../../constants/stages";
 import { PLAYER_INFORMATION_RECOMMENDATIONS } from "../../constants/playerInformationRecommendations";
 import { REFERENCE_RATINGS } from "../../constants/referenceRatings";
+import { ESC_FILTER_OPTIONS, GBE_FILTER_OPTIONS, filterLabels } from "../eligibility/labels";
 import React, { useEffect, useId, useState } from "react";
 import { ActiveFilterBadge, ClearFiltersButton } from "../FilterHeaderControls";
 import { Card, Collapse, Button, Row, Col, Form, Dropdown, Offcanvas } from "react-bootstrap";
@@ -36,6 +37,9 @@ export interface PlayerListFilters extends IntelListFilters {
   // Display only: hide the favourite star / summer-transfer dot without removing players.
   showSummerTransfers?: boolean;
   showFavourites?: boolean;
+  // GBE / ESC pill keys from FMDB, or "none" (no FMDB link) / "not_applicable" (ESC only). Lists only.
+  gbeStatuses?: string[];
+  escStatuses?: string[];
 }
 
 type ScoreKey = "minScore" | "maxScore" | "minDataScore" | "maxDataScore" | "minStyleScore" | "maxStyleScore";
@@ -61,6 +65,8 @@ interface AdvancedFiltersProps {
   archivedReasonOptions: string[];
   initialReasonOptions: string[];
   stageCounts?: Partial<Record<string, number>>;
+  /** Show the GBE and ESC status filters (Lists, whose rows carry FMDB eligibility). */
+  showEligibilityFilters?: boolean;
 }
 
 const STAGE_OPTIONS = ALL_STAGES;
@@ -83,6 +89,7 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
   archivedReasonOptions,
   initialReasonOptions,
   stageCounts = {},
+  showEligibilityFilters = false,
 }) => {
   // Keep edits local until all filter selections are ready to apply.
   const [filters, setDraftFilters] = useState(appliedFilters);
@@ -97,7 +104,7 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
       playerName: "", position: "", club: "", competition: [],
       minScore: "", maxScore: "", minDataScore: "", maxDataScore: "", minStyleScore: "", maxStyleScore: "", minAge: "", maxAge: "", minReports: "",
       maxReports: "", stages: [], archivedReasons: [], initialReasons: [],
-      recencyMonths: "", addedFrom: "", addedTo: "",
+      recencyMonths: "", addedFrom: "", addedTo: "", gbeStatuses: [], escStatuses: [],
       ...EMPTY_INTEL_FILTERS,
     });
     onShowArchivedChange(false);
@@ -132,7 +139,8 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
     filters.minAge || filters.maxAge, filters.minReports || filters.maxReports,
     filters.stages.length, filters.recencyMonths, filters.addedFrom || filters.addedTo, showArchived,
     filters.showSummerTransfers === false, filters.showFavourites === false,
-    includeArchivedReports, includeFlagReports, filters.initialReasons.length, filters.archivedReasons.length].filter(Boolean).length + intelFilterCount(filters);
+    includeArchivedReports, includeFlagReports, filters.initialReasons.length, filters.archivedReasons.length,
+    showEligibilityFilters && filters.gbeStatuses?.length, showEligibilityFilters && filters.escStatuses?.length].filter(Boolean).length + intelFilterCount(filters);
   const hasPendingChanges = JSON.stringify(filters) !== JSON.stringify(appliedFilters)
     || showArchived !== appliedShowArchived
     || includeArchivedReports !== appliedIncludeArchivedReports
@@ -145,7 +153,8 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
     appliedFilters.stages.length, appliedFilters.recencyMonths, appliedFilters.addedFrom || appliedFilters.addedTo, appliedShowArchived,
     appliedFilters.showSummerTransfers === false, appliedFilters.showFavourites === false,
     appliedIncludeArchivedReports, appliedIncludeFlagReports, appliedFilters.initialReasons.length,
-    appliedFilters.archivedReasons.length].filter(Boolean).length + intelFilterCount(appliedFilters);
+    appliedFilters.archivedReasons.length, showEligibilityFilters && appliedFilters.gbeStatuses?.length,
+    showEligibilityFilters && appliedFilters.escStatuses?.length].filter(Boolean).length + intelFilterCount(appliedFilters);
   const hasAppliedFilters = appliedFilterCount > 0;
   if (compact) {
     const chips: { label: string; clear: () => void }[] = [];
@@ -193,6 +202,8 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
     if (!pitchView && appliedFilters.stages.length) addChip(appliedFilters.stages.join(", "), () => appliedOnFilterChange({ stages: [] }));
     if (appliedFilters.initialReasons.length) addChip(`Initial reasons: ${appliedFilters.initialReasons.join(", ")}`, () => appliedOnFilterChange({ initialReasons: [] }));
     if (!pitchView && appliedFilters.archivedReasons.length) addChip(`Archived reasons: ${appliedFilters.archivedReasons.join(", ")}`, () => appliedOnFilterChange({ archivedReasons: [] }));
+    if (showEligibilityFilters && appliedFilters.gbeStatuses?.length) addChip(`GBE: ${filterLabels(GBE_FILTER_OPTIONS, appliedFilters.gbeStatuses).join(", ")}`, () => appliedOnFilterChange({ gbeStatuses: [] }));
+    if (showEligibilityFilters && appliedFilters.escStatuses?.length) addChip(`ESC: ${filterLabels(ESC_FILTER_OPTIONS, appliedFilters.escStatuses).join(", ")}`, () => appliedOnFilterChange({ escStatuses: [] }));
     if (!pitchView && appliedShowArchived) addChip("Archived players", () => appliedOnShowArchivedChange(false));
     if (appliedFilters.showFavourites === false) addChip("Favourites hidden", () => appliedOnFilterChange({ showFavourites: true }));
     if (appliedFilters.showSummerTransfers === false) addChip("Summer transfers hidden", () => appliedOnFilterChange({ showSummerTransfers: true }));
@@ -203,6 +214,10 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
     const textField = (label: string, key: "playerName" | "position" | "club") => <label className="filter-drawer__field">{label}<Form.Control type={key === "playerName" ? "search" : "text"} aria-label={label} value={filters[key]} placeholder={key === "playerName" ? "Search players by name…" : `Any ${label.toLowerCase()}`} onChange={event => onFilterChange({ [key]: event.target.value })} /></label>;
     const rangeField = (label: string, minKey: "minAge" | "minReports", maxKey: "maxAge" | "maxReports") => <fieldset className="filter-drawer__range"><legend>{label}</legend><div>{([minKey, maxKey] as const).map((key, index) => <label key={key}>{index ? "Maximum" : "Minimum"}<Form.Control type="number" min={minKey === "minAge" ? 16 : 0} max={minKey === "minAge" ? 50 : undefined} aria-label={`${index ? "Maximum" : "Minimum"} ${label === "Age" ? "age" : "report count"}`} placeholder="Any" value={filters[key]} onChange={event => onFilterChange({ [key]: event.target.value })} /></label>)}</div></fieldset>;
     const multiSelect = (label: string, key: "competition" | "stages" | "initialReasons" | "archivedReasons", options: readonly string[]) => <div className="filter-drawer__field"><span id={`${filterId}-${key}`}>{label}</span><Dropdown autoClose="outside"><Dropdown.Toggle variant="outline-secondary" aria-labelledby={`${filterId}-${key}`} className="w-100 text-start">{filters[key].length ? `${filters[key].length} selected` : "Any"}</Dropdown.Toggle><Dropdown.Menu className="filter-drawer__menu">{options.length ? options.map((value, index) => <Form.Check key={value} id={`${filterId}-${key}-${index}`} label={key === "stages" ? `${value} (${stageCounts[value] ?? 0})` : value} checked={filters[key].includes(value)} onChange={event => onFilterChange({ [key]: event.target.checked ? [...filters[key], value] : filters[key].filter(item => item !== value) })} />) : <p className="mb-0">No options available</p>}</Dropdown.Menu></Dropdown></div>;
+    const statusSelect = (label: string, key: "gbeStatuses" | "escStatuses", options: { value: string; label: string }[]) => {
+      const chosen = filters[key] ?? [];
+      return <div className="filter-drawer__field"><span id={`${filterId}-${key}`}>{label}</span><Dropdown autoClose="outside"><Dropdown.Toggle variant="outline-secondary" aria-labelledby={`${filterId}-${key}`} className="w-100 text-start">{chosen.length ? `${chosen.length} selected` : "Any"}</Dropdown.Toggle><Dropdown.Menu className="filter-drawer__menu">{options.map((option, index) => <Form.Check key={option.value} id={`${filterId}-${key}-${index}`} label={option.label} checked={chosen.includes(option.value)} onChange={event => onFilterChange({ [key]: event.target.checked ? [...chosen, option.value] : chosen.filter(item => item !== option.value) })} />)}</Dropdown.Menu></Dropdown></div>;
+    };
     return <>
       <div className="filter-launcher">
         <Button variant="outline-secondary" onClick={() => setShowFilters(true)} aria-expanded={showFilters} aria-controls={filterId}><SlidersHorizontal size={16} aria-hidden="true" />Filters{chips.length ? ` (${chips.length})` : ""}</Button>
@@ -229,6 +244,11 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
               {rangeField("Report count", "minReports", "maxReports")}
               <label className="filter-drawer__field">Last reported<Form.Select aria-label="Last reported" value={filters.recencyMonths} onChange={event => onFilterChange({ recencyMonths: event.target.value })}><option value="">Any time</option>{[1,3,6,12].map(months => <option key={months} value={months}>Last {months} {months === 1 ? "month" : "months"}</option>)}</Form.Select></label>
             </section>
+            {showEligibilityFilters && <section aria-labelledby={`${filterId}-eligibility`}><h3 id={`${filterId}-eligibility`}>Eligibility</h3>
+              {statusSelect("GBE status", "gbeStatuses", GBE_FILTER_OPTIONS)}
+              {statusSelect("ESC status", "escStatuses", ESC_FILTER_OPTIONS)}
+              <p className="filter-drawer__hint">From FMDB. No data: the player has no FMDB record linked.</p>
+            </section>}
             <IntelFilterFields filters={filters} onChange={onFilterChange} />
             <section aria-labelledby={`${filterId}-recruitment`}><h3 id={`${filterId}-recruitment`}>Recruitment</h3>
               <fieldset className="filter-drawer__range"><legend>Date added to list</legend><div>{(["addedFrom", "addedTo"] as const).map((key, index) => <label key={key}>{index ? "To" : "From"}<Form.Control type="date" aria-label={`Date added ${index ? "to" : "from"}`} value={filters[key] ?? ""} min={index ? filters.addedFrom || undefined : undefined} max={index ? undefined : filters.addedTo || undefined} onChange={event => onFilterChange({ [key]: event.target.value })} /></label>)}</div></fieldset>

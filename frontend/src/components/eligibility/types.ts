@@ -5,6 +5,8 @@ export type EscKey = "pass" | "possible" | "unlikely";
 export interface GbePill {
   key: GbeKey;
   label: string;
+  /** The rule behind the pill, for the hover. */
+  rule?: string;
   points: number | null;
   band: number | null;
   lines: string[];
@@ -18,6 +20,7 @@ export interface GbePill {
 export interface EscPill {
   key: EscKey;
   label: string;
+  rule?: string;
   lines: string[];
   fmdb_status: string;
 }

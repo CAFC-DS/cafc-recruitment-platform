@@ -6,7 +6,7 @@ import { AdvancedFilters, PlayerListFilters } from "./AdvancedFilters";
 const emptyFilters: PlayerListFilters = {
   playerName: "", position: "", club: "", competition: [], minScore: "", maxScore: "", minDataScore: "", maxDataScore: "", minStyleScore: "", maxStyleScore: "",
   minAge: "", maxAge: "", minReports: "", maxReports: "", stages: [],
-  archivedReasons: [], initialReasons: [], recencyMonths: "", addedFrom: "", addedTo: "",
+  archivedReasons: [], initialReasons: [], recencyMonths: "", addedFrom: "", addedTo: "", gbeStatuses: [], escStatuses: [],
 };
 
 function setup() {
