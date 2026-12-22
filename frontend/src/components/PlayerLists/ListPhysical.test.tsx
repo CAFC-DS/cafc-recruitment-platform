@@ -41,7 +41,7 @@ test("a caution shows as a warning mark and in the hover", async () => {
 
 test("no score: a dash that says why, or nothing where the cell hides empties", () => {
   const { unmount } = render(<ListPhysical physical={tooFew} />);
-  expect(screen.getByText("—")).toHaveAttribute("title", "No physical score: 2 full games (90+ min); the score needs 3.");
+  expect(screen.getByText("—")).toHaveAttribute("title", "No physical score this season: 2 full games (90+ min); the score needs 3, or 3 games of 60+ min totalling 270.");
   unmount();
   const none = render(<ListPhysical physical={null} />);
   expect(screen.getByTitle("No physical score")).toHaveTextContent("—");
@@ -53,4 +53,19 @@ test("the CSV export gets the score and its three parts", () => {
   expect(physicalCells(physical)).toEqual(["110.4", "98.2", "116.4", "107.1"]);
   expect(physicalCells(tooFew)).toEqual(["N/A", "N/A", "N/A", "N/A"]);
   expect(physicalCells(undefined)).toEqual(["N/A", "N/A", "N/A", "N/A"]);
+});
+
+test("provisional and earlier-season scores are labelled", () => {
+  const base = { value: 108.6, low: 101, high: 116, band: 4, band_name: "Above average", status: "sport_science_provisional",
+    full_games: 0, short_games: 5, provisional: true, previous: null, min_full_games: 3, group: "W", caution: null,
+    season: "26/27", league: "Championship", position: "Winger", parts: [] };
+  const { unmount } = render(<ListPhysical physical={base} />);
+  expect(screen.getByText("prov.")).toBeInTheDocument();
+  unmount();
+  render(<ListPhysical physical={{ ...base, value: null, low: null, high: null, band: null, band_name: null, provisional: false,
+    status: "sport_science_too_few_full_games", short_games: 0,
+    previous: { value: 98.97, band: 2, band_name: "Around average", low: 96, high: 102, season: "25/26", league: "Championship",
+                provisional: false, parts: [] } }} />);
+  expect(screen.getByText("25/26")).toBeInTheDocument();
+  expect(screen.getByLabelText("25/26 physical score 99")).toHaveAttribute("title", expect.stringContaining("25/26 score (Championship): none this season"));
 });

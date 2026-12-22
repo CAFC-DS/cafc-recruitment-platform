@@ -695,7 +695,8 @@ def test_physical_score_is_the_headline_season_league_and_position(tmp_path):
     physical = scores.for_player(7)["physical"]
     assert physical == {
         "value": 104.6, "low": 101.5, "high": 107.7, "band": 3, "band_name": "Above average", "status": "sport_science",
-        "full_games": 12.0, "min_full_games": 3, "group": "CB", "caution": None,
+        "full_games": 12.0, "short_games": 0, "provisional": False, "previous": None,
+        "min_full_games": 3, "group": "CB", "caution": None,
         "season": "25/26", "league": "Championship", "position": "DM",
         "parts": [{"key": "volume", "label": "Volume", "value": 98.2, "low": 95.4, "high": 100.9},
                   {"key": "high_intensity", "label": "High-intensity running", "value": 108.4, "low": 104.7, "high": 112.2},
@@ -742,3 +743,23 @@ def test_a_broken_physical_blob_leaves_the_data_scores_working(tmp_path):
     html = page(ROWS).replace("</html>", blob("physical", {"sport_science": SPORT_SCIENCE, "rows": [1, 2]}) + "</html>")
     scores = physical_scores(tmp_path, html)
     assert scores.list_score(7)["value"] == 112.5 and scores.list_score(7)["physical"] is None
+
+
+def test_a_provisional_score_from_shorter_games_is_shown_and_labelled(tmp_path):
+    row = dict(physical_row(7, "Championship", "25/26", "dm", physical=108.6, status="sport_science_provisional", full_games=0.0),
+               ss_short_games=5)
+    physical = physical_scores(tmp_path, physical_page([row])).list_score(7)["physical"]
+    assert physical["value"] == 108.6 and physical["provisional"] is True
+    assert (physical["full_games"], physical["short_games"]) == (0.0, 5)
+
+
+def test_with_no_score_this_season_the_earlier_score_comes_beside_it_not_as_it(tmp_path):
+    now = dict(physical_row(7, "Championship", "25/26", "dm", physical=None, status="sport_science_too_few_full_games", full_games=0.0),
+               physical_prev=98.97, physical_prev_season="24/25", physical_prev_league="Championship", physical_prev_pos="dm",
+               physical_prev_status="sport_science")
+    old = physical_row(7, "Championship", "24/25", "dm", physical=98.97)
+    physical = physical_scores(tmp_path, physical_page([now, old])).list_score(7)["physical"]
+    assert physical["value"] is None  # lists, sorting and filters still read this season only
+    prev = physical["previous"]
+    assert (prev["value"], prev["season"], prev["league"], prev["provisional"]) == (98.97, "24/25", "Championship", False)
+    assert prev["band_name"] == "Around average" and prev["low"] == 95.9 and len(prev["parts"]) == 3

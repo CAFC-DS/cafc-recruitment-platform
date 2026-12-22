@@ -50,8 +50,14 @@ export interface PhysicalScore {
   high: number | null;
   band: number | null;
   band_name: string | null;
-  status: "sport_science" | "sport_science_too_few_full_games" | string;
+  status: "sport_science" | "sport_science_provisional" | "sport_science_too_few_full_games" | string;
   full_games: number | null;
+  short_games?: number; // games of 60-89 minutes behind a provisional score (data-scoring PR #12)
+  provisional?: boolean; // scored from shorter games: fewer than 3 full games
+  // With no score this season, his most recent earlier score, shown labelled with its season: never this season's value.
+  previous?: { value: number; band: number | null; band_name: string | null; low: number | null; high: number | null;
+               season: string; league: string; provisional: boolean;
+               parts: { key: string; label: string; value: number | null; low: number | null; high: number | null }[] } | null;
   min_full_games: number | null;
   group: string | null;
   caution: string | null; // e.g. a one-off competition whose scores run high
@@ -62,14 +68,24 @@ export interface PhysicalScore {
 }
 
 const games = (n: number | null) => (n == null ? "—" : `${Math.round(n)} full game${Math.round(n) === 1 ? "" : "s"}`);
+const allGames = (physical: PhysicalScore) => games(physical.full_games)
+  + (physical.short_games ? ` + ${physical.short_games} shorter game${physical.short_games === 1 ? "" : "s"}` : "");
+
+/** "25/26 score (Championship)": the earlier season a shown score comes from, when there is none this season. */
+export const physicalPrevious = (physical: PhysicalScore) => physical.previous
+  ? `${physical.previous.season} score (${physical.previous.league}${physical.previous.provisional ? ", provisional" : ""}): none this season`
+  : "";
 
 /** Why there is no physical score, for a tooltip: "2 full games (90+ min); the score needs 3". */
 export const physicalMissing = (physical: PhysicalScore) =>
-  `No physical score: ${games(physical.full_games)} (90+ min)${physical.min_full_games != null ? `; the score needs ${physical.min_full_games}` : ""}.`;
+  `No physical score this season: ${games(physical.full_games)} (90+ min)${physical.min_full_games != null ? `; the score needs ${physical.min_full_games}, or ${physical.min_full_games} games of 60+ min totalling 270` : ""}.`
+  + (physical.previous ? ` His ${physical.previous.season} score was ${Math.round(physical.previous.value)}.` : "");
 
 /** "Championship · 25/26 · 12 full games": where the physical score comes from. */
 export const physicalSource = (physical: PhysicalScore) =>
-  `${physical.league} · ${physical.season} · ${games(physical.full_games)}`;
+  `${physical.league} · ${physical.season} · ${allGames(physical)}`;
+
+export const PHYSICAL_PROVISIONAL_NOTE = "Provisional: fewer than 3 full games, so games of 60–89 minutes are scaled to a full match. The range is wider.";
 
 export const PHYSICAL_SCALE_NOTE = "100 is the average Championship player at his position; 10 points is one SD.";
 
@@ -278,7 +294,18 @@ export const PlayerPhysical: React.FC<{ physical: PhysicalScore }> = ({ physical
     <div className="info-row">
       <span className="info-label">Physical Score</span>
       <div className="score-stack">
-        {physical.value == null ? (
+        {physical.value == null && physical.previous ? (
+          <div className="score-main profile-score-line">
+            <span title={`${physical.previous.value.toFixed(1)} · ${physical.previous.band_name ?? ""}. ${PHYSICAL_SCALE_NOTE}`}>
+              <DataScoreBox value={physical.previous.value} band={physical.previous.band} />
+            </span>
+            <div className="profile-score-details" role="group" aria-label="Earlier physical score" tabIndex={0}>
+              <span className="data-score-band">{physical.previous.season} score</span>
+              <span className="data-score-context">{physical.previous.league}{physical.previous.provisional ? " · provisional" : ""}</span>
+              <span className="data-score-context">None this season ({allGames(physical)})</span>
+            </div>
+          </div>
+        ) : physical.value == null ? (
           <span className="data-score-context" title={physicalSource(physical)}>{physicalMissing(physical)}</span>
         ) : (
           <div className="score-main profile-score-line">
@@ -287,6 +314,7 @@ export const PlayerPhysical: React.FC<{ physical: PhysicalScore }> = ({ physical
             </span>
             <div className="profile-score-details" role="group" aria-label="Physical score details" tabIndex={0}>
               <span className="data-score-band">{physical.band_name}</span>
+              {physical.provisional && <span className="data-score-context" title={PHYSICAL_PROVISIONAL_NOTE}>Provisional</span>}
               <span className="data-score-context">likely {fmt0(physical.low)}–{fmt0(physical.high)}</span>
               <span className="data-score-context">{physicalSource(physical)}</span>
             </div>

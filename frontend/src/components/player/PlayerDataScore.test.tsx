@@ -200,7 +200,7 @@ test("too few full games: the physical row says so; a caution is shown as a warn
                    status: "sport_science_too_few_full_games", full_games: 1, caution: "One-off 2026 competition." };
   get.mockResolvedValue({ data: { ...response(row(110.2, 4, "Strong starter")), physical: tooFew } });
   render(<PlayerDataScore playerId="external_7" />);
-  expect(await screen.findByText("No physical score: 1 full game (90+ min); the score needs 3.")).toBeInTheDocument();
+  expect(await screen.findByText("No physical score this season: 1 full game (90+ min); the score needs 3, or 3 games of 60+ min totalling 270.")).toBeInTheDocument();
   expect(screen.queryByLabelText("Physical score parts")).not.toBeInTheDocument();
   expect(screen.getByRole("note")).toHaveTextContent("⚠ One-off 2026 competition.");
 });
