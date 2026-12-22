@@ -731,6 +731,9 @@ def test_the_older_composite_physical_score_is_not_shown(tmp_path):
     assert physical_scores(tmp_path, physical_page([old], spec=None)).list_score(7)["physical"] is None
     # Rows whose status is not one of sport science's are left out even in the new format.
     assert physical_scores(tmp_path, physical_page([old])).list_score(7)["physical"] is None
+    # Rows with no physical_status key at all, as the older bundle writes them.
+    bare = {k: v for k, v in old.items() if k != "physical_status"}
+    assert physical_scores(tmp_path, physical_page([bare])).list_score(7)["physical"] is None
     # A page with no physical blob at all still loads.
     assert physical_scores(tmp_path, page(ROWS)).list_score(7)["physical"] is None
 

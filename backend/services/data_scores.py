@@ -602,7 +602,7 @@ def _physical(blob):
         return {}, None
 
     def trim(obj):
-        if "physical_status" in obj and "player_id" in obj:
+        if "player_id" in obj and "pos" in obj:  # a row, in either format: the status check drops old ones later
             return {k: obj.get(k) for k in PHYSICAL_KEEP}
         return obj
     try:
