@@ -23,7 +23,7 @@ test("shows the career score in the scout app's band colour", async () => {
   get.mockResolvedValue({ data: response(row(123.6, 5, "Elite")) });
   render(<PlayerDataScore playerId="external_7" />);
   const box = (await screen.findAllByText("124"))[0];
-  expect(get).toHaveBeenCalledWith("/players/external_7/data-scores");
+  expect(get).toHaveBeenCalledWith("/players/external_7/data-scores", expect.objectContaining({ signal: expect.anything() }));
   expect(box).toHaveStyle({ backgroundColor: "#0B4A3B", color: "#FFFFFF" });
   expect(screen.getByText("Elite")).toBeInTheDocument();
   expect(screen.getByText("Career Data Score")).toBeInTheDocument();
@@ -54,13 +54,12 @@ test("falls back to the CH index when there is no career score", async () => {
 test("renders nothing when there is no score or the request is refused", async () => {
   get.mockResolvedValue({ data: response(null) });
   const { container, unmount } = render(<PlayerDataScore playerId="external_9" />);
-  await waitFor(() => expect(get).toHaveBeenCalled());
-  expect(container).toBeEmptyDOMElement();
+  await waitFor(() => expect(container).toBeEmptyDOMElement());
   unmount();
   get.mockRejectedValue({ response: { status: 403 } });
   const refused = render(<PlayerDataScore playerId="external_9" />);
-  await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
-  expect(refused.container).toBeEmptyDOMElement();
+  await waitFor(() => expect(refused.container).toBeEmptyDOMElement());
+  expect(get).toHaveBeenCalledTimes(2); // a 403 is not retried
 });
 
 const cafc = (gi: { value: number; delta: number } | null, status: string | null = gi ? "ok" : "no_skillcorner") => ({
@@ -74,7 +73,7 @@ test("shows the CAFC Style score under the data score with its best role", async
   expect(await screen.findByText("CAFC Style Score")).toBeInTheDocument();
   expect(screen.getByText("75")).toHaveStyle({ backgroundColor: "#3D68A8", color: "#FFFFFF" }); // 60–79: fits the brief
   expect(screen.getByText("Striker · CF In Behind")).toBeInTheDocument();
-  expect(screen.getByText("Best of 2 roles · 25/26 · 2500 min at striker")).toBeInTheDocument();
+  expect(screen.getByText("Best of 2 roles · 25/26 · 2,500 min")).toBeInTheDocument();
   expect(screen.queryByText(/GI/)).not.toBeInTheDocument();
 });
 
@@ -104,7 +103,7 @@ test("a position with one role is named without repeating the role", async () =>
   get.mockResolvedValue({ data: withCafc({ ...cafc(null), role: "Winger", roles: 1, position: "Winger" }) });
   render(<PlayerDataScore playerId="external_7" />);
   expect(await screen.findByText("Winger")).toBeInTheDocument();
-  expect(screen.getByText("25/26 · 2500 min at winger")).toBeInTheDocument();
+  expect(screen.getByText("25/26 · 2,500 min")).toBeInTheDocument();
 });
 
 test("CAFC Style has its own blue steps on the 0–100 scale, never the data score's green", async () => {
@@ -200,7 +199,7 @@ test("too few full games: the physical row says so; a caution is shown as a warn
                    status: "sport_science_too_few_full_games", full_games: 1, caution: "One-off 2026 competition." };
   get.mockResolvedValue({ data: { ...response(row(110.2, 4, "Strong starter")), physical: tooFew } });
   render(<PlayerDataScore playerId="external_7" />);
-  expect(await screen.findByText("No physical score: 1 full game (90+ min); the score needs 3.")).toBeInTheDocument();
+  expect(await screen.findByText("No physical score this season: 1 full game (90+ min); the score needs 3, or 3 games of 60+ min totalling 270.")).toBeInTheDocument();
   expect(screen.queryByLabelText("Physical score parts")).not.toBeInTheDocument();
   expect(screen.getByRole("note")).toHaveTextContent("⚠ One-off 2026 competition.");
 });

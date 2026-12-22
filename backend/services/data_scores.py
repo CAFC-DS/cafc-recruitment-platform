@@ -73,7 +73,10 @@ CHAMPIONSHIP = "Championship"
 # (100 = the average Championship player at his position, 10 points = one SD between players), so the same band colours.
 # Rows are keyed "<impect id>|<league>|<season>|<position key>", as the scout app's physicalOf reads them. Only the
 # sport-science format counts: an older bundle's composite physical score is a different score and is ignored.
-PHYSICAL_STATUSES = ("sport_science", "sport_science_too_few_full_games")
+# data-scoring PR #12: under 3 full games, games of 60+ minutes give a provisional score (sport_science_provisional),
+# and a season with no score carries his most recent earlier score as physical_prev*. The earlier score is never this
+# season's value: it is returned beside it as "previous", so lists and filters still use this season only.
+PHYSICAL_STATUSES = ("sport_science", "sport_science_provisional", "sport_science_too_few_full_games")
 PHYSICAL_PARTS = ("volume", "high_intensity", "explosive")
 PHYSICAL_PART_LABELS = {"volume": "Volume", "high_intensity": "High-intensity running", "explosive": "Explosive actions"}
 # The scout app's physical words for the CH bands (scout.js physicalBand): physical level is not football level.
@@ -477,13 +480,26 @@ class ScoreIndex:
         spec = self.physical_spec or {}
         labels = dict(PHYSICAL_PART_LABELS, **(spec.get("part_labels") or {}))
         value = row["physical"]
+        parts = lambda r: [{"key": k, "label": labels.get(k, PHYSICAL_PART_LABELS[k]), "value": r[f"ss_part_{k}"],  # noqa: E731
+                            "low": r[f"ss_part_{k}_low"], "high": r[f"ss_part_{k}_high"]} for k in PHYSICAL_PARTS]
+        previous = None
+        if value is None and row.get("physical_prev") is not None:
+            old = self.physical_rows.get((player_id, row.get("physical_prev_league"), row.get("physical_prev_season"),
+                                          row.get("physical_prev_pos")))
+            v = row["physical_prev"]
+            previous = {"value": v, "band": band(v), "band_name": PHYSICAL_BAND_NAMES[band(v)],
+                        "low": old and old["physical_low"], "high": old and old["physical_high"],
+                        "season": row.get("physical_prev_season"), "league": row.get("physical_prev_league"),
+                        "provisional": row.get("physical_prev_status") == "sport_science_provisional",
+                        "parts": parts(old) if old else []}
         return {"value": value, "low": row["physical_low"], "high": row["physical_high"],
                 "band": band(value), "band_name": None if value is None else PHYSICAL_BAND_NAMES[band(value)],
                 "status": row["physical_status"], "full_games": row["ss_full_games"],
+                "short_games": row.get("ss_short_games") or 0,
+                "provisional": row["physical_status"] == "sport_science_provisional", "previous": previous,
                 "min_full_games": spec.get("min_full_games"), "group": row["ss_group"], "caution": row["physical_caution"],
                 "season": word("season"), "league": word("league"), "position": word("position"),
-                "parts": [{"key": k, "label": labels.get(k, PHYSICAL_PART_LABELS[k]), "value": row[f"ss_part_{k}"],
-                           "low": row[f"ss_part_{k}_low"], "high": row[f"ss_part_{k}_high"]} for k in PHYSICAL_PARTS]}
+                "parts": parts(row)}
 
     def cafc_style(self, player_id, season=None):
         """The player's best CAFC Style role in `season` (the data score's headline season), or in his latest season
@@ -591,7 +607,8 @@ def _metric_breakdown(index, position, blob, row_count):
 
 
 PHYSICAL_KEEP = (("player_id", "league", "season", "pos", "physical", "physical_low", "physical_high", "physical_status",
-                  "ss_full_games", "ss_group", "physical_caution")
+                  "ss_full_games", "ss_short_games", "ss_group", "physical_caution", "physical_prev", "physical_prev_season",
+                  "physical_prev_league", "physical_prev_pos", "physical_prev_status")
                  + tuple(f"ss_part_{k}{end}" for k in PHYSICAL_PARTS for end in ("", "_low", "_high")))
 
 
@@ -614,7 +631,7 @@ def _physical(blob):
         for row in (data.get("rows") or {}).values():
             if not isinstance(row, dict) or row.get("physical_status") not in PHYSICAL_STATUSES or row.get("player_id") is None:
                 continue
-            if row["physical_status"] == "sport_science" and row.get("physical") is None:
+            if row["physical_status"] != "sport_science_too_few_full_games" and row.get("physical") is None:
                 continue
             rows[(int(row["player_id"]), row["league"], row["season"], row["pos"])] = row
         return rows, {"min_full_games": spec.get("min_full_games"), "part_labels": spec.get("part_labels") or {}}
