@@ -73,6 +73,7 @@ import {
 import GradeChip from "../components/GradeChip";
 import ListDataScore from "../components/PlayerLists/ListDataScore";
 import ListCafcStyle from "../components/PlayerLists/ListCafcStyle";
+import ListPhysical from "../components/PlayerLists/ListPhysical";
 import EligibilityPills from "../components/eligibility/EligibilityPills";
 import ScoutingTypeBadge from "../components/ScoutingTypeBadge";
 import {
@@ -129,7 +130,7 @@ interface PlayerList {
   avg_performance_score: number | null;
 }
 
-type SortField = "name" | "age" | "club" | "stage" | "score" | "dataScore" | "cafcStyle" | "reports" | "lastReport" | "favorites" | "decisions";
+type SortField = "name" | "age" | "club" | "stage" | "score" | "dataScore" | "cafcStyle" | "physical" | "reports" | "lastReport" | "favorites" | "decisions";
 type SortDirection = "asc" | "desc";
 type SaveProgressState = "idle" | "saving" | "refetching" | "success" | "error";
 
@@ -240,6 +241,8 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
     maxDataScore: "",
     minStyleScore: "",
     maxStyleScore: "",
+    minPhysicalScore: "",
+    maxPhysicalScore: "",
     minAge: "",
     maxAge: "",
     minReports: "",
@@ -483,6 +486,8 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
       if (filters.maxDataScore) apiFilters.maxDataScore = parseFloat(filters.maxDataScore);
       if (filters.minStyleScore) apiFilters.minStyleScore = parseFloat(filters.minStyleScore);
       if (filters.maxStyleScore) apiFilters.maxStyleScore = parseFloat(filters.maxStyleScore);
+      if (filters.minPhysicalScore) apiFilters.minPhysicalScore = parseFloat(filters.minPhysicalScore);
+      if (filters.maxPhysicalScore) apiFilters.maxPhysicalScore = parseFloat(filters.maxPhysicalScore);
 
       // Handle stages array
       if (filters.stages.length > 0) {
@@ -538,6 +543,8 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
       maxDataScore: "",
       minStyleScore: "",
       maxStyleScore: "",
+    minPhysicalScore: "",
+    maxPhysicalScore: "",
       minAge: "",
       maxAge: "",
       minReports: "",
@@ -696,6 +703,10 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
         case "cafcStyle":
           aVal = a.data_score?.cafc?.value ?? -1;
           bVal = b.data_score?.cafc?.value ?? -1;
+          break;
+        case "physical":
+          aVal = a.data_score?.physical?.value ?? -1;
+          bVal = b.data_score?.physical?.value ?? -1;
           break;
         case "reports":
           aVal = a.report_count;
@@ -1797,6 +1808,7 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
                     <option value="score">Score</option>
                     <option value="dataScore">Data score</option>
                     <option value="cafcStyle">CAFC Style Score</option>
+                    <option value="physical">Physical</option>
                     <option value="reports">Reports</option>
                     <option value="favorites">Favorites</option>
                     <option value="decisions">Decisions</option>
@@ -1844,6 +1856,7 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
                 (filters.minScore || filters.maxScore) && `Performance score: ${filters.minScore || "Any"}–${filters.maxScore || "Any"}`,
                 (filters.minDataScore || filters.maxDataScore) && `Data score: ${filters.minDataScore || "Any"}–${filters.maxDataScore || "Any"}`,
                 (filters.minStyleScore || filters.maxStyleScore) && `CAFC Style Score: ${filters.minStyleScore || "Any"}–${filters.maxStyleScore || "Any"}`,
+                (filters.minPhysicalScore || filters.maxPhysicalScore) && `Physical: ${filters.minPhysicalScore || "Any"}–${filters.maxPhysicalScore || "Any"}`,
                 (filters.minAge || filters.maxAge) && `Age: ${filters.minAge || "Any"}–${filters.maxAge || "Any"}`,
                 (filters.minReports || filters.maxReports) && `Reports: ${filters.minReports || "Any"}–${filters.maxReports || "Any"}`,
                 filters.recencyMonths && `Last ${filters.recencyMonths} months`,
@@ -1908,6 +1921,9 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
                         </th>
                         <th onClick={() => handleSort("cafcStyle")} style={{ cursor: "pointer" }} title="CAFC Style Score: style fit to the Charlton brief, 0–100">
                           Style {sortField === "cafcStyle" && (sortDirection === "asc" ? "↑" : "↓")}
+                        </th>
+                        <th onClick={() => handleSort("physical")} style={{ cursor: "pointer" }} title="Physical score: 100 is the average Championship player at his position">
+                          Physical {sortField === "physical" && (sortDirection === "asc" ? "↑" : "↓")}
                         </th>
                         <th title="GBE and ESC eligibility from FMDB">GBE / ESC</th>
                         <th onClick={() => handleSort("reports")} style={{ cursor: "pointer" }}>
@@ -2155,6 +2171,9 @@ const PlayerListsPage: React.FC<PlayerListsPageProps> = ({
                             </td>
                             <td>
                               <ListCafcStyle cafc={player.data_score?.cafc} />
+                            </td>
+                            <td>
+                              <ListPhysical physical={player.data_score?.physical} />
                             </td>
                             <td>
                               <EligibilityPills gbe={player.eligibility?.gbe} esc={player.eligibility?.esc} size="sm" emptyDash />

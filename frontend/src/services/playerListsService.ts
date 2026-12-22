@@ -7,7 +7,7 @@ import type { Eligibility } from "../components/eligibility/types";
  */
 import axiosInstance from "../axiosInstance";
 import { appendIntelFilters, type IntelListFilters } from "../utils/intelListFilters";
-import type { CafcStyle } from "../components/player/PlayerDataScore";
+import type { CafcStyle, PhysicalScore } from "../components/player/PlayerDataScore";
 
 // ========== Type Definitions ==========
 
@@ -38,9 +38,18 @@ export const cafcStyleCells = (cafc?: CafcStyle | null): (string | number)[] =>
     ? [cafc.value.toFixed(1), `${cafc.position}${cafc.roles > 1 ? ` · ${cafc.role}` : ""}`, cafc.gi ? cafc.gi.value.toFixed(1) : "N/A"]
     : ["N/A", "N/A", "N/A"];
 
+/** The physical export cells: score, then Volume, High-intensity and Explosive parts; N/A without a score. */
+export const physicalCells = (physical?: PhysicalScore | null): string[] => {
+  if (!physical || physical.value == null) return ["N/A", "N/A", "N/A", "N/A"];
+  const part = (key: string) => physical.parts.find((p) => p.key === key)?.value;
+  const cell = (v?: number | null) => (v == null ? "N/A" : v.toFixed(1));
+  return [cell(physical.value), cell(part("volume")), cell(part("high_intensity")), cell(part("explosive"))];
+};
+
 export interface ListDataScore {
   kind: "career" | "ch_index";
   cafc?: CafcStyle | null; // CAFC Style Score, as the profile shows it; null when the player has none
+  physical?: PhysicalScore | null; // physical score, as the profile shows it; null when the player has no physical data
   value: number;
   band: number | null;
   band_name: string | null;
@@ -208,6 +217,8 @@ export interface PlayerListFilters extends IntelListFilters {
   maxDataScore?: number;
   minStyleScore?: number;
   maxStyleScore?: number;
+  minPhysicalScore?: number;
+  maxPhysicalScore?: number;
   minReports?: number;
   maxReports?: number;
   stages?: string; // Comma-separated
@@ -245,6 +256,8 @@ export const getAllListsWithDetails = async (
     if (filters.maxDataScore !== undefined) params.append("max_data_score", filters.maxDataScore.toString());
     if (filters.minStyleScore !== undefined) params.append("min_style_score", filters.minStyleScore.toString());
     if (filters.maxStyleScore !== undefined) params.append("max_style_score", filters.maxStyleScore.toString());
+    if (filters.minPhysicalScore !== undefined) params.append("min_physical_score", filters.minPhysicalScore.toString());
+    if (filters.maxPhysicalScore !== undefined) params.append("max_physical_score", filters.maxPhysicalScore.toString());
     if (filters.minReports !== undefined) params.append("min_reports", filters.minReports.toString());
     if (filters.maxReports !== undefined) params.append("max_reports", filters.maxReports.toString());
     if (filters.stages) params.append("stages", filters.stages);
@@ -582,6 +595,10 @@ export const exportPlayersToCSV = (players: PlayerInList[], filename: string = "
     "CAFC Style Score",
     "CAFC Style Role",
     "CAFC Style Score with GI",
+    "Physical",
+    "Physical Volume",
+    "Physical High-intensity",
+    "Physical Explosive",
     "Reports",
     "Live Reports",
     "Video Reports",
@@ -600,6 +617,7 @@ export const exportPlayersToCSV = (players: PlayerInList[], filename: string = "
     player.data_score ? Math.round(player.data_score.value) : "N/A",
     player.data_score ? (player.data_score.kind === "career" ? "Career" : "CH index") : "N/A",
     ...cafcStyleCells(player.data_score?.cafc),
+    ...physicalCells(player.data_score?.physical),
     player.report_count,
     player.live_reports,
     player.video_reports,

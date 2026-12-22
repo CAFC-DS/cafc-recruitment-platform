@@ -202,7 +202,7 @@
 
 .rec-queue-table {
   width: 100%;
-  min-width: 66rem;
+  min-width: 71rem;
   border-collapse: collapse;
   font-size: 0.84rem;
   table-layout: fixed;
@@ -214,6 +214,7 @@
 .rec-queue-table .col-scout-score { width: 4.5rem; }
 .rec-queue-table .col-data-score { width: 5rem; }
 .rec-queue-table .col-style-score { width: 5.5rem; }
+.rec-queue-table .col-physical-score { width: 5rem; }
 .rec-queue-table .col-cost { width: 15%; }
 .rec-queue-table .col-submitted { width: 13%; }
 .rec-queue-table .col-status { width: 13%; }
@@ -298,7 +299,7 @@
   min-width: 0;
 }
 
-.rec-queue-table thead th:is(.col-scout-score, .col-data-score, .col-style-score),
+.rec-queue-table thead th:is(.col-scout-score, .col-data-score, .col-style-score, .col-physical-score),
 .rec-queue-table tbody td.cell-score {
   padding-inline: 0.35rem;
   text-align: center;

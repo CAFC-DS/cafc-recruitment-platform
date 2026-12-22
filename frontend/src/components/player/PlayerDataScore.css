@@ -123,3 +123,32 @@
   line-height: 1.25;
 }
 .score-sub .info-icon { font-size: 0.8rem; }
+
+/* Physical score: the CH band colours (getDataScoreBandStyle); its three parts sit in a row of small boxes. */
+.physical-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+}
+
+.physical-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+
+.physical-caution {
+  font-size: 0.75rem;
+  color: #9a5b00;
+}
+
+.physical-caution-mark {
+  font-size: 0.75rem;
+  color: #9a5b00;
+}
+
+.physical-caution-tip {
+  margin-top: 0.25rem;
+  font-weight: 600;
+}

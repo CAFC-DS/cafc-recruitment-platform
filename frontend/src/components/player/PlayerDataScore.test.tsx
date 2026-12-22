@@ -170,3 +170,44 @@ test("an older response without history shows neither section", async () => {
   expect(screen.queryByLabelText("Seasons and positions")).not.toBeInTheDocument();
   expect(screen.queryByText("Other positions")).not.toBeInTheDocument();
 });
+
+const physical = {
+  value: 104.6, low: 101.5, high: 107.7, band: 3, band_name: "Above average", status: "sport_science",
+  full_games: 12, min_full_games: 3, group: "CB", caution: null as string | null, season: "25/26", league: "Championship", position: "Centre-back",
+  parts: [{ key: "volume", label: "Volume", value: 98.2, low: 95.4, high: 100.9 },
+          { key: "high_intensity", label: "High-intensity running", value: 116.4, low: 112.1, high: 120.2 },
+          { key: "explosive", label: "Explosive actions", value: 91.1, low: 87.3, high: 95.8 }],
+};
+
+test("shows the physical score under the data score with its range and three parts", async () => {
+  get.mockResolvedValue({ data: { ...response(row(110.2, 4, "Strong starter")), physical } });
+  render(<PlayerDataScore playerId="external_7" />);
+  expect(await screen.findByText("Physical Score")).toBeInTheDocument();
+  expect(screen.getByText("105")).toBeInTheDocument();
+  expect(screen.getByText("Above average")).toBeInTheDocument();
+  expect(screen.getByText("likely 102–108")).toBeInTheDocument();
+  expect(screen.getByText("Championship · 25/26 · 12 full games")).toBeInTheDocument();
+  const parts = screen.getByLabelText("Physical score parts");
+  expect(parts).toHaveTextContent("Volume98");
+  expect(parts).toHaveTextContent("High-intensity running116");
+  expect(parts).toHaveTextContent("Explosive actions91");
+  // each part in its own band colour, on the data score's scale: 116 is band 5, 91 below Championship level
+  expect(screen.getByText("116")).toHaveStyle({ backgroundColor: "#0B4A3B" });
+});
+
+test("too few full games: the physical row says so; a caution is shown as a warning", async () => {
+  const tooFew = { ...physical, value: null, low: null, high: null, band: null, band_name: null,
+                   status: "sport_science_too_few_full_games", full_games: 1, caution: "One-off 2026 competition." };
+  get.mockResolvedValue({ data: { ...response(row(110.2, 4, "Strong starter")), physical: tooFew } });
+  render(<PlayerDataScore playerId="external_7" />);
+  expect(await screen.findByText("No physical score: 1 full game (90+ min); the score needs 3.")).toBeInTheDocument();
+  expect(screen.queryByLabelText("Physical score parts")).not.toBeInTheDocument();
+  expect(screen.getByRole("note")).toHaveTextContent("⚠ One-off 2026 competition.");
+});
+
+test("no physical row when the player has no physical data", async () => {
+  get.mockResolvedValue({ data: { ...response(row(110.2, 4, "Strong starter")), physical: null } });
+  render(<PlayerDataScore playerId="external_7" />);
+  await screen.findByText("Strong starter");
+  expect(screen.queryByText("Physical Score")).not.toBeInTheDocument();
+});

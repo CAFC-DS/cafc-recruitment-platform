@@ -236,7 +236,9 @@ test("the accordion shows each player's Performance and Data score", async () =>
     items: [
       { id: 11, player_name: "Kofi Mensah", recommended_position: "LWB", player_date_of_birth: "2005-03-01", submitted_at: "2026-11-25T09:00:00", status: "Under Review" as const,
         avg_performance_score: 7, data_score: { kind: "career" as const, value: 114.2, band: 4, band_name: "Strong starter", position: "LWB", season: "25/26", seasons: 3, min: 3000,
-          cafc: { value: 63.4, role: "FB", roles: 1, position: "Full-back / wing-back", season: "25/26", min: 3000, gi_status: "ok", gi: { value: 70.1, delta: 6.7 } } } },
+          cafc: { value: 63.4, role: "FB", roles: 1, position: "Full-back / wing-back", season: "25/26", min: 3000, gi_status: "ok", gi: { value: 70.1, delta: 6.7 } },
+          physical: { value: 108.6, low: 104, high: 113, band: 4, band_name: "Well above average", status: "sport_science", full_games: 15, min_full_games: 3,
+            group: "LB/LWB", caution: null, season: "25/26", league: "Championship", position: "LWB", parts: [] } } },
       { id: 12, player_name: "Ryan Clarke", recommended_position: "LWB", player_date_of_birth: "1999-11-30", submitted_at: "2026-08-24T09:00:00", status: "Submitted" as const,
         avg_performance_score: null, data_score: null },
     ],
@@ -252,8 +254,10 @@ test("the accordion shows each player's Performance and Data score", async () =>
   expect(within(panel).getByRole("columnheader", { name: "Style" })).toBeInTheDocument();
   expect(within(kofi).getByText("63")).toBeInTheDocument();
   expect(within(kofi).getByText("▲")).toBeInTheDocument();
+  expect(within(panel).getByRole("columnheader", { name: "Physical" })).toBeInTheDocument();
+  expect(within(kofi).getByText("109")).toBeInTheDocument();
   const ryan = screen.getByText("Ryan Clarke").closest("tr") as HTMLElement;
-  expect(within(ryan).getAllByText("—").length).toBe(3);
+  expect(within(ryan).getAllByText("—").length).toBe(4);
 });
 
 
