@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { AdvancedFilters, PlayerListFilters } from "./AdvancedFilters";
 
 const emptyFilters: PlayerListFilters = {
-  playerName: "", position: "", club: "", competition: [], minScore: "", maxScore: "", minDataScore: "", maxDataScore: "", minStyleScore: "", maxStyleScore: "",
+  playerName: "", position: "", club: "", competition: [], minScore: "", maxScore: "", minDataScore: "", maxDataScore: "", minStyleScore: "", maxStyleScore: "", minPhysicalScore: "", maxPhysicalScore: "",
   minAge: "", maxAge: "", minReports: "", maxReports: "", stages: [],
   archivedReasons: [], initialReasons: [], recencyMonths: "", addedFrom: "", addedTo: "", gbeStatuses: [], escStatuses: [],
 };

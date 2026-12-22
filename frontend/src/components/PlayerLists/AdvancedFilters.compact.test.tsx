@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { AdvancedFilters, PlayerListFilters } from './AdvancedFilters';
-const filters: PlayerListFilters = { playerName: '', position: '', club: '', competition: [], minScore: '', maxScore: '', minDataScore: '', maxDataScore: '', minStyleScore: '', maxStyleScore: '', minAge: '', maxAge: '', minReports: '', maxReports: '', stages: [], archivedReasons: [], initialReasons: [], recencyMonths: '' };
+const filters: PlayerListFilters = { playerName: '', position: '', club: '', competition: [], minScore: '', maxScore: '', minDataScore: '', maxDataScore: '', minStyleScore: '', maxStyleScore: '', minPhysicalScore: '', maxPhysicalScore: '', minAge: '', maxAge: '', minReports: '', maxReports: '', stages: [], archivedReasons: [], initialReasons: [], recencyMonths: '' };
 beforeEach(() => {
   Object.defineProperty(window, 'matchMedia', { writable: true, value: jest.fn().mockImplementation(query => ({ matches: false, media: query, onchange: null, addListener: jest.fn(), removeListener: jest.fn(), addEventListener: jest.fn(), removeEventListener: jest.fn(), dispatchEvent: jest.fn() })) });
 });
@@ -208,4 +208,25 @@ test('Intel date displays day first for saved filters, new dates, and applied ch
   const applied = props.onFilterChange.mock.calls[0][0];
   rerender(<AdvancedFilters {...props} filters={applied} showFilters={false} />);
   expect(screen.getByRole('button', { name: 'Remove filter Intel date: 05/12/2026–03/01/2027' })).toBeInTheDocument();
+});
+
+test('the physical range sits with the scores and shows as a removable filter', () => {
+  const onFilterChange = jest.fn();
+  const { unmount } = render(<AdvancedFilters {...props} onFilterChange={onFilterChange} showFilters filters={{...filters, minPhysicalScore:'100', maxPhysicalScore:'115'}} />);
+  expect(screen.getByLabelText('Minimum physical')).toHaveValue(100);
+  expect(screen.getByRole('button', {name:'Filters (1)'})).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', {name:'Remove filter Physical 100–115'}));
+  expect(onFilterChange).toHaveBeenCalledWith({minPhysicalScore:'', maxPhysicalScore:''});
+  unmount();
+  const apply = jest.fn();
+  render(<AdvancedFilters {...props} onFilterChange={apply} />);
+  fireEvent.change(screen.getByLabelText('Minimum physical'), {target:{value:'108'}});
+  fireEvent.click(screen.getByRole('button', {name:'Apply filters'}));
+  expect(apply).toHaveBeenCalledWith({...filters, minPhysicalScore:'108'});
+});
+
+test('the full filter panel has the physical range beside CAFC Style', () => {
+  render(<AdvancedFilters {...props} compact={false} onFilterChange={jest.fn()} />);
+  expect(screen.getByText('Physical')).toBeInTheDocument();
+  expect(screen.getByLabelText('Maximum physical')).toBeInTheDocument();
 });

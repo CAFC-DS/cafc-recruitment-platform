@@ -11,6 +11,8 @@ import { getRecommendationStatusConfig } from '../utils/agentRecommendationStatu
 import GradeChip from '../components/GradeChip';
 import ListDataScore from '../components/PlayerLists/ListDataScore';
 import ListCafcStyle from '../components/PlayerLists/ListCafcStyle';
+import ListPhysical from '../components/PlayerLists/ListPhysical';
+import { physicalMissing } from '../components/player/PlayerDataScore';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useTheme } from '../contexts/ThemeContext';
 import { getStageBgColor, getStageTextColor } from '../styles/playerLists.theme';
@@ -600,7 +602,7 @@ const ExternalRecommendationsListPage: React.FC = () => {
     filters.expected_salary_min || filters.expected_salary_max ? { key: 'salary', label: `Salary ${filters.expected_salary_min || 'any'} to ${filters.expected_salary_max || 'any'}`, clear: { expected_salary_min: '', expected_salary_max: '' } } : null,
   ] as Array<ActiveFilter | null>).filter((entry): entry is ActiveFilter => entry !== null);
 
-  const columnCount = 9 + (canSelect ? 1 : 0) + (canSeeStage ? 1 : 0);
+  const columnCount = 10 + (canSelect ? 1 : 0) + (canSeeStage ? 1 : 0);
 
   return (
     <div className="page-reports-cafc container-fluid py-3 page-lists-cafc rec-queue">
@@ -754,6 +756,7 @@ const ExternalRecommendationsListPage: React.FC = () => {
               <th className="col-scout-score" scope="col">Scout</th>
               <th className="col-data-score" scope="col">Data</th>
               <th className="col-style-score" scope="col">Style</th>
+              <th className="col-physical-score" scope="col" title="Physical score: 100 is the average Championship player at his position">Physical</th>
               <th className="col-cost">Deal &amp; cost</th>
               <th className="col-submitted"><span className="rec-queue-sort-pair">{renderSort('agent_name', 'Agent')}{renderSort('date', 'Submitted')}</span></th>
               <th className="col-status">{renderSort('status', 'Status')}</th>
@@ -848,6 +851,13 @@ const ExternalRecommendationsListPage: React.FC = () => {
                           <ListCafcStyle cafc={item.data_score.cafc} size="sm" />
                         </span>
                       ) : <span className="rec-queue-missing-score"><span aria-hidden="true">—</span><span className="visually-hidden">No style score</span></span>}
+                    </td>
+                    <td className="cell-score">
+                      {item.data_score?.physical?.value != null ? <ListPhysical physical={item.data_score.physical} size="sm" /> : (
+                        <span className="rec-queue-missing-score" title={item.data_score?.physical ? physicalMissing(item.data_score.physical) : undefined}>
+                          <span aria-hidden="true">—</span><span className="visually-hidden">No physical score</span>
+                        </span>
+                      )}
                     </td>
                     <td className="cell-cost">
                       <div className="rec-queue-line" title={dealAndFee}>{dealAndFee}</div>

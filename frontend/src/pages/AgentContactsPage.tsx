@@ -6,6 +6,8 @@ import SubmissionStatusBadge from '../components/agents/SubmissionStatusBadge';
 import GradeChip from '../components/GradeChip';
 import ListDataScore from '../components/PlayerLists/ListDataScore';
 import ListCafcStyle from '../components/PlayerLists/ListCafcStyle';
+import ListPhysical from '../components/PlayerLists/ListPhysical';
+import { physicalMissing } from '../components/player/PlayerDataScore';
 import { DataScoreBox } from '../components/player/PlayerDataScore';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { agentContactsService } from '../services/agentContactsService';
@@ -132,12 +134,13 @@ const AgentContactsPage: React.FC = () => {
           <table className="agent-contacts-recs">
             <thead>
               <tr>
-                <th style={{ width: showScores ? '20%' : '30%' }}>Player</th>
-                <th style={{ width: showScores ? '10%' : '14%' }}>Position</th>
+                <th style={{ width: showScores ? '17%' : '30%' }}>Player</th>
+                <th style={{ width: showScores ? '9%' : '14%' }}>Position</th>
                 <th style={{ width: '7%' }}>Age</th>
                 {showScores ? <th style={{ width: '11%' }}>Performance</th> : null}
                 {showScores ? <th style={{ width: '10%' }}>Data score</th> : null}
                 {showScores ? <th style={{ width: '8%' }} title="CAFC Style Score: style fit to the Charlton brief, 0–100">Style</th> : null}
+                {showScores ? <th style={{ width: '8%' }} title="Physical score: 100 is the average Championship player at his position">Physical</th> : null}
                 <th style={{ width: '14%' }}>Submitted</th>
                 <th>Status</th>
               </tr>
@@ -156,6 +159,11 @@ const AgentContactsPage: React.FC = () => {
                   ) : null}
                   {showScores ? (
                     <td>{rec.data_score?.cafc ? <ListCafcStyle cafc={rec.data_score.cafc} size="sm" /> : <span className="agent-contacts-dash" title="No CAFC Style Score">—</span>}</td>
+                  ) : null}
+                  {showScores ? (
+                    <td>{rec.data_score?.physical?.value != null ? <ListPhysical physical={rec.data_score.physical} size="sm" /> : (
+                      <span className="agent-contacts-dash" title={rec.data_score?.physical ? physicalMissing(rec.data_score.physical) : "No physical score"}>—</span>
+                    )}</td>
                   ) : null}
                   <td>{formatDate(rec.submitted_at)}</td>
                   <td><SubmissionStatusBadge status={rec.status} short /></td>

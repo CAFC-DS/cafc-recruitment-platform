@@ -1,4 +1,4 @@
-"""Lists filter on average performance score (decimals), on data score and on CAFC Style."""
+"""Lists filter on average performance score (decimals), on data score, on CAFC Style and on the physical score."""
 import asyncio
 import os
 import sys
@@ -24,7 +24,10 @@ def test_score_in_range_handles_decimals_and_missing_scores():
 STYLE = {"value": 63.6, "role": "CB", "roles": 1, "position": "CB", "season": "25/26", "min": 3000, "gi_status": None, "gi": None}
 
 
-def _fetch(style=STYLE, **filters):
+PHYSICAL = {"value": 104.5, "low": 101.4, "high": 107.6, "band": 3, "band_name": "Above average", "status": "sport_science", "parts": []}
+
+
+def _fetch(style=STYLE, physical=PHYSICAL, **filters):
     """Runs the endpoint with two players; the database layer is faked by query text."""
     rows = {
         "lists": [(1, "RCB", None, 1, None, None, None, None, None)],
@@ -59,7 +62,7 @@ def _fetch(style=STYLE, **filters):
     )
     defaults.update(filters)
     score = {"kind": "career", "value": 103.4, "band": 3, "band_name": "Starter", "position": "CB", "season": "25/26", "seasons": 3, "min": 3000,
-             "cafc": style}
+             "cafc": style, "physical": physical}
     with patch.object(main, "get_snowflake_connection", return_value=connection), \
          patch.object(main, "ensure_player_lists_category_column"), \
          patch.object(main.data_scores, "list_score", side_effect=lambda pid: score if pid == 7 else None):
@@ -97,3 +100,16 @@ def test_style_range_uses_the_whole_number_shown_and_hides_players_without_one()
     # a data score but no CAFC Style score: kept with no bound, dropped once one is set
     assert _fetch(style=None) == ["Scored", "Unscored"]
     assert _fetch(style=None, max_style_score=100) == []
+
+
+def test_physical_range_uses_the_whole_number_shown_and_hides_players_without_one():
+    assert _fetch(min_physical_score=105, max_physical_score=105) == ["Scored"]  # 104.5 shows as 105
+    assert _fetch(min_physical_score=106) == []
+    assert _fetch(max_physical_score=104) == []
+    assert _fetch(min_physical_score=1) == ["Scored"]  # Unscored has no data score, so no physical score either
+    assert _fetch(physical=None) == ["Scored", "Unscored"]
+    assert _fetch(physical=None, max_physical_score=200) == []
+    # too few full games: a status but no score, so he drops out once a bound is set
+    too_few = dict(PHYSICAL, value=None, band=None, band_name=None, status="sport_science_too_few_full_games")
+    assert _fetch(physical=too_few) == ["Scored", "Unscored"]
+    assert _fetch(physical=too_few, min_physical_score=0) == []

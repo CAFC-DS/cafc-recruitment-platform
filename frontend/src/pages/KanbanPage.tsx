@@ -116,6 +116,8 @@ const KanbanPage: React.FC<KanbanPageProps> = ({
     maxDataScore: "",
     minStyleScore: "",
     maxStyleScore: "",
+    minPhysicalScore: "",
+    maxPhysicalScore: "",
     minAge: "",
     maxAge: "",
     minReports: "",
@@ -331,6 +333,8 @@ const KanbanPage: React.FC<KanbanPageProps> = ({
       if (filters.maxDataScore) apiFilters.maxDataScore = parseFloat(filters.maxDataScore);
       if (filters.minStyleScore) apiFilters.minStyleScore = parseFloat(filters.minStyleScore);
       if (filters.maxStyleScore) apiFilters.maxStyleScore = parseFloat(filters.maxStyleScore);
+      if (filters.minPhysicalScore) apiFilters.minPhysicalScore = parseFloat(filters.minPhysicalScore);
+      if (filters.maxPhysicalScore) apiFilters.maxPhysicalScore = parseFloat(filters.maxPhysicalScore);
 
       // Handle stages array
       if (filters.stages.length > 0) {
@@ -377,6 +381,8 @@ const KanbanPage: React.FC<KanbanPageProps> = ({
       maxDataScore: "",
       minStyleScore: "",
       maxStyleScore: "",
+    minPhysicalScore: "",
+    maxPhysicalScore: "",
       minAge: "",
       maxAge: "",
       minReports: "",

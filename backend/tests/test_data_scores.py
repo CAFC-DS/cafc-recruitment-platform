@@ -89,9 +89,11 @@ def test_list_score_is_career_then_ch_index_then_none(tmp_path):
     source.write_text(page(rows))
     scores = DataScores(env={"DATA_SCORES_FILE": str(source)})
     assert scores.list_score(7) == {"kind": "career", "value": 112.5, "band": 4, "band_name": "Strong starter",
-                                    "position": "DM", "season": "25/26", "seasons": 1, "min": 1800, "cafc": None}
+                                    "position": "DM", "season": "25/26", "seasons": 1, "min": 1800, "cafc": None,
+                                    "physical": None}
     assert scores.list_score(9) == {"kind": "ch_index", "value": 96.4, "band": 1, "band_name": "Squad level",
-                                    "position": "AM", "season": "26/27", "seasons": None, "min": 120, "cafc": None}
+                                    "position": "AM", "season": "26/27", "seasons": None, "min": 120, "cafc": None,
+                                    "physical": None}
     assert scores.list_score(10) is None
     assert scores.list_score(999) is None
     assert scores.list_score(None) is None
@@ -649,3 +651,91 @@ def test_a_page_without_secondary_blobs_has_an_own_position_history(tmp_path):
     assert out["other_positions"] == []
     assert [(r["season"], r["position"], r["kind"]) for r in out["history"]] == [
         ("25/26", "STRIKER", "primary"), ("25/26", "CB", "primary"), ("24/25", "STRIKER", "primary")]
+
+
+SPORT_SCIENCE = {"version": "sport-science-v3", "min_full_games": 3,
+                 "part_labels": {"volume": "Volume", "high_intensity": "High-intensity running", "explosive": "Explosive actions"}}
+
+
+def physical_row(player, league, season, pos, physical=104.6, status="sport_science", full_games=12.0, caution=None):
+    """A d-physical row as data-scoring PR #11 writes it, with some of the fields the platform does not read."""
+    parts = {} if physical is None else {
+        "ss_part_volume": 98.2, "ss_part_volume_low": 95.4, "ss_part_volume_high": 100.9,
+        "ss_part_high_intensity": 108.4, "ss_part_high_intensity_low": 104.7, "ss_part_high_intensity_high": 112.2,
+        "ss_part_explosive": 107.1, "ss_part_explosive_low": 103.3, "ss_part_explosive_high": 110.8}
+    return {"player_id": float(player), "league": league, "season": season, "pos": pos, "status": "provisional",
+            "physical": physical, "physical_low": None if physical is None else round(physical - 3.1, 1),
+            "physical_high": None if physical is None else round(physical + 3.1, 1), "physical_status": status,
+            "ss_full_games": full_games, "ss_group": "CB", "physical_caution": caution,
+            "ss_distance": 10713.5, "ss_distance_avg": 10818.2, "ss_distance_bar": 11452.6, "ss_distance_z": -0.15,
+            "ss_distance_rag": "amber", "psv99": 28.0, "speed": 77.4, **parts}
+
+
+def physical_page(rows, spec=SPORT_SCIENCE):
+    physical = {"version": "physical-research-v2", "rows": {f"{int(r['player_id'])}|{r['league']}|{r['season']}|{r['pos']}": r for r in rows}}
+    if spec is not None:
+        physical["sport_science"] = spec
+    return page(ROWS).replace("</html>", blob("physical", physical) + "</html>")
+
+
+def physical_scores(tmp_path, html):
+    source = tmp_path / "cafc_scout.html"
+    source.write_text(html)
+    return DataScores(env={"DATA_SCORES_FILE": str(source)})
+
+
+def test_physical_score_is_the_headline_season_league_and_position(tmp_path):
+    # Player 7's headline is DM 25/26 in the Championship: the CB row and the older season are not picked.
+    scores = physical_scores(tmp_path, physical_page([
+        physical_row(7, "Championship", "25/26", "dm"),
+        physical_row(7, "Championship", "25/26", "cb", physical=120.0),
+        physical_row(7, "Championship", "24/25", "cb", physical=90.0),
+        physical_row(8, "League One", "25/26", "cb", physical=91.4, caution="One-off competition."),
+    ]))
+    physical = scores.for_player(7)["physical"]
+    assert physical == {
+        "value": 104.6, "low": 101.5, "high": 107.7, "band": 3, "band_name": "Above average", "status": "sport_science",
+        "full_games": 12.0, "min_full_games": 3, "group": "CB", "caution": None,
+        "season": "25/26", "league": "Championship", "position": "DM",
+        "parts": [{"key": "volume", "label": "Volume", "value": 98.2, "low": 95.4, "high": 100.9},
+                  {"key": "high_intensity", "label": "High-intensity running", "value": 108.4, "low": 104.7, "high": 112.2},
+                  {"key": "explosive", "label": "Explosive actions", "value": 107.1, "low": 103.3, "high": 110.8}]}
+    assert scores.list_score(7)["physical"] == physical  # the list rows carry exactly what the profile shows
+    eight = scores.list_score(8)["physical"]
+    assert eight["value"] == 91.4 and eight["band"] == 0 and eight["band_name"] == "Well below average"
+    assert eight["caution"] == "One-off competition."
+
+
+def test_too_few_full_games_comes_back_with_its_status_and_no_score(tmp_path):
+    scores = physical_scores(tmp_path, physical_page([
+        physical_row(7, "Championship", "25/26", "dm", physical=None, status="sport_science_too_few_full_games", full_games=2.0)]))
+    physical = scores.list_score(7)["physical"]
+    assert physical["value"] is None and physical["band"] is None and physical["band_name"] is None
+    assert physical["status"] == "sport_science_too_few_full_games"
+    assert (physical["full_games"], physical["min_full_games"]) == (2.0, 3)
+    assert [p["value"] for p in physical["parts"]] == [None, None, None]
+
+
+def test_no_physical_row_for_the_headline_means_no_physical_score(tmp_path):
+    # A score at another position or league that season is a different reference: the scout app shows none either.
+    scores = physical_scores(tmp_path, physical_page([physical_row(7, "Championship", "25/26", "cb"),
+                                                      physical_row(7, "League One", "25/26", "dm")]))
+    assert scores.for_player(7)["physical"] is None
+    assert scores.list_score(7)["physical"] is None
+    assert scores.for_player(999)["physical"] is None
+
+
+def test_the_older_composite_physical_score_is_not_shown(tmp_path):
+    # The bundle before data-scoring PR #11 has a physical score of its own (no sport_science key, no physical_status).
+    old = dict(physical_row(7, "Championship", "25/26", "dm"), physical_status=None)
+    assert physical_scores(tmp_path, physical_page([old], spec=None)).list_score(7)["physical"] is None
+    # Rows whose status is not one of sport science's are left out even in the new format.
+    assert physical_scores(tmp_path, physical_page([old])).list_score(7)["physical"] is None
+    # A page with no physical blob at all still loads.
+    assert physical_scores(tmp_path, page(ROWS)).list_score(7)["physical"] is None
+
+
+def test_a_broken_physical_blob_leaves_the_data_scores_working(tmp_path):
+    html = page(ROWS).replace("</html>", blob("physical", {"sport_science": SPORT_SCIENCE, "rows": [1, 2]}) + "</html>")
+    scores = physical_scores(tmp_path, html)
+    assert scores.list_score(7)["value"] == 112.5 and scores.list_score(7)["physical"] is None

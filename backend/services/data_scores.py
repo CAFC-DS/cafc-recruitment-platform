@@ -3,7 +3,8 @@
 The weekly scout refresh publishes one self-contained page, published/<run_id>/cafc_scout.html, and points
 published/latest.json at it. The scores sit inside that page as gzip + base64 blobs (data-scoring
 python/package_scout.py): d-meta holds the column names and positions, d-<position> holds that position's rows column
-by column. Other blobs (league_view, physical, ...) belong to the scout app and are ignored.
+by column. d-physical (the scout app's physical.json) gives the physical score; other blobs (league_view, ...) belong
+to the scout app and are ignored.
 Temporary until the scores land in Snowflake.
 
 Variables: DATA_SCORES_BUCKET, DATA_SCORES_ENDPOINT, DATA_SCORES_ACCESS_KEY_ID, DATA_SCORES_SECRET_ACCESS_KEY,
@@ -67,6 +68,17 @@ QUANTILES = (0.10, 0.25, 0.50, 0.75, 0.90)
 REGULAR_MINUTES, MIN_REGULARS = 900, 20
 POOL_SEASONS = 3  # a league-season under MIN_REGULARS is combined with the seasons before it, up to three in all
 CHAMPIONSHIP = "Championship"
+# Physical score (d-physical, data-scoring PR #11, sport-science-v3): the head of sport science's six SkillCorner metrics
+# per full game against the Championship 2026/27 bars for the position, in three equal parts. On the CH index's scale
+# (100 = the average Championship player at his position, 10 points = one SD between players), so the same band colours.
+# Rows are keyed "<impect id>|<league>|<season>|<position key>", as the scout app's physicalOf reads them. Only the
+# sport-science format counts: an older bundle's composite physical score is a different score and is ignored.
+PHYSICAL_STATUSES = ("sport_science", "sport_science_too_few_full_games")
+PHYSICAL_PARTS = ("volume", "high_intensity", "explosive")
+PHYSICAL_PART_LABELS = {"volume": "Volume", "high_intensity": "High-intensity running", "explosive": "Explosive actions"}
+# The scout app's physical words for the CH bands (scout.js physicalBand): physical level is not football level.
+PHYSICAL_BAND_NAMES = ["Well below average", "Below average", "Around average", "Above average", "Well above average",
+                       "Far above average"]
 
 # The scout app's CH bands (data-scoring dashboard/scout/scout.js BANDS): fixed cut-offs at the Championship's
 # 20th/40th/60th/80th/95th percentiles. Index 5 is elite, 0 is below Championship level.
@@ -164,6 +176,8 @@ class ScoreIndex:
         # headline, the list score, the technical tab, similar players, references) can ever pick one up.
         self.secondary = {}  # player -> [row dict]
         self.style_details = StyleScoreDetails()
+        self.physical_rows = {}  # (impect id, league, season, position key) -> compact physical row
+        self.physical_spec = None  # d-physical sport_science: min_full_games, part labels
 
     def _code(self, word):
         if word not in self.codes:
@@ -440,6 +454,37 @@ class ScoreIndex:
             out.append(row)
         return out
 
+    def headline_row(self, player_id):
+        """Row number of the data score's headline: latest season, then the position with the most minutes (the
+        first such row on a tie, as the profile's sort and the list score's min both take it)."""
+        rows = self.by_player.get(player_id)
+        if not rows:
+            return None
+        t, mins = self.numbers["t"], self.numbers["min"]
+        key = lambda i: (-(0 if math.isnan(t[i]) else t[i]), -(0 if math.isnan(mins[i]) else mins[i]))  # noqa: E731
+        return min(rows, key=key)
+
+    def physical(self, player_id):
+        """The physical score for the data score's headline season, league and position, or None. A row with too few
+        full games comes back with value None and its status, so the page can say why there is no score."""
+        i = self.headline_row(player_id)
+        if i is None or not self.physical_rows:
+            return None
+        word = lambda k: self.words[self.text[k][i]]  # noqa: E731
+        row = self.physical_rows.get((player_id, word("league"), word("season"), self.words[self.position_key[i]]))
+        if row is None:
+            return None
+        spec = self.physical_spec or {}
+        labels = dict(PHYSICAL_PART_LABELS, **(spec.get("part_labels") or {}))
+        value = row["physical"]
+        return {"value": value, "low": row["physical_low"], "high": row["physical_high"],
+                "band": band(value), "band_name": None if value is None else PHYSICAL_BAND_NAMES[band(value)],
+                "status": row["physical_status"], "full_games": row["ss_full_games"],
+                "min_full_games": spec.get("min_full_games"), "group": row["ss_group"], "caution": row["physical_caution"],
+                "season": word("season"), "league": word("league"), "position": word("position"),
+                "parts": [{"key": k, "label": labels.get(k, PHYSICAL_PART_LABELS[k]), "value": row[f"ss_part_{k}"],
+                           "low": row[f"ss_part_{k}_low"], "high": row[f"ss_part_{k}_high"]} for k in PHYSICAL_PARTS]}
+
     def cafc_style(self, player_id, season=None):
         """The player's best CAFC Style role in `season` (the data score's headline season), or in his latest season
         with a CAFC Style score when that season has none: the highest IMPECT score across every role of every position
@@ -545,6 +590,39 @@ def _metric_breakdown(index, position, blob, row_count):
     return row
 
 
+PHYSICAL_KEEP = (("player_id", "league", "season", "pos", "physical", "physical_low", "physical_high", "physical_status",
+                  "ss_full_games", "ss_group", "physical_caution")
+                 + tuple(f"ss_part_{k}{end}" for k in PHYSICAL_PARTS for end in ("", "_low", "_high")))
+
+
+def _physical(blob):
+    """(rows, sport_science spec) from d-physical, or ({}, None) for a missing or older-format blob. Each row is cut down
+    as it is parsed (the full file is ~40 MB of JSON, ~130 fields a row), so the peak stays small."""
+    if blob is None:
+        return {}, None
+
+    def trim(obj):
+        if "physical_status" in obj and "player_id" in obj:
+            return {k: obj.get(k) for k in PHYSICAL_KEEP}
+        return obj
+    try:
+        data = json.loads(gzip.decompress(base64.b64decode(blob)), object_hook=trim)
+        spec = data.get("sport_science")
+        if not isinstance(spec, dict):
+            return {}, None  # the composite score that came before sport science: not this score
+        rows = {}
+        for row in (data.get("rows") or {}).values():
+            if not isinstance(row, dict) or row.get("physical_status") not in PHYSICAL_STATUSES or row.get("player_id") is None:
+                continue
+            if row["physical_status"] == "sport_science" and row.get("physical") is None:
+                continue
+            rows[(int(row["player_id"]), row["league"], row["season"], row["pos"])] = row
+        return rows, {"min_full_games": spec.get("min_full_games"), "part_labels": spec.get("part_labels") or {}}
+    except (AttributeError, KeyError, TypeError, ValueError, OSError) as e:
+        logger.error("data scores: ignoring physical: %s: %s", type(e).__name__, e)
+        return {}, None
+
+
 def parse_page(html):
     """A ScoreIndex from a packaged scout page, keeping only the fields the profile shows."""
     blobs = dict(BLOB.findall(html))
@@ -554,6 +632,7 @@ def parse_page(html):
     if missing:
         raise ValueError(f"data scores: page is missing columns {missing}")
     index = ScoreIndex()
+    physical = blobs.pop("physical", None)
     index.positions = {key: {"label": spec.get("label", key), "categories": spec.get("categories") or [],
                              "metrics": None} for key, spec in meta["positions"].items()}
     technical = [k for k in TECHNICAL + OPTIONAL_NUMBERS + OPTIONAL_TEXT + ("fit",) + CAFC_COLUMNS + STYLE_COLUMNS if k in columns]
@@ -582,6 +661,8 @@ def parse_page(html):
             index.style_details.add_row(start + i, values)
             index.add(int(player_id), values)
         index.build_reference(start, len(index.numbers["t"]))
+    del blobs  # the position blobs are read: parse the physical file last, so its brief peak does not stack on theirs
+    index.physical_rows, index.physical_spec = _physical(physical)
     return index
 
 
@@ -665,10 +746,11 @@ class DataScores:
         rows.sort(key=_headline_order)
         if not rows:
             return {"available": False, "message": "No data score for this player.", "run": run, "headline": None, "rows": [],
-                    "cafc": None}
+                    "cafc": None, "physical": None}
         history = index.history(int(impect_id))
         return {"available": True, "message": None, "run": run, "headline": rows[0], "rows": rows,
                 "cafc": index.cafc_style(int(impect_id), rows[0]["season"]),
+                "physical": index.physical(int(impect_id)),
                 # secondary positions in the headline season, and every season x position (near misses are not in
                 # the packaged page, so they are not listed)
                 "other_positions": [r for r in history if r["kind"] == "secondary" and r["season"] == rows[0]["season"]],
@@ -723,7 +805,9 @@ class DataScores:
         # the data score so it reaches exactly the places and roles that see the data score.
         return {"kind": kind, "value": value, "band": band(value), "band_name": band_name(band(value)),
                 "position": head["position"], "season": head["season"], "seasons": head["relN"], "min": head["min"],
-                "cafc": index.cafc_style(int(impect_id), head["season"])}
+                "cafc": index.cafc_style(int(impect_id), head["season"]),
+                # physical: the physical score for the same headline season, league and position (None without one)
+                "physical": index.physical(int(impect_id))}
 
 
 data_scores = DataScores()

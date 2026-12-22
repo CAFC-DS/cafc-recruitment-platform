@@ -39,6 +39,40 @@ export interface CafcStyle {
   gi: { value: number; delta: number } | null;
 }
 
+/**
+ * The physical score (head of sport science's six SkillCorner metrics) for the data score's headline season, league
+ * and position. On the CH index's scale, so the same band colours: 100 = the average Championship player at his
+ * position, 10 points = one SD between players. value is null when he has too few full games (status says so).
+ */
+export interface PhysicalScore {
+  value: number | null;
+  low: number | null;
+  high: number | null;
+  band: number | null;
+  band_name: string | null;
+  status: "sport_science" | "sport_science_too_few_full_games" | string;
+  full_games: number | null;
+  min_full_games: number | null;
+  group: string | null;
+  caution: string | null; // e.g. a one-off competition whose scores run high
+  season: string;
+  league: string;
+  position: string;
+  parts: { key: string; label: string; value: number | null; low: number | null; high: number | null }[];
+}
+
+const games = (n: number | null) => (n == null ? "—" : `${Math.round(n)} full game${Math.round(n) === 1 ? "" : "s"}`);
+
+/** Why there is no physical score, for a tooltip: "2 full games (90+ min); the score needs 3". */
+export const physicalMissing = (physical: PhysicalScore) =>
+  `No physical score: ${games(physical.full_games)} (90+ min)${physical.min_full_games != null ? `; the score needs ${physical.min_full_games}` : ""}.`;
+
+/** "Championship · 25/26 · 12 full games": where the physical score comes from. */
+export const physicalSource = (physical: PhysicalScore) =>
+  `${physical.league} · ${physical.season} · ${games(physical.full_games)}`;
+
+export const PHYSICAL_SCALE_NOTE = "100 is the average Championship player at his position; 10 points is one SD.";
+
 /** A season at a position: his own position, or a secondary one (10%+ of his events there, 400+ minutes). */
 export interface SeasonPosition {
   season: string;
@@ -62,9 +96,16 @@ interface DataScoreResponse {
   headline: DataScoreRow | null;
   rows: DataScoreRow[];
   cafc?: CafcStyle | null;
+  physical?: PhysicalScore | null;
   other_positions?: SeasonPosition[];
   history?: SeasonPosition[];
 }
+
+/** Band index for a CH-scale score, as the backend's band(): cut-offs 92/98/103/108/116 on the rounded value. */
+export const bandOf = (value: number): number => {
+  const r = Math.floor(value + 0.5);
+  return r >= 116 ? 5 : r >= 108 ? 4 : r >= 103 ? 3 : r >= 98 ? 2 : r >= 92 ? 1 : 0;
+};
 
 const fmt = (v: number | null, decimals = 0) => (v == null ? "—" : decimals > 0 ? v.toFixed(decimals) : String(Math.round(v)));
 
@@ -230,6 +271,44 @@ export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle; history?: SeasonPositi
   );
 };
 
+/** The physical score on the profile header, under the data score and CAFC Style: score, likely range, three parts. */
+export const PlayerPhysical: React.FC<{ physical: PhysicalScore }> = ({ physical }) => {
+  const fmt0 = (v: number | null) => (v == null ? "—" : String(Math.round(v)));
+  return (
+    <div className="info-row">
+      <span className="info-label">Physical Score</span>
+      <div className="score-stack">
+        {physical.value == null ? (
+          <span className="data-score-context" title={physicalSource(physical)}>{physicalMissing(physical)}</span>
+        ) : (
+          <div className="score-main profile-score-line">
+            <span title={`${physical.value.toFixed(1)} · ${physical.band_name ?? ""}. ${PHYSICAL_SCALE_NOTE}`}>
+              <DataScoreBox value={physical.value} band={physical.band} />
+            </span>
+            <div className="profile-score-details" role="group" aria-label="Physical score details" tabIndex={0}>
+              <span className="data-score-band">{physical.band_name}</span>
+              <span className="data-score-context">likely {fmt0(physical.low)}–{fmt0(physical.high)}</span>
+              <span className="data-score-context">{physicalSource(physical)}</span>
+            </div>
+          </div>
+        )}
+        {physical.value != null && (
+          <div className="score-sub physical-parts" aria-label="Physical score parts">
+            {physical.parts.map((part) => (
+              <span key={part.key} className="physical-part"
+                    title={`${part.label}: ${part.value == null ? "—" : part.value.toFixed(1)}, likely ${fmt0(part.low)}–${fmt0(part.high)}`}>
+                <span className="data-score-context">{part.label}</span>
+                <DataScoreBox value={part.value} band={part.value == null ? null : bandOf(part.value)} size="sm" />
+              </span>
+            ))}
+          </div>
+        )}
+        {physical.caution && <span className="physical-caution" role="note">⚠ {physical.caution}</span>}
+      </div>
+    </div>
+  );
+};
+
 /** The data-scoring app's CH index for the profile header (weekly, from its Railway bucket). */
 const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
   const [attempt, setAttempt] = useState(0);
@@ -357,6 +436,7 @@ const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
       </div>
     </div>
     {data!.cafc && <PlayerCafcStyle cafc={data!.cafc} history={data!.history ?? []} />}
+    {data!.physical && <PlayerPhysical physical={data!.physical} />}
     <OtherPositions rows={data!.other_positions ?? []} />
     </>
   );

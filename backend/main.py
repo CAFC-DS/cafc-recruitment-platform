@@ -18653,6 +18653,8 @@ def get_all_lists_with_details(
     max_data_score: Optional[float] = None,
     min_style_score: Optional[float] = None,  # CAFC Style (IMPECT, 0-100) as shown in the table: a whole number
     max_style_score: Optional[float] = None,
+    min_physical_score: Optional[float] = None,  # Physical score (CH scale, 100 = Championship average) as shown: a whole number
+    max_physical_score: Optional[float] = None,
     min_reports: Optional[int] = None,
     max_reports: Optional[int] = None,
     stages: Optional[str] = None,  # Comma-separated: "Stage 1,Stage 2"
@@ -19388,6 +19390,15 @@ def get_all_lists_with_details(
                 math.floor(style["value"] + 0.5) if style else None,
                 min_style_score,
                 max_style_score,
+            ):
+                continue
+            # Physical filter: the same whole number, from the physical score the data score carries; a player with
+            # too few full games has no score, so he drops out once a bound is set
+            physical = data_score.get("physical") if data_score else None
+            if not score_in_range(
+                math.floor(physical["value"] + 0.5) if physical and physical["value"] is not None else None,
+                min_physical_score,
+                max_physical_score,
             ):
                 continue
 
