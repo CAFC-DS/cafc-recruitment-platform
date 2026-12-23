@@ -55,12 +55,12 @@ test("the CSV export gets the score and its three parts", () => {
   expect(physicalCells(undefined)).toEqual(["N/A", "N/A", "N/A", "N/A"]);
 });
 
-test("provisional and earlier-season scores are labelled", () => {
+test("short-game and earlier-season scores are labelled", () => {
   const base = { value: 108.6, low: 101, high: 116, band: 4, band_name: "Above average", status: "sport_science_provisional",
     full_games: 0, short_games: 5, provisional: true, previous: null, min_full_games: 3, group: "W", caution: null,
     season: "26/27", league: "Championship", position: "Winger", parts: [] };
   const { unmount } = render(<ListPhysical physical={base} />);
-  expect(screen.getByText("prov.")).toBeInTheDocument();
+  expect(screen.getByText("short games")).toBeInTheDocument();
   unmount();
   render(<ListPhysical physical={{ ...base, value: null, low: null, high: null, band: null, band_name: null, provisional: false,
     status: "sport_science_too_few_full_games", short_games: 0,

@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useState } from "react";
 import axiosInstance from "../../axiosInstance";
 import "./PhysicalDataTab.css";
+import SportScienceSection from "./SportScienceSection";
 
 interface PhysicalMetric {
   key: string;
@@ -186,6 +187,8 @@ const PhysicalDataTab: React.FC<{ playerId: string }> = ({ playerId }) => {
           </select>
         </div>}
       </header>
+      <SportScienceSection playerId={playerId} />
+      <h3 className="pd-sub">Seven-metric benchmark</h3>
       {loading && <p className="pd-state" role="status">Loading physical data…</p>}
       {failed && <div className="pd-state">
         <p role="alert">Physical data could not be loaded.</p>

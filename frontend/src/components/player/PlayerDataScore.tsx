@@ -73,7 +73,7 @@ const allGames = (physical: PhysicalScore) => games(physical.full_games)
 
 /** "25/26 score (Championship)": the earlier season a shown score comes from, when there is none this season. */
 export const physicalPrevious = (physical: PhysicalScore) => physical.previous
-  ? `${physical.previous.season} score (${physical.previous.league}${physical.previous.provisional ? ", provisional" : ""}): none this season`
+  ? `${physical.previous.season} score (${physical.previous.league}${physical.previous.provisional ? ", short games" : ""}): none this season`
   : "";
 
 /** Why there is no physical score, for a tooltip: "2 full games (90+ min); the score needs 3". */
@@ -85,7 +85,7 @@ export const physicalMissing = (physical: PhysicalScore) =>
 export const physicalSource = (physical: PhysicalScore) =>
   `${physical.league} · ${physical.season} · ${allGames(physical)}`;
 
-export const PHYSICAL_PROVISIONAL_NOTE = "Provisional: fewer than 3 full games, so games of 60–89 minutes are scaled to a full match. The range is wider.";
+export const PHYSICAL_PROVISIONAL_NOTE = "Short games: fewer than 3 full games, so games of 60–89 minutes are scaled to a full match. The range is wider.";
 
 export const PHYSICAL_SCALE_NOTE = "100 is the average Championship player at his position; 10 points is one SD.";
 
@@ -301,7 +301,7 @@ export const PlayerPhysical: React.FC<{ physical: PhysicalScore }> = ({ physical
             </span>
             <div className="profile-score-details" role="group" aria-label="Earlier physical score" tabIndex={0}>
               <span className="data-score-band">{physical.previous.season} score</span>
-              <span className="data-score-context">{physical.previous.league}{physical.previous.provisional ? " · provisional" : ""}</span>
+              <span className="data-score-context">{physical.previous.league}{physical.previous.provisional ? " · short games" : ""}</span>
               <span className="data-score-context">None this season ({allGames(physical)})</span>
             </div>
           </div>
@@ -314,21 +314,31 @@ export const PlayerPhysical: React.FC<{ physical: PhysicalScore }> = ({ physical
             </span>
             <div className="profile-score-details" role="group" aria-label="Physical score details" tabIndex={0}>
               <span className="data-score-band">{physical.band_name}</span>
-              {physical.provisional && <span className="data-score-context" title={PHYSICAL_PROVISIONAL_NOTE}>Provisional</span>}
-              <span className="data-score-context">likely {fmt0(physical.low)}–{fmt0(physical.high)}</span>
               <span className="data-score-context">{physicalSource(physical)}</span>
             </div>
-          </div>
-        )}
-        {physical.value != null && (
-          <div className="score-sub physical-parts" aria-label="Physical score parts">
-            {physical.parts.map((part) => (
-              <span key={part.key} className="physical-part"
-                    title={`${part.label}: ${part.value == null ? "—" : part.value.toFixed(1)}, likely ${fmt0(part.low)}–${fmt0(part.high)}`}>
-                <span className="data-score-context">{part.label}</span>
-                <DataScoreBox value={part.value} band={part.value == null ? null : bandOf(part.value)} size="sm" />
-              </span>
-            ))}
+            <OverlayTrigger placement="bottom" trigger={["hover", "focus"]} overlay={
+              <Popover id="physical-parts-popover" className="data-score-popover physical-parts-popover">
+                <Popover.Body>
+                  <div className="physical-pop-head">
+                    <b>{fmt0(physical.value)}</b>
+                    <span>{physical.band_name} · likely {fmt0(physical.low)}–{fmt0(physical.high)}</span>
+                  </div>
+                  {physical.provisional && <div className="data-score-popover-note">{PHYSICAL_PROVISIONAL_NOTE}</div>}
+                  <div className="physical-parts" aria-label="Physical score parts">
+                    {physical.parts.map((part) => (
+                      <div key={part.key} className="physical-part">
+                        <span>{part.label}</span>
+                        <small>likely {fmt0(part.low)}–{fmt0(part.high)}</small>
+                        <DataScoreBox value={part.value} band={part.value == null ? null : bandOf(part.value)} size="sm" />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="data-score-popover-note">{PHYSICAL_SCALE_NOTE}</div>
+                </Popover.Body>
+              </Popover>
+            }>
+              <span className="info-icon" tabIndex={0} aria-label="Physical score breakdown">ⓘ</span>
+            </OverlayTrigger>
           </div>
         )}
         {physical.caution && <span className="physical-caution" role="note">⚠ {physical.caution}</span>}

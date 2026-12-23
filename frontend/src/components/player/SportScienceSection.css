@@ -1,0 +1,25 @@
+.ss { margin: 0 0 1.5rem; padding: 1.1rem 1.25rem 1rem; border: 1px solid var(--color-border, #e3e6eb); border-radius: 10px; background: var(--color-surface, #fff); font-variant-numeric: tabular-nums; }
+.ss-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1rem; }
+.ss-head h3 { margin: 0; font: 700 1.1rem/1.2 var(--font-display); letter-spacing: .02em; text-transform: uppercase; }
+.ss-head p { margin: .2rem 0 0; font-size: .8125rem; color: var(--color-text-muted); }
+.ss-score { display: flex; align-items: center; gap: .6rem; cursor: help; }
+.ss-score .data-score-box { font-size: 1.25rem; min-width: 3.2rem; height: 2.2rem; }
+.ss-score span { display: flex; flex-direction: column; line-height: 1.2; }
+.ss-score small { font-size: .75rem; color: var(--color-text-muted); }
+.ss-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+@media (max-width: 900px) { .ss-parts { grid-template-columns: minmax(0, 1fr); } }
+.ss-part { padding: .7rem .8rem; border-radius: 8px; background: var(--color-surface-2, #f7f8fa); }
+.ss-part-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding-bottom: .5rem; margin-bottom: .35rem; border-bottom: 1px solid var(--color-border, #e3e6eb); }
+.ss-part-head b { font-size: .875rem; }
+.ss-metric { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: .55rem; align-items: center; padding: .35rem 0; }
+.ss-metric .ss-rag { grid-row: 1 / 3; }
+.ss-mname { font-size: .8125rem; font-weight: 600; }
+.ss-mval { font-size: .875rem; font-weight: 700; text-align: right; }
+.ss-mavg { grid-column: 2 / 4; font-size: .72rem; color: var(--color-text-muted); }
+.ss-rag { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #c8cdd4; vertical-align: -1px; }
+.ss-rag-green { background: #2F8F5B; }
+.ss-rag-amber { background: #D99A1E; }
+.ss-rag-red { background: #C8423B; }
+.ss-foot { margin: .8rem 0 0; font-size: .75rem; color: var(--color-text-muted); line-height: 1.6; }
+.ss-foot .ss-rag { margin: 0 .15rem 0 .25rem; }
+.ss-state { margin: 0; color: var(--color-text-muted); font-size: .875rem; }

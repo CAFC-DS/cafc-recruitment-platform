@@ -1714,7 +1714,7 @@ const PlayerProfilePage: React.FC = () => {
 
               {/* Two Column Info Layout */}
               <Row className="g-3">
-                {/* Left Column - Basic Info */}
+                {/* Left Column - Basic info, eligibility and list status */}
                 <Col md={6}>
                   <div className="info-group">
                     <div className="info-row">
@@ -1735,10 +1735,98 @@ const PlayerProfilePage: React.FC = () => {
                         {scoutReportsData?.total_reports || 0} Scout, {profile.intel_reports?.length || 0} Intel
                       </span>
                     </div>
+                    {canAccessScoutApp && actualPlayerId && <PlayerEligibility playerId={actualPlayerId} />}
+                    {(playerStages.length > 0 || archiveInfo.length > 0) && (
+                      <div className="info-row">
+                        <span className="info-label">Status</span>
+                        <div className="d-flex align-items-center gap-2">
+                          {/* Non-archived stage badges */}
+                          {playerStages
+                            .filter(s => s.stage !== "Archived")
+                            .map((stageInfo, index) => (
+                              <span
+                                key={index}
+                                className="badge stage-badge"
+                                style={{
+                                  backgroundColor: getStageBgColor(stageInfo.stage),
+                                  color: getStageTextColor(stageInfo.stage),
+                                  fontWeight: "500",
+                                  fontSize: "0.8rem",
+                                  padding: "0.3rem 0.6rem",
+                                }}
+                              >
+                                {stageInfo.stage}
+                              </span>
+                            ))}
+
+                          {/* Archived badge */}
+                          {archiveInfo.length > 0 && (
+                            <span
+                              className="badge stage-badge"
+                              style={{
+                                backgroundColor: getStageBgColor("Archived"),
+                                color: getStageTextColor("Archived"),
+                                fontWeight: "500",
+                                fontSize: "0.8rem",
+                                padding: "0.3rem 0.6rem",
+                              }}
+                            >
+                              Archived
+                            </span>
+                          )}
+
+                          {/* Info icon with popover */}
+                          <OverlayTrigger
+                            placement="right"
+                            overlay={
+                              <Popover id="status-popover" className="status-popover">
+                                <Popover.Body>
+                                  {/* Active stages */}
+                                  {playerStages
+                                    .filter(s => s.stage !== "Archived")
+                                    .map((stageInfo, index) => (
+                                      <div key={index} className="popover-list-item">
+                                        <div className="popover-list-header">
+                                          {stageInfo.list_name}
+                                        </div>
+                                        <div className="popover-list-detail">
+                                          • {stageInfo.stage}
+                                        </div>
+                                      </div>
+                                    ))}
+
+                                  {/* Archived items */}
+                                  {archiveInfo.map((info, index) => (
+                                    <div key={index} className="popover-list-item">
+                                      <div className="popover-list-header">
+                                        {info.listName} - Archived
+                                      </div>
+                                      <div className="popover-list-detail">
+                                        • {info.reason}
+                                      </div>
+                                      <div className="popover-list-meta">
+                                        • {info.date ? new Date(info.date).toLocaleDateString("en-GB", {
+                                          day: "numeric",
+                                          month: "short",
+                                          year: "numeric",
+                                          timeZone: "Europe/London",
+                                        }) : "N/A"} · {info.changedBy}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </Popover.Body>
+                              </Popover>
+                            }
+                          >
+                            <span className="info-icon">ⓘ</span>
+                          </OverlayTrigger>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </Col>
 
-                {/* Right Column - Performance & Status */}
+                {/* Right Column - Performance and scores */}
                 <Col md={6}>
                   {(() => {
                     const avgScore = calculateAveragePerformanceScore();
@@ -1760,95 +1848,6 @@ const PlayerProfilePage: React.FC = () => {
                           </div>
                         )}
 
-                        {canAccessScoutApp && actualPlayerId && <PlayerEligibility playerId={actualPlayerId} />}
-
-                        {(playerStages.length > 0 || archiveInfo.length > 0) && (
-                          <div className="info-row">
-                            <span className="info-label">Status</span>
-                            <div className="d-flex align-items-center gap-2">
-                              {/* Non-archived stage badges */}
-                              {playerStages
-                                .filter(s => s.stage !== "Archived")
-                                .map((stageInfo, index) => (
-                                  <span
-                                    key={index}
-                                    className="badge stage-badge"
-                                    style={{
-                                      backgroundColor: getStageBgColor(stageInfo.stage),
-                                      color: getStageTextColor(stageInfo.stage),
-                                      fontWeight: "500",
-                                      fontSize: "0.8rem",
-                                      padding: "0.3rem 0.6rem",
-                                    }}
-                                  >
-                                    {stageInfo.stage}
-                                  </span>
-                                ))}
-
-                              {/* Archived badge */}
-                              {archiveInfo.length > 0 && (
-                                <span
-                                  className="badge stage-badge"
-                                  style={{
-                                    backgroundColor: getStageBgColor("Archived"),
-                                    color: getStageTextColor("Archived"),
-                                    fontWeight: "500",
-                                    fontSize: "0.8rem",
-                                    padding: "0.3rem 0.6rem",
-                                  }}
-                                >
-                                  Archived
-                                </span>
-                              )}
-
-                              {/* Info icon with popover */}
-                              <OverlayTrigger
-                                placement="right"
-                                overlay={
-                                  <Popover id="status-popover" className="status-popover">
-                                    <Popover.Body>
-                                      {/* Active stages */}
-                                      {playerStages
-                                        .filter(s => s.stage !== "Archived")
-                                        .map((stageInfo, index) => (
-                                          <div key={index} className="popover-list-item">
-                                            <div className="popover-list-header">
-                                              {stageInfo.list_name}
-                                            </div>
-                                            <div className="popover-list-detail">
-                                              • {stageInfo.stage}
-                                            </div>
-                                          </div>
-                                        ))}
-
-                                      {/* Archived items */}
-                                      {archiveInfo.map((info, index) => (
-                                        <div key={index} className="popover-list-item">
-                                          <div className="popover-list-header">
-                                            {info.listName} - Archived
-                                          </div>
-                                          <div className="popover-list-detail">
-                                            • {info.reason}
-                                          </div>
-                                          <div className="popover-list-meta">
-                                            • {info.date ? new Date(info.date).toLocaleDateString("en-GB", {
-                                              day: "numeric",
-                                              month: "short",
-                                              year: "numeric",
-                                              timeZone: "Europe/London",
-                                            }) : "N/A"} · {info.changedBy}
-                                          </div>
-                                        </div>
-                                      ))}
-                                    </Popover.Body>
-                                  </Popover>
-                                }
-                              >
-                                <span className="info-icon">ⓘ</span>
-                              </OverlayTrigger>
-                            </div>
-                          </div>
-                        )}
                       </div>
                     );
                   })()}

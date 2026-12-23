@@ -178,18 +178,20 @@ const physical = {
           { key: "explosive", label: "Explosive actions", value: 91.1, low: 87.3, high: 95.8 }],
 };
 
-test("shows the physical score under the data score with its range and three parts", async () => {
+test("shows the physical score under the data score; its range and three parts are in a hover", async () => {
   get.mockResolvedValue({ data: { ...response(row(110.2, 4, "Strong starter")), physical } });
   render(<PlayerDataScore playerId="external_7" />);
   expect(await screen.findByText("Physical Score")).toBeInTheDocument();
   expect(screen.getByText("105")).toBeInTheDocument();
   expect(screen.getByText("Above average")).toBeInTheDocument();
-  expect(screen.getByText("likely 102–108")).toBeInTheDocument();
   expect(screen.getByText("Championship · 25/26 · 12 full games")).toBeInTheDocument();
+  expect(screen.queryByLabelText("Physical score parts")).not.toBeInTheDocument();
+  fireEvent.mouseOver(screen.getByLabelText("Physical score breakdown"));
+  expect(await screen.findByText(/likely 102–108/)).toBeInTheDocument();
   const parts = screen.getByLabelText("Physical score parts");
-  expect(parts).toHaveTextContent("Volume98");
-  expect(parts).toHaveTextContent("High-intensity running116");
-  expect(parts).toHaveTextContent("Explosive actions91");
+  expect(parts).toHaveTextContent("Volumelikely 95–10198");
+  expect(parts).toHaveTextContent("High-intensity runninglikely 112–120116");
+  expect(parts).toHaveTextContent("Explosive actionslikely 87–9691");
   // each part in its own band colour, on the data score's scale: 116 is band 5, 91 below Championship level
   expect(screen.getByText("116")).toHaveStyle({ backgroundColor: "#0B4A3B" });
 });

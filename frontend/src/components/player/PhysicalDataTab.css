@@ -107,3 +107,5 @@
   .pd-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { .pd-metric-toggle svg { transition: none; } }
+
+.pd-sub { margin: 0 0 .5rem; font: 700 .95rem/1.2 var(--font-display); letter-spacing: .02em; text-transform: uppercase; color: var(--color-text-muted); }

@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useState } from "react";
 import axiosInstance from "../../axiosInstance";
 import "./PlayerStyleData.css";
+import { useTheme } from "../../contexts/ThemeContext";
+import { getCafcStyleStyle } from "../../utils/colorUtils";
 
 type Metric = { key: string; label: string; value: number | null; percentile: number | null; percent: boolean; gi: boolean; lower_better: boolean };
 type Attribute = { key: string; label: string; value: number | null; full: number | null; met: boolean | null; note: string | null; weight: number | null; metrics: Metric[] };
@@ -17,6 +19,7 @@ function StyleView({ playerId }: { playerId: string }) {
   const [rowIdx, setRowIdx] = useState(0);
   const [roleIdx, setRoleIdx] = useState(0);
   const detailId = useId();
+  const { theme } = useTheme();
   useEffect(() => {
     const c = new AbortController();
     axiosInstance.get<StyleResponse>(`/players/${encodeURIComponent(playerId)}/style-data`, { signal: c.signal })
@@ -49,7 +52,7 @@ function StyleView({ playerId }: { playerId: string }) {
       {row.roles.map((r,i) => <button type="button" key={r.key} aria-pressed={roleIdx === i} onClick={() => setRoleIdx(i)}>{r.label} <b>{score(r.value)}</b>{i === best(row) && <small>Best fit</small>}</button>)}
     </div>}
     <div className="psd-summary" key={role.key}>
-      <div><span>IMPECT Style Score</span><strong>{score(role.value)}<small> / 100</small></strong><small>{role.label}</small></div>
+      <div className="psd-main"><span>Style fit</span><strong><b className="psd-box" style={role.value == null ? undefined : getCafcStyleStyle(role.value, theme.isDark)}>{role.value == null ? "—" : Math.round(role.value)}</b><small> / 100</small></strong><small>{role.label}</small></div>
       <div><span>Attributes met</span><strong>{role.met != null && role.total != null ? `${role.met} / ${role.total}` : "—"}</strong><small>{score(role.threshold)} or better per attribute</small></div>
       <div><span>With SkillCorner GI</span><strong>{score(role.gi)}</strong><small>{role.gi != null ? "Alternate score, not a bonus" : row.gi_status === "partial" ? "Under 450 SkillCorner GI minutes" : "No GI score in this sample"}</small></div>
     </div>
@@ -60,7 +63,7 @@ function StyleView({ playerId }: { playerId: string }) {
         <summary>
           <span><b><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>{a.label}</b><small>{[a.note, a.weight != null && a.weight !== 1 ? `Weight ×${a.weight}` : null].filter(Boolean).join(" · ")}</small></span>
           <span className="psd-track" aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, a.value ?? 0))}%` }}/><em style={{ left: `${role.threshold}%` }}/></span>
-          <strong>{score(a.value)}</strong><span className="psd-met" data-met={a.met ?? undefined}>{a.met === true ? "Met" : a.met === false ? "Not met" : "No score"}</span>
+          <strong>{score(a.value)}</strong><span className="psd-met" data-met={a.met ?? undefined}><i aria-hidden="true" />{a.met === true ? "Met" : a.met === false ? "Not met" : "No score"}</span>
         </summary>
         <div className="psd-metrics">
           {a.full != null && role.gi != null && a.full !== a.value && <p>Attribute with GI: <b>{score(a.full)}</b></p>}

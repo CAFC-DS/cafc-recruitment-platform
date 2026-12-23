@@ -52,3 +52,23 @@ body.theme-dark .gbe { --gbe-s1: #338ced; --gbe-s2: #e76624; --gbe-s3: #00a888; 
 @media (max-width: 550px) { .gbe-summary strong { font-size: 1.25rem; } .gbe-summary > div { padding-inline: .35rem; } .gbe-sections { grid-template-columns: 1fr; } }
 .gbe-sections-title { font: 700 1.2rem var(--font-display); margin: 1.25rem 0 0; }
 .gbe-exempt-reason { margin-top: .5rem; }
+
+/* Compact: smaller header and summary, the chart caption folded into the bar, criteria behind one toggle. */
+.gbe { padding: .75rem 0 1.25rem; }
+.gbe-header h2 { font-size: 1.25rem; text-transform: uppercase; letter-spacing: .02em; margin: 0; }
+.gbe-header p { font-size: .8125rem; }
+.gbe-summary { margin: .75rem 0 .5rem; }
+.gbe-summary > div { padding: .55rem .7rem; }
+.gbe-summary span { font-size: .68rem; }
+.gbe-summary strong { font-size: 1.3rem; }
+.gbe-chart { margin: .5rem 0 .75rem; }
+.gbe-plot { margin-top: 1.3rem; }
+.gbe-track { height: 18px; }
+.gbe-legend { font-size: .78rem; }
+.gbe-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.gbe-more { border-top: 1px solid var(--color-border, #bbb); padding-top: .6rem; }
+.gbe-more > summary { cursor: pointer; font: 600 .85rem var(--font-body); color: var(--color-text); }
+.gbe-more .gbe-sections { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .6rem; }
+.gbe-more .gbe-section { padding: .6rem .7rem; }
+.gbe-more .gbe-section table { font-size: .8rem; }
+.gbe-foot { font-size: .75rem; margin-top: .6rem; }
