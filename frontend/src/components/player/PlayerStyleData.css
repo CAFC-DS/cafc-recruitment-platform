@@ -54,3 +54,12 @@
 .psd-met[data-met="true"] { color: var(--color-text); }
 .psd-met[data-met="true"] i { background: #2F8F5B; }
 .psd-met[data-met="false"] i { background: #C8423B; }
+
+/* Technical-tab layout: tiles and attribute rows on the left, the attribute pizza on the right. */
+.psd.td-overview { margin-top: 1rem; border: 1px solid var(--color-border, #e3e6eb); border-radius: 10px; }
+.psd .td-ov-head h2 { margin: 0; }
+.psd-scores { grid-template-columns: 1.3fr 1fr 1fr !important; }
+.psd-num { font: 700 1.2rem/1.6 var(--font-mono); }
+.psd-box-sm { font-size: .95rem; min-width: 2.4rem; padding: .1rem .4rem; }
+.psd-chart .pp-k { cursor: default; }
+.psd-header { margin-bottom: .25rem; }

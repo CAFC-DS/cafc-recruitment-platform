@@ -9,7 +9,6 @@ import "./PolarPizza.css";
 export interface PizzaSlice { key: string; label: string; value: number | null; title?: string }
 export interface PizzaGroup { key: string; label: string; colour: string; score: number | null; slices: PizzaSlice[]; usable?: boolean }
 
-const LO = 60, HI = 140;
 
 /** Splits a name over lines of about `max` characters, breaking between words. */
 export const wrapWords = (text: string, max: number): string[] => {
@@ -27,7 +26,10 @@ const PolarPizza: React.FC<{
   open?: number | null;
   onOpen?: (i: number) => void;
   label: string;
-}> = ({ groups, open = null, onOpen, label }) => {
+  /** The value at the hub and at the rim, and the rings to draw: the Championship scale (60–140) by default. */
+  scale?: { lo: number; hi: number; rings: number[]; mid?: number };
+}> = ({ groups, open = null, onOpen, label, scale }) => {
+  const LO = scale?.lo ?? 60, HI = scale?.hi ?? 140, RINGS: number[] = scale?.rings ?? [80, 100, 120], MID = scale?.mid ?? 100;
   const W = 620, H = 640, cx = 310, cy = 320, R0 = 26, R = 222, GAP = 0.05, PAD = 0.008;
   const all = groups.flatMap((g, gi) => g.slices.map((s) => ({ ...s, gi })));
   const n = Math.max(1, all.length);
@@ -50,7 +52,7 @@ const PolarPizza: React.FC<{
   return (
     <svg className="pp" viewBox={`-14 34 ${W + 28} ${H - 68}`} role="img" aria-label={label}>
       {all.map((s, i) => <path key={`bg-${s.key}-${i}`} d={wedge(seg[i][0] + PAD, seg[i][1] - PAD, R0, R)} className="pp-bg" />)}
-      {[80, 100, 120].map((v) => <circle key={`r${v}`} cx={cx} cy={cy} r={rr(v)} className={`pp-ring${v === 100 ? " is-hundred" : ""}`} />)}
+      {RINGS.map((v) => <circle key={`r${v}`} cx={cx} cy={cy} r={rr(v)} className={`pp-ring${v === MID ? " is-hundred" : ""}`} />)}
       {all.map((s, i) => {
         const g = groups[s.gi];
         const usable = g.usable !== false && !!onOpen;
@@ -63,7 +65,7 @@ const PolarPizza: React.FC<{
           </path>
         );
       })}
-      {[80, 100, 120].map((v) => <circle key={`o${v}`} cx={cx} cy={cy} r={rr(v)} className="pp-ring-over" />)}
+      {RINGS.map((v) => <circle key={`o${v}`} cx={cx} cy={cy} r={rr(v)} className="pp-ring-over" />)}
       <circle cx={cx} cy={cy} r={R0 - 3} className="pp-hub" />
       {all.map((s, i) => {
         if (s.value == null) return null;

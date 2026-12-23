@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useState } from "react";
 import axiosInstance from "../../axiosInstance";
 import "./PlayerStyleData.css";
+import "./TechnicalDataSection.css";
+import PolarPizza, { type PizzaGroup } from "./PolarPizza";
 import { useTheme } from "../../contexts/ThemeContext";
 import { getCafcStyleStyle } from "../../utils/colorUtils";
 
@@ -40,9 +42,15 @@ function StyleView({ playerId }: { playerId: string }) {
   const role = row?.roles[roleIdx];
   if (!state.available || !row || !role) return <div className="td-shell td-state">{state.message || "No CAFC Style Score for this player."}</div>;
   const attrScored = role.attributes.filter(a => a.value != null).length;
-  return <section className="psd" aria-labelledby={`${detailId}-title`}>
-    <header className="psd-header">
-      <div><h2 id={`${detailId}-title`}>CAFC Style Score</h2><p>How the player fits a Charlton role. This is style fit, not the Championship quality index.</p></div>
+  const short = (label: string) => label.split(/[:,/(]/)[0].trim();
+  const groups: PizzaGroup[] = role.attributes.map((a) => ({
+    key: a.key, label: short(a.label), score: a.value, colour: a.met ? "#2F8F5B" : a.met === false ? "#9aa1ad" : "#d5d9df",
+    slices: [{ key: a.key, label: short(a.label), value: a.value, title: `${a.label}: ${score(a.value)} (${role.threshold} or better to meet it)` }],
+  }));
+  return <section className="psd td-overview" aria-labelledby={`${detailId}-title`}>
+   <div className="td-ov-main">
+    <header className="psd-header td-ov-head">
+      <div><h2 id={`${detailId}-title`}>CAFC Style Score</h2><p>Fit to a Charlton role, 0–100. Style, not quality.</p></div>
       {state.rows.length > 1 && <label className="psd-season">Season and position<select value={rowIdx} onChange={e => { const next = Number(e.target.value); setRowIdx(next); setRoleIdx(best(state.rows[next])); }}>
         {state.rows.map((season, i) => <option key={i} value={i}>{season.season} · {season.position}{season.club ? ` · ${season.club}` : ""}</option>)}
       </select></label>}
@@ -51,11 +59,11 @@ function StyleView({ playerId }: { playerId: string }) {
     {row.roles.length > 1 && <div className="psd-role-options" role="group" aria-label="Charlton role">
       {row.roles.map((r,i) => <button type="button" key={r.key} aria-pressed={roleIdx === i} onClick={() => setRoleIdx(i)}>{r.label} <b>{score(r.value)}</b>{i === best(row) && <small>Best fit</small>}</button>)}
     </div>}
-    <div className="psd-summary" key={role.key}>
-      <div className="psd-main"><span>Style fit</span><strong><b className="psd-box" style={role.value == null ? undefined : getCafcStyleStyle(role.value, theme.isDark)}>{role.value == null ? "—" : Math.round(role.value)}</b><small> / 100</small></strong><small>{role.label}</small></div>
-      <div><span>Attributes met</span><strong>{role.met != null && role.total != null ? `${role.met} / ${role.total}` : "—"}</strong><small>{score(role.threshold)} or better per attribute</small></div>
-      <div><span>With SkillCorner GI</span><strong>{score(role.gi)}</strong><small>{role.gi != null ? "Alternate score, not a bonus" : row.gi_status === "partial" ? "Under 450 SkillCorner GI minutes" : "No GI score in this sample"}</small></div>
-    </div>
+    <dl className="td-scores psd-scores" key={role.key}>
+      <div className="td-score-main"><dt>Style fit</dt><dd><b className="psd-box" style={role.value == null ? undefined : getCafcStyleStyle(role.value, theme.isDark)}>{role.value == null ? "—" : Math.round(role.value)}</b></dd><span className="td-band-line">{role.label} · out of 100</span></div>
+      <div><dt>Attributes met</dt><dd className="psd-num">{role.met != null && role.total != null ? `${role.met} / ${role.total}` : "—"}</dd><span className="td-band-line">{score(role.threshold)}+ each</span></div>
+      <div title={role.gi != null ? "The same role scored with SkillCorner game intelligence: an alternate score, not a bonus" : undefined}><dt>With GI</dt><dd>{role.gi != null ? <b className="psd-box psd-box-sm" style={getCafcStyleStyle(role.gi, theme.isDark)}>{Math.round(role.gi)}</b> : <span className="psd-num">—</span>}</dd><span className="td-band-line">{role.gi != null ? "SkillCorner" : row.gi_status === "partial" ? "Under 450 GI min" : "No GI score"}</span></div>
+    </dl>
     {role.brief && <p className="psd-brief">{role.brief}</p>}
     <div className="psd-subhead"><h3>Role attributes</h3><p>{row.group ? `Comparison group: ${row.group}.` : "Metric percentiles use the scoring model’s comparison group."} Expand an attribute to see its metrics.</p></div>
     {attrScored ? <div className="psd-attrs" key={`${rowIdx}:${roleIdx}`}>
@@ -75,6 +83,12 @@ function StyleView({ playerId }: { playerId: string }) {
     </div> : <p className="psd-metrics">This snapshot has role scores but no attribute breakdown.</p>}
     {role.scout_only.length > 0 && <p className="psd-foot"><b>Scout only, not scored:</b> {role.scout_only.join(", ")}.</p>}
     {state.run?.built_at && <p className="psd-foot">Scoring snapshot: {state.run.built_at.slice(0,10)}</p>}
+   </div>
+   {attrScored > 0 && <div className="td-ov-chart psd-chart">
+     <PolarPizza groups={groups} label={`Attribute scores for ${role.label}: ${role.attributes.map((a) => `${a.label} ${score(a.value)}`).join(", ")}`}
+       scale={{ lo: 0, hi: 100, rings: [20, 40, role.threshold, 80], mid: role.threshold }} />
+     <div className="pp-key psd-key"><span className="pp-k" style={{ ["--pc" as string]: "#2F8F5B" }}><i aria-hidden="true" />Met ({role.threshold}+)</span><span className="pp-k" style={{ ["--pc" as string]: "#9aa1ad" }}><i aria-hidden="true" />Not met</span></div>
+   </div>}
   </section>;
 }
 

@@ -29,11 +29,12 @@ test("shows the score, its three parts and the six metrics with red/amber/green 
   const { container } = render(<SportScienceSection playerId="external_7" />);
   expect(await screen.findByText("Well above average")).toBeInTheDocument();
   expect(get).toHaveBeenCalledWith("/players/external_7/data-scores", { signal: expect.anything() });
-  expect(container.querySelectorAll(".ss-part")).toHaveLength(3);
-  expect(container.querySelectorAll(".ss-metric")).toHaveLength(6);
-  expect(container.querySelector(".ss-metric")).toHaveTextContent("Total distance10,714avg 10,818");
-  expect(container.querySelectorAll(".ss-metric .ss-rag-green")).toHaveLength(3);
-  expect(container.querySelectorAll(".ss-metric .ss-rag-red")).toHaveLength(1);
+  expect(container.querySelectorAll(".td-scores > div")).toHaveLength(4);
+  expect(container.querySelectorAll(".ss-row")).toHaveLength(6);
+  expect(container.querySelector(".ss-row")).toHaveTextContent(/Total distanceavg 10,818.*10,714/);
+  expect(container.querySelectorAll(".ss-row .ss-rag-green")).toHaveLength(3);
+  expect(container.querySelectorAll(".ss-row .ss-rag-red")).toHaveLength(1);
+  expect(container.querySelectorAll(".pp .pp-slice")).toHaveLength(6);
 });
 
 test("says why there is no score, and shows nothing without physical data", async () => {
