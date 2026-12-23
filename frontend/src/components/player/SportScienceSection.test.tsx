@@ -30,11 +30,11 @@ test("shows the score, its three parts and how far each of the six metrics is fr
   expect(await screen.findByText("Well above average")).toBeInTheDocument();
   expect(get).toHaveBeenCalledWith("/players/external_7/data-scores", { signal: expect.anything() });
   expect(container.querySelectorAll(".td-scores > div")).toHaveLength(4);
-  expect(container.querySelectorAll(".ss-row")).toHaveLength(6);
+  expect(container.querySelectorAll(".ss-tb-row")).toHaveLength(6);
   // Total distance 10,714 against a bar of 11,359: 646 m (6%) short.
-  expect(container.querySelector(".ss-row")).toHaveTextContent(/Total distance10,714 · bar 11,359.*−646 m.*short · −6%/);
-  expect(container.querySelectorAll(".ss-row.ss-over")).toHaveLength(4);
-  expect(container.querySelectorAll(".ss-row.ss-short")).toHaveLength(2);
+  expect(container.querySelector(".ss-tb-row")).toHaveTextContent(/Total distance10,714 per game · bar 11,359.*−6%.*−646 m short/);
+  expect(container.querySelectorAll(".ss-tb-val.is-up")).toHaveLength(4);
+  expect(container.querySelectorAll(".ss-tb-val.is-down")).toHaveLength(2);
   expect(container.querySelectorAll(".pp .pp-slice")).toHaveLength(6);
 });
 

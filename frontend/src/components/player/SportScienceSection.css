@@ -55,3 +55,15 @@
 .ss-part-h b { font-size: .7rem; letter-spacing: .07em; text-transform: uppercase; color: var(--cc); }
 .ss-part-h span { font-size: .75rem; font-weight: 700; color: var(--cc); }
 .ss-part-h.is-dim { opacity: .4; }
+
+/* Bars like the Technical tab's, centred on the CAFC bar instead of 100. */
+.ss-tb .tb-row { grid-template-columns: minmax(170px, 1.1fr) minmax(220px, 2fr) 6.5rem; }
+.ss-tb .tb-name small { display: block; font-size: .72rem; color: var(--color-text-muted); }
+.ss-tb .tb-track { height: 16px; }
+.ss-tb .tb-track i { height: 14px; }
+.ss-tb-val { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.ss-tb-val b { font: 700 .95rem/1.1 var(--font-mono); }
+.ss-tb-val small { font-size: .7rem; color: var(--color-text-muted); }
+.ss-tb-val.is-up b { color: #2a6b48; }
+.ss-tb-val.is-down b { color: #a63a31; }
+.ss-tb .tb-lead { margin-top: 1.1rem; }
