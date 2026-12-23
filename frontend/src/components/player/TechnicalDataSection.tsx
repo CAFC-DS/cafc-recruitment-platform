@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import axiosInstance from "../../axiosInstance";
 import { DataScoreBox } from "./PlayerDataScore";
 import TechnicalBars, { categoryColour, extremes } from "./TechnicalBars";
+import PolarPizza, { PizzaKey, type PizzaGroup } from "./PolarPizza";
 import TechnicalDataExtras, { RoleFit, SimilarPlayer, TechnicalOutlook, TechnicalScores } from "./TechnicalDataExtras";
 import "./TechnicalDataSection.css";
 
@@ -94,9 +95,6 @@ const SMALL_SAMPLE = 900;
 // The choice is remembered per browser.
 type CategoryView = "distribution" | "bars";
 const VIEW_KEY = "technicalCategoryView";
-type PizzaView = "overall" | "breakdown";
-const PIZZA_KEY = "technicalPizzaView";
-const readPizza = (): PizzaView => { try { return localStorage.getItem(PIZZA_KEY) === "breakdown" ? "breakdown" : "overall"; } catch { return "overall"; } };
 const readView = (): CategoryView => { try { return localStorage.getItem(VIEW_KEY) === "distribution" ? "distribution" : "bars"; } catch { return "bars"; } };
 const LO = 70, HI = 130; // the strips' fixed axis; the scout app's ruler is 80-125
 // The scout app's CH bands (dashboard/scout/scout.js BANDS), the same cut-offs the backend uses.
@@ -144,135 +142,6 @@ export const verdict = (row: TechnicalRow) => {
       {low.length > 0 && <> Below it in {list(low)}{!own || !ahead.length ? "."
         : ahead.length === low.length ? <>, though still above most {own.league} {row.position.toLowerCase()}s there.</>
           : <>; still above most {own.league} {row.position.toLowerCase()}s in {list(ahead)}.</>}</>}
-    </>
-  );
-};
-
-/** Pizza chart: one slice per category, its length the Championship score (60 at the hub, 120 at the rim) with the
- * number printed in it; the dotted arc is 100 and the amber arc his league's average. Slices are read one by one, so
- * nothing depends on area or axis order as a radar's shape does. */
-const CategoryRadar: React.FC<{ row: TechnicalRow; open: number | null; onOpen: (i: number) => void }> = ({ row, open, onOpen }) => {
-  const cats = row.categories;
-  const n = cats.length;
-  const cx = 300, cy = 270, R0 = 30, R = 172, LO = 60, HI = 120, GAP = 0.03;
-  const rr = (v: number) => R0 + ((R - R0) * (clamp(v, LO, HI) - LO)) / (HI - LO);
-  const at = (r: number, a: number) => `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
-  const wedge = (r0: number, r1: number, a0: number, a1: number) =>
-    `M${at(r1, a0)} A${r1},${r1} 0 0 1 ${at(r1, a1)} L${at(r0, a1)} A${r0},${r0} 0 0 0 ${at(r0, a0)} Z`;
-  const arc = (r: number, a0: number, a1: number) => `M${at(r, a0)} A${r},${r} 0 0 1 ${at(r, a1)}`;
-  const slice = (2 * Math.PI) / n;
-  return (
-    <svg className="td-radar td-pizza" viewBox="-50 30 700 482" role="img"
-      aria-label={`Category Championship scores: ${cats.map((c) => `${c.label} ${round(c.ch)}`).join(", ")}`}>
-      {cats.map((c, i) => {
-        const a0 = -Math.PI / 2 - slice / 2 + i * slice + GAP, a1 = a0 + slice - 2 * GAP, mid = (a0 + a1) / 2;
-        const usable = !!c.metrics?.length;
-        const dim = open !== null && open !== i;
-        const vr = c.ch == null ? R0 + 34 : Math.max(R0 + 34, rr(c.ch) - 30);
-        // the heading sits outside the slice, level, split over two lines when long
-        const words = c.label.toUpperCase().split(" ");
-        const lines = words.length > 1 && c.label.length > 9 ? [words.slice(0, Math.ceil(words.length / 2)).join(" "), words.slice(Math.ceil(words.length / 2)).join(" ")] : [words.join(" ")];
-        const cos = Math.cos(mid), sin = Math.sin(mid);
-        const lr = R + 16, lx = cx + lr * cos, ly = cy + lr * sin;
-        const anchor = cos > 0.3 ? "start" : cos < -0.3 ? "end" : "middle";
-        const lineH = 21;
-        const firstY = sin < -0.5 ? ly - (lines.length - 1) * lineH - 6 : sin > 0.5 ? ly + 18 : ly - ((lines.length - 1) * lineH) / 2 + 7;
-        return (
-          <g key={c.key} data-open={i} className={`td-slice${dim ? " is-dim" : ""}${open === i ? " is-open" : ""}${usable ? " is-usable" : ""}`}
-            onClick={usable ? () => onOpen(i) : undefined}>
-            <path d={wedge(R0, R, a0, a1)} className="td-slice-bg" />
-            {c.ch != null && <path d={wedge(R0, rr(c.ch), a0, a1)} className={`td-slice-fill${c.ch < 100 ? " is-below" : ""}`} />}
-            <path d={arc(rr(100), a0, a1)} className="td-slice-hundred" />
-            {c.own && <path d={arc(rr(c.own.mean), a0, a1)} className="td-r-own" />}
-            <text x={cx + vr * Math.cos(mid)} y={cy + vr * Math.sin(mid) + 7} textAnchor="middle" className="td-slice-value">{round(c.ch)}</text>
-            <g className={`td-r-label${dim ? " is-dim" : ""}${usable ? " is-usable" : ""}`}>
-              <text textAnchor={anchor} className="td-r-name">
-                {lines.map((line, k) => <tspan key={k} x={lx} y={firstY + k * lineH}>{line}</tspan>)}
-              </text>
-            </g>
-          </g>
-        );
-      })}
-      <circle cx={cx} cy={cy} r={R0 - 6} className="td-pizza-hub" />
-    </svg>
-  );
-};
-
-/** Breakdown pizza: one slice per metric, on the same scale as the category pizza (60 at the hub, 120 at the rim). A
- * category's metrics sit together in its own colour, with a wider gap between categories; each metric's name runs
- * along the inside of its slice from the hub, and the scores sit on a ring at the rim. The amber arc is his league's average for
- * that metric and the dotted ring is 100. A category without metrics shows as one slice of its own score. */
-export const MetricPizza: React.FC<{ row: TechnicalRow; open: number | null; onOpen: (i: number) => void }> = ({ row, open, onOpen }) => {
-  const cats = row.categories;
-  const cx = 180, cy = 180, R0 = 14, R = 128, LO = 75, HI = 115, CAT_GAP = 0.08, MET_GAP = 0.02;
-  const rr = (v: number) => R0 + ((R - R0) * (clamp(v, LO, HI) - LO)) / (HI - LO);
-  const pt = (r: number, a: number) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
-  const at = (r: number, a: number) => pt(r, a).map((v) => v.toFixed(1)).join(",");
-  const wedge = (r0: number, r1: number, a0: number, a1: number) =>
-    `M${at(r1, a0)} A${r1},${r1} 0 0 1 ${at(r1, a1)} L${at(r0, a1)} A${r0},${r0} 0 0 0 ${at(r0, a0)} Z`;
-  // a label arc that reads left to right: clockwise over the top half, anticlockwise under the bottom
-  const textArc = (r: number, a0: number, a1: number, bottom: boolean) => (bottom
-    ? `M${at(r, a1)} A${r},${r} 0 0 0 ${at(r, a0)}` : `M${at(r, a0)} A${r},${r} 0 0 1 ${at(r, a1)}`);
-  const slicesOf = (c: TechnicalCategory) => (c.metrics?.length
-    ? c.metrics.map((m) => ({ key: m.key, label: shortLabel(m.label), ch: m.ch }))
-    : [{ key: c.key, label: c.label, ch: c.ch }]);
-  const units = cats.reduce((n, c) => n + slicesOf(c).length, 0);
-  const span = (2 * Math.PI - CAT_GAP * cats.length) / Math.max(1, units);
-  const ends = extremes(row);
-  const idBase = `td-mp-${row.season}-${row.position_key}`.replace(/[^\w-]/g, "");
-  let a = -Math.PI / 2 - (slicesOf(cats[0]).length * span) / 2 - CAT_GAP / 2;
-  return (
-    <>
-      <svg className="td-mpizza" viewBox="0 0 360 360" role="img"
-        aria-label={`Metric Championship scores: ${cats.map((c) => `${c.label} ${round(c.ch)} (${slicesOf(c).map((s) => `${s.label} ${round(s.ch)}`).join(", ")})`).join("; ")}`}>
-        {cats.map((c, i) => {
-          const slices = slicesOf(c);
-          const a0 = a + CAT_GAP / 2;
-          a = a0 + span * slices.length + CAT_GAP / 2;
-          const usable = !!c.metrics?.length;
-          const dim = open !== null && open !== i;
-          return (
-            <g key={c.key} data-open={i} className={`td-slice td-mcat${dim ? " is-dim" : ""}${open === i ? " is-open" : ""}${usable ? " is-usable" : ""}`}
-              style={{ ["--mc" as string]: categoryColour(i) }} onClick={usable ? () => onOpen(i) : undefined}>
-              {slices.map((s, k) => {
-                const s0 = a0 + span * k + MET_GAP / 2, s1 = s0 + span - MET_GAP, mid = (s0 + s1) / 2;
-                const bottom = Math.sin(mid) > 0.05;
-                const lines = wrapLabel(s.label, 12);
-                // the first line sits on the outer ring over the top half and on the inner ring under the bottom
-                const radii = lines.length === 1 ? [R + 15] : bottom ? [R + 12, R + 25] : [R + 25, R + 12];
-                const [vx, vy] = pt(s.ch == null ? R0 + 16 : Math.max(rr(s.ch) - 13, R0 + 16), mid);
-                return (
-                  <g key={s.key}>
-                    <path d={wedge(R0, R, s0, s1)} className="td-mbg" />
-                    {s.ch != null && <path d={wedge(R0, rr(s.ch), s0, s1)} className={`td-mslice${s.ch < 100 ? " is-below" : ""}`} />}
-                    {s.ch != null && <text x={vx.toFixed(1)} y={(vy + 5).toFixed(1)} className="td-mvalue" textAnchor="middle">{round(s.ch)}</text>}
-                    {lines.map((ln, j) => {
-                      const id = `${idBase}-${i}-${k}-${j}`;
-                      return (
-                        <g key={j}>
-                          <path id={id} d={textArc(radii[j], s0 - 0.25, s1 + 0.25, bottom)} fill="none" />
-                          <text className="td-mlabel"><textPath href={`#${id}`} startOffset="50%" textAnchor="middle">{ln}</textPath></text>
-                        </g>
-                      );
-                    })}
-                  </g>
-                );
-              })}
-            </g>
-          );
-        })}
-        <circle cx={cx} cy={cy} r={rr(100)} className="td-mhundred" />
-        <circle cx={cx} cy={cy} r={R0 - 3} className="td-pizza-hub" />
-      </svg>
-      <div className={`td-mchips${open !== null ? " has-pick" : ""}`}>
-        {cats.map((c, i) => (
-          <button key={c.key} type="button" className={`td-mchip${open === i ? " is-pick" : ""}`} style={{ ["--mc" as string]: categoryColour(i) }}
-            aria-pressed={open === i} disabled={!c.metrics?.length} onClick={() => onOpen(i)}>
-            <i aria-hidden="true" />{c.label}<b>{round(c.ch)}</b>
-          </button>
-        ))}
-      </div>
-      {ends && <p className="td-mstory">Strongest: <b>{ends.best.label} {Math.round(ends.best.value)}</b>. Weakest: <b>{ends.worst.label} {Math.round(ends.worst.value)}</b>.</p>}
     </>
   );
 };
@@ -414,8 +283,6 @@ const TechnicalDataView: React.FC<{ playerId: string }> = ({ playerId }) => {
   const [selected, setSelected] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
   const [view, setView] = useState<CategoryView>(readView);
-  const [pizza, setPizza] = useState<PizzaView>(readPizza);
-  const choosePizza = (v: PizzaView) => { setPizza(v); try { localStorage.setItem(PIZZA_KEY, v); } catch { /* storage blocked: keep it for this visit */ } };
   const chooseView = (v: CategoryView) => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked: keep it for this visit */ } };
 
   useEffect(() => {
@@ -456,16 +323,26 @@ const TechnicalDataView: React.FC<{ playerId: string }> = ({ playerId }) => {
   const ownLabel = ownRef?.league ?? null;
   const notes = referenceNotes(ref, row.position);
   const said = verdict(row);
+  const pizzaGroups: PizzaGroup[] = row.categories.map((c, i) => ({
+    key: c.key, label: c.label, colour: categoryColour(i), score: c.ch, usable: !!c.metrics?.length,
+    slices: c.metrics?.length
+      ? c.metrics.map((m) => ({ key: m.key, label: shortLabel(m.label), value: m.ch, title: `${m.label}: ${formatValue(m) ?? "—"} · score ${round(m.ch)}` }))
+      : [{ key: c.key, label: c.label, value: c.ch }],
+  }));
 
   return (
     <div className="td-shell">
     <div className="td-match td-match-reading">
-      <div className="td-panel">
-        <div className="td-panel-inner">
-          <div className="td-head">
+      <section className="td-overview" aria-label="Technical summary">
+        <div className="td-ov-main">
+          <div className="td-ov-head">
             <div>
               <h2>Technical data</h2>
               <p>{row.position} · {row.club} · {row.league}</p>
+              <p className="td-mins">
+                {row.min == null ? "—" : row.min.toLocaleString()} minutes in {seasonLabel(row.season)}
+                {row.min != null && row.min < SMALL_SAMPLE && <span className="td-warn" title={`Under ${SMALL_SAMPLE} minutes, so read these scores with care.`}> · small sample</span>}
+              </p>
             </div>
             {options.length > 1 && (
               <label className="td-season">
@@ -476,27 +353,57 @@ const TechnicalDataView: React.FC<{ playerId: string }> = ({ playerId }) => {
               </label>
             )}
           </div>
-          <p className="td-mins">
-            {row.min == null ? "—" : row.min.toLocaleString()} minutes in {seasonLabel(row.season)}
-            {row.min != null && row.min < SMALL_SAMPLE && <span className="td-warn" title={`Under ${SMALL_SAMPLE} minutes, so read these scores with care.`}> · small sample</span>}
-          </p>
           <dl className="td-scores">
-            <div title={`CH index for ${seasonLabel(row.season)}${row.scores?.ch_lo != null && row.scores?.ch_hi != null ? `, likely ${round(row.scores.ch_lo)}–${round(row.scores.ch_hi)}` : ""}`}>
-              <dt>CH index</dt><dd>{round(row.ch)}</dd><span className="td-band-line">{row.band_name === "Below Championship level" ? "Below CH level" : row.band_name ?? ""}</span>
+            <div className="td-score-main" title={`CH index for ${seasonLabel(row.season)}${row.scores?.ch_lo != null && row.scores?.ch_hi != null ? `, likely ${round(row.scores.ch_lo)}–${round(row.scores.ch_hi)}` : ""}`}>
+              <dt>CH index</dt>
+              <dd><DataScoreBox value={row.ch} band={row.band ?? bandOf(row.ch)} /></dd>
+              <span className="td-band-line">{row.band_name === "Below Championship level" ? "Below CH level" : row.band_name ?? ""}
+                {row.scores?.ch_lo != null && row.scores?.ch_hi != null && <small> · likely {round(row.scores.ch_lo)}–{round(row.scores.ch_hi)}</small>}</span>
             </div>
-            <div title="CH index this season if he played in an average team in his league"><dt>Avg team</dt><dd>{round(row.scores?.team)}</dd></div>
-            <div title={`All his seasons, weighted by how reliable each is and adjusted for age${row.scores?.career_seasons ? ` (${row.scores.career_seasons} seasons)` : ""}`}><dt>Career</dt><dd>{round(row.scores?.career)}</dd></div>
+            <div title={`All his seasons, weighted by how reliable each is and adjusted for age${row.scores?.career_seasons ? ` (${row.scores.career_seasons} seasons)` : ""}`}>
+              <dt>Career</dt><dd><DataScoreBox value={row.scores?.career ?? null} band={bandOf(row.scores?.career)} size="sm" /></dd>
+              <span className="td-band-line">{row.scores?.career_seasons ? `${row.scores.career_seasons} seasons` : "\u00a0"}</span>
+            </div>
             <div title={`Expected CH index next season in an average Championship team${row.scores?.forecast_lo != null && row.scores?.forecast_hi != null ? `, likely ${round(row.scores.forecast_lo)}–${round(row.scores.forecast_hi)}` : ""}`}>
-              <dt>Forecast</dt><dd>{round(row.scores?.forecast)}</dd>
-              {row.scores?.forecast_lo != null && row.scores?.forecast_hi != null && <span className="td-band-line">{round(row.scores.forecast_lo)}–{round(row.scores.forecast_hi)}</span>}
+              <dt>Forecast</dt><dd><DataScoreBox value={row.scores?.forecast ?? null} band={bandOf(row.scores?.forecast)} size="sm" /></dd>
+              <span className="td-band-line">{row.scores?.forecast_lo != null && row.scores?.forecast_hi != null ? `${round(row.scores.forecast_lo)}–${round(row.scores.forecast_hi)}` : "\u00a0"}</span>
+            </div>
+            <div title="CH index this season if he played in an average team in his league">
+              <dt>Avg team</dt><dd><DataScoreBox value={row.scores?.team ?? null} band={bandOf(row.scores?.team)} size="sm" /></dd>
+              <span className="td-band-line">in his league</span>
             </div>
           </dl>
           {said && <p className="td-verdict">{said}</p>}
+          <div className="td-catlist" role="list" aria-label="Categories">
+            {row.categories.map((c, i) => {
+              const usable = !!c.metrics?.length;
+              const v = c.ch;
+              const left = v == null ? 50 : clamp(50 + (v - 100) * 2.5, 0, 100);
+              return (
+                <div key={c.key} role="listitem" className={`td-catrow${open === i ? " is-open" : ""}${open !== null && open !== i ? " is-dim" : ""}${usable ? " is-usable" : ""}`}
+                  onClick={usable ? () => toggle(i) : undefined} style={{ ["--cc" as string]: categoryColour(i) }}>
+                  <i className="td-catdot" aria-hidden="true" />
+                  <span className="td-catname"><b>{c.label}</b><small>{c.band_name ?? "No score"}</small></span>
+                  <span className="td-catbar" aria-hidden="true">
+                    <span className="td-catmid" />
+                    {v != null && <span className="td-catfill" style={v >= 100 ? { left: "50%", width: `${left - 50}%` } : { left: `${left}%`, width: `${50 - left}%` }} />}
+                  </span>
+                  <DataScoreBox value={c.ch} band={c.band ?? bandOf(c.ch)} size="sm" />
+                </div>
+              );
+            })}
+            <p className="td-catfoot">Bars run from 100, the Championship average at the position: right is above it, left below. Click a category to pick it out.</p>
+          </div>
         </div>
-      </div>
+        <div className="td-ov-chart">
+          <PolarPizza groups={pizzaGroups} open={open} onOpen={toggle}
+            label={`Metric Championship scores: ${row.categories.map((c) => `${c.label} ${round(c.ch)}`).join(", ")}`} />
+          <PizzaKey groups={pizzaGroups} open={open} onOpen={toggle} />
+        </div>
+      </section>
 
       <div className="td-list">
-        <div className="td-read-heading"><h3>Category breakdown</h3><p>Compare with the Championship at 100. Use Bars to scan the metrics or Distribution to inspect the comparison groups.</p></div>
+        <div className="td-read-heading"><h3>Metric detail</h3><p>Every metric against the Championship at 100. Use Bars to scan them or Distribution to compare with the regulars in his league and the Championship.</p></div>
         {notes.length > 0 && (
           <div className="td-notes" role="note">
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M7 6.2v3.8M7 4.1v.1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
@@ -584,30 +491,6 @@ const TechnicalDataView: React.FC<{ playerId: string }> = ({ playerId }) => {
         </p>
         </>)}
       </div>
-      {row.categories.length > 0 && <details className="td-optional-chart">
-        <summary>Category and metric charts</summary>
-        <div className="td-panel"><div className="td-chart-body">
-          {row.has_metrics && (
-            <div className="td-pizza-view" role="group" aria-label="Pizza shows">
-              <button type="button" aria-pressed={pizza === "overall"} onClick={() => choosePizza("overall")}>Overall</button>
-              <button type="button" aria-pressed={pizza === "breakdown"} onClick={() => choosePizza("breakdown")}>Breakdown</button>
-            </div>
-          )}
-          {row.has_metrics && pizza === "breakdown"
-            ? <MetricPizza row={row} open={open} onOpen={toggle} />
-            : <CategoryRadar row={row} open={open} onOpen={toggle} />}
-          {row.has_metrics && pizza === "breakdown" ? (
-            <div className="td-legend"><span><i className="td-l-average" />100 Championship average</span></div>
-          ) : (
-            <div className="td-legend">
-              <span><i className="td-l-player" />Slice: his score</span>
-              <span><i className="td-l-average" />100 Championship average</span>
-              {ownLabel && row.categories.every((c) => c.own) && <span><i className="td-l-own" />{leagueTag(ownLabel)} average</span>}
-            </div>
-          )}
-
-        </div></div>
-      </details>}
     </div>
     <TechnicalDataExtras rows={data.rows} row={row} />
     </div>

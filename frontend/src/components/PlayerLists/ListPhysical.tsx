@@ -56,7 +56,7 @@ const ListPhysical: React.FC<{ physical?: PhysicalScore | null; size?: "sm" | "m
       <span className="d-inline-flex align-items-center gap-1 flex-shrink-0" tabIndex={0} aria-label={`Physical score ${Math.round(physical.value)}`}>
         {label && <small className="cafc-style-label">Phys</small>}
         <DataScoreBox value={physical.value} band={physical.band} size={size} />
-        {physical.provisional && <small className="text-muted">prov.</small>}
+        {physical.provisional && <small className="text-muted" title="Fewer than 3 full games: scored from games of 60–89 minutes">short games</small>}
         {physical.caution && <span className="physical-caution-mark" aria-hidden="true">⚠</span>}
       </span>
     </OverlayTrigger>

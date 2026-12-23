@@ -693,6 +693,10 @@ def test_physical_score_is_the_headline_season_league_and_position(tmp_path):
         physical_row(8, "League One", "25/26", "cb", physical=91.4, caution="One-off competition."),
     ]))
     physical = scores.for_player(7)["physical"]
+    distance = physical["parts"][0].pop("metrics")
+    assert distance == [{"key": "distance", "label": "Total distance (m)", "value": 10713.5, "average": 10818.2,
+                         "bar": 11452.6, "z": -0.15, "rag": "amber"}]
+    assert [len(p.pop("metrics")) for p in physical["parts"][1:]] == [3, 2]  # absent fields come back as None
     assert physical == {
         "value": 104.6, "low": 101.5, "high": 107.7, "band": 3, "band_name": "Above average", "status": "sport_science",
         "full_games": 12.0, "short_games": 0, "provisional": False, "previous": None,
@@ -701,7 +705,7 @@ def test_physical_score_is_the_headline_season_league_and_position(tmp_path):
         "parts": [{"key": "volume", "label": "Volume", "value": 98.2, "low": 95.4, "high": 100.9},
                   {"key": "high_intensity", "label": "High-intensity running", "value": 108.4, "low": 104.7, "high": 112.2},
                   {"key": "explosive", "label": "Explosive actions", "value": 107.1, "low": 103.3, "high": 110.8}]}
-    assert scores.list_score(7)["physical"] == physical  # the list rows carry exactly what the profile shows
+    assert scores.list_score(7)["physical"] == physical  # the list rows carry what the profile shows, without metrics
     eight = scores.list_score(8)["physical"]
     assert eight["value"] == 91.4 and eight["band"] == 0 and eight["band_name"] == "Well below average"
     assert eight["caution"] == "One-off competition."

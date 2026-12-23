@@ -79,6 +79,11 @@ CHAMPIONSHIP = "Championship"
 PHYSICAL_STATUSES = ("sport_science", "sport_science_provisional", "sport_science_too_few_full_games")
 PHYSICAL_PARTS = ("volume", "high_intensity", "explosive")
 PHYSICAL_PART_LABELS = {"volume": "Volume", "high_intensity": "High-intensity running", "explosive": "Explosive actions"}
+# The six metrics behind the parts (sport_science.parts in d-physical), per full game: his value, the position average,
+# the CAFC bar and the red/amber/green the scout app shows. Only the profile reads them; list rows stay small.
+PHYSICAL_METRICS = {"volume": ("distance",), "high_intensity": ("hsr_dist", "sprint_dist", "sprints"), "explosive": ("haccel", "hdecel")}
+PHYSICAL_METRIC_LABELS = {"distance": "Total distance (m)", "hsr_dist": "HSR distance (m)", "sprint_dist": "Sprint distance (m)",
+                          "sprints": "Sprint count", "haccel": "High accelerations", "hdecel": "High decelerations"}
 # The scout app's physical words for the CH bands (scout.js physicalBand): physical level is not football level.
 PHYSICAL_BAND_NAMES = ["Well below average", "Below average", "Around average", "Above average", "Well above average",
                        "Far above average"]
@@ -467,9 +472,10 @@ class ScoreIndex:
         key = lambda i: (-(0 if math.isnan(t[i]) else t[i]), -(0 if math.isnan(mins[i]) else mins[i]))  # noqa: E731
         return min(rows, key=key)
 
-    def physical(self, player_id):
+    def physical(self, player_id, metrics=False):
         """The physical score for the data score's headline season, league and position, or None. A row with too few
-        full games comes back with value None and its status, so the page can say why there is no score."""
+        full games comes back with value None and its status, so the page can say why there is no score. metrics=True
+        (the profile) adds each part's metrics: value, position average, bar, z and red/amber/green."""
         i = self.headline_row(player_id)
         if i is None or not self.physical_rows:
             return None
@@ -480,8 +486,18 @@ class ScoreIndex:
         spec = self.physical_spec or {}
         labels = dict(PHYSICAL_PART_LABELS, **(spec.get("part_labels") or {}))
         value = row["physical"]
-        parts = lambda r: [{"key": k, "label": labels.get(k, PHYSICAL_PART_LABELS[k]), "value": r[f"ss_part_{k}"],  # noqa: E731
-                            "low": r[f"ss_part_{k}_low"], "high": r[f"ss_part_{k}_high"]} for k in PHYSICAL_PARTS]
+        groups = spec.get("parts") or PHYSICAL_METRICS
+        metric_labels = dict(PHYSICAL_METRIC_LABELS, **(spec.get("labels") or {}))
+
+        def part(r, k):
+            out = {"key": k, "label": labels.get(k, PHYSICAL_PART_LABELS[k]), "value": r[f"ss_part_{k}"],
+                   "low": r[f"ss_part_{k}_low"], "high": r[f"ss_part_{k}_high"]}
+            if metrics:
+                out["metrics"] = [{"key": m, "label": metric_labels.get(m, m), "value": r.get(f"ss_{m}"),
+                                   "average": r.get(f"ss_{m}_avg"), "bar": r.get(f"ss_{m}_bar"), "z": r.get(f"ss_{m}_z"),
+                                   "rag": r.get(f"ss_{m}_rag")} for m in groups.get(k, ())]
+            return out
+        parts = lambda r: [part(r, k) for k in PHYSICAL_PARTS]  # noqa: E731
         previous = None
         if value is None and row.get("physical_prev") is not None:
             old = self.physical_rows.get((player_id, row.get("physical_prev_league"), row.get("physical_prev_season"),
@@ -609,7 +625,9 @@ def _metric_breakdown(index, position, blob, row_count):
 PHYSICAL_KEEP = (("player_id", "league", "season", "pos", "physical", "physical_low", "physical_high", "physical_status",
                   "ss_full_games", "ss_short_games", "ss_group", "physical_caution", "physical_prev", "physical_prev_season",
                   "physical_prev_league", "physical_prev_pos", "physical_prev_status")
-                 + tuple(f"ss_part_{k}{end}" for k in PHYSICAL_PARTS for end in ("", "_low", "_high")))
+                 + tuple(f"ss_part_{k}{end}" for k in PHYSICAL_PARTS for end in ("", "_low", "_high"))
+                 + tuple(f"ss_{m}{end}" for ms in PHYSICAL_METRICS.values() for m in ms
+                         for end in ("", "_avg", "_bar", "_z", "_rag")))
 
 
 def _physical(blob):
@@ -634,7 +652,9 @@ def _physical(blob):
             if row["physical_status"] != "sport_science_too_few_full_games" and row.get("physical") is None:
                 continue
             rows[(int(row["player_id"]), row["league"], row["season"], row["pos"])] = row
-        return rows, {"min_full_games": spec.get("min_full_games"), "part_labels": spec.get("part_labels") or {}}
+        return rows, {"min_full_games": spec.get("min_full_games"), "part_labels": spec.get("part_labels") or {},
+                      "labels": spec.get("labels") or {},
+                      "parts": {k: tuple(v) for k, v in (spec.get("parts") or {}).items() if k in PHYSICAL_PARTS}}
     except (AttributeError, KeyError, TypeError, ValueError, OSError) as e:
         logger.error("data scores: ignoring physical: %s: %s", type(e).__name__, e)
         return {}, None
@@ -767,7 +787,7 @@ class DataScores:
         history = index.history(int(impect_id))
         return {"available": True, "message": None, "run": run, "headline": rows[0], "rows": rows,
                 "cafc": index.cafc_style(int(impect_id), rows[0]["season"]),
-                "physical": index.physical(int(impect_id)),
+                "physical": index.physical(int(impect_id), metrics=True),
                 # secondary positions in the headline season, and every season x position (near misses are not in
                 # the packaged page, so they are not listed)
                 "other_positions": [r for r in history if r["kind"] == "secondary" and r["season"] == rows[0]["season"]],

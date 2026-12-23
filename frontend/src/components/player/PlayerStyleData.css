@@ -36,3 +36,58 @@
 .psd-foot {font-size:.8rem;margin:.65rem 0}
 .psd :is(summary,button,select):focus-visible {outline:2px solid var(--color-primary,#ae2026);outline-offset:3px}
 @media(max-width:550px) {.psd-attribute summary {grid-template-columns:minmax(7rem,1fr) 2.5rem 3.9rem;gap:.45rem}.psd-track {display:none}.psd-summary strong {font-size:1.25rem}.psd-summary>div {padding-inline:.35rem}.psd-summary span {font-size:.65rem}}
+
+/* Cleaner: a coloured style-fit box, summary as cards, attribute rows with a met dot and the threshold tick. */
+.psd-summary { gap: .5rem; border: 0; }
+.psd-summary > div, .psd-summary > div:first-child { padding: .7rem .8rem; border: 1px solid var(--color-border, #e3e6eb); border-radius: 8px; }
+.psd-summary span { font-size: .68rem; color: var(--color-text-muted); }
+.psd-summary strong { font-size: 1.3rem; display: flex; align-items: center; gap: .3rem; }
+.psd-box { display: inline-block; min-width: 2.8rem; padding: .15rem .45rem; border-radius: 6px; text-align: center; font: 700 1.3rem/1.3 var(--font-mono); }
+.psd-attribute summary { min-height: 44px; padding: .5rem .25rem; grid-template-columns: minmax(8rem, 1.2fr) minmax(4rem, 1fr) 3rem 5.5rem; }
+.psd-attribute summary:hover { background: var(--color-surface-2, #f7f8fa); }
+.psd-attribute summary b { font-weight: 600; font-size: .9rem; }
+.psd-track { height: 6px; background: var(--color-surface-2, #eef0f3); }
+.psd-track i { background: var(--color-text-muted); opacity: .55; }
+.psd-attribute:has(.psd-met[data-met="true"]) .psd-track i { background: #2F8F5B; opacity: 1; }
+.psd-met { display: inline-flex; align-items: center; justify-content: flex-end; gap: .35rem; font-weight: 600; color: var(--color-text-muted); }
+.psd-met i { width: 8px; height: 8px; border-radius: 50%; background: #c8cdd4; }
+.psd-met[data-met="true"] { color: var(--color-text); }
+.psd-met[data-met="true"] i { background: #2F8F5B; }
+.psd-met[data-met="false"] i { background: #C8423B; }
+
+/* Technical-tab layout: tiles and attribute rows on the left, the attribute pizza on the right. */
+.psd.td-overview { margin-top: 1rem; border: 1px solid var(--color-border, #e3e6eb); border-radius: 10px; }
+.psd .td-ov-head h2 { margin: 0; }
+.psd-scores { grid-template-columns: 1.3fr 1fr 1fr !important; }
+.psd-num { font: 700 1.2rem/1.6 var(--font-mono); }
+.psd-box-sm { font-size: .95rem; min-width: 2.4rem; padding: .1rem .4rem; }
+.psd-chart .pp-k { cursor: default; }
+.psd-header { margin-bottom: .25rem; }
+
+/* Clean-up: one header line, tiles, a plain verdict, Technical-style attribute rows. */
+.psd-season { font: 600 .68rem var(--font-body); color: var(--color-text-muted); }
+.psd-season select { min-height: 36px; padding: .35rem .6rem; font-size: .8125rem; text-transform: none; letter-spacing: 0; color: var(--color-text); }
+.psd .td-scores dt { text-transform: none; letter-spacing: 0; font: 600 .72rem/1.2 var(--font-body); color: var(--color-text-muted); }
+.psd .td-scores dd { display: flex; align-items: baseline; gap: .3rem; margin-top: .35rem; }
+.psd .td-scores dd small { font: 500 .75rem var(--font-body); color: var(--color-text-muted); }
+.psd-num { font: 700 1.35rem/1.25 var(--font-mono); }
+.psd-none { color: var(--color-text-muted); }
+.psd-verdict { margin: .9rem 0 0; font-size: .875rem; line-height: 1.5; color: var(--color-text-muted); max-width: 62ch; }
+.psd-verdict b { color: var(--color-text); font-weight: 600; }
+.psd-attrs { border-top: 1px solid var(--color-border, #e3e6eb); }
+.psd-attribute { border-bottom: 0; }
+.psd-attribute summary.td-catrow { grid-template-columns: 10px minmax(8rem, 1fr) minmax(5rem, 1.1fr) 2.6rem 14px; min-height: 0; padding: .55rem .25rem; list-style: none; }
+.psd-attribute summary .td-catname b { font-weight: 600; font-size: .875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.psd-attribute summary .td-catname small { display: block; font-size: .72rem; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.psd-attribute .psd-track i { background: #9aa1ad; opacity: 1; }
+.psd-attribute .psd-track em { top: -4px; bottom: -4px; width: 2px; background: var(--color-text); opacity: .7; }
+.psd-attribute:has(.td-catrow[style*="#2F8F5B"]) .psd-track i { background: #2F8F5B; }
+.psd-val { display: inline-block; min-width: 2.4rem; padding: .1rem .3rem; border-radius: 5px; text-align: center; font: 700 .85rem/1.4 var(--font-mono); }
+.psd-chev { color: var(--color-text-muted); transition: transform .12s; }
+.psd-attribute[open] .psd-chev { transform: rotate(90deg); }
+.psd-attribute[open] summary { background: var(--color-surface-2, #f7f8fa); }
+.psd-metrics { padding: .35rem .5rem .9rem 1.75rem; border-bottom: 1px solid var(--color-border, #eef0f3); }
+.psd-chart { justify-content: center; }
+@media (max-width: 550px) { .psd-attribute summary.td-catrow { grid-template-columns: 10px minmax(7rem, 1fr) 2.4rem 14px; } .psd-attribute summary .psd-track { display: none; } }
+.psd .psd-header { flex-wrap: nowrap; align-items: flex-start; }
+.psd .psd-header .psd-season { flex: none; }

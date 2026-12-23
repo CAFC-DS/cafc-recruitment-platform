@@ -20,8 +20,7 @@ function PointsBar({ sections, total, max, passMark }: { sections: GbeSection[];
   const ticks = [0, 15, 30, 45, 60].filter((t) => t <= max);
   return (
     <figure className="gbe-chart" aria-labelledby={`${id}-cap`}>
-      <h3 id={`${id}-cap`}>Points by section</h3>
-      <p className="gbe-muted">{total} of {max} points. The line marks the {passMark}-point pass.</p>
+      <h3 id={`${id}-cap`} className="gbe-sr">Points by section: {total} of {max}, {passMark} to pass</h3>
       <div className="gbe-plot">
         <div className="gbe-track" role="img" aria-label={`${total} of ${max} points: ${sections.map((s) => `${s.label} ${pts(s.points)}`).join(", ")}`}>
           {sections.filter((s) => (s.points ?? 0) > 0).map((s) => (
@@ -88,7 +87,7 @@ function GbeView({ playerId }: { playerId: string }) {
       <header className="gbe-header">
         <div>
           <h2 id={titleId}>GBE points</h2>
-          <p>FMDB's Governing Body Endorsement estimate{b.period ? ` for the ${b.period.replace("-", " ")} window` : ""}. The pills follow our rules.</p>
+          <p>FMDB estimate{b.period ? `, ${b.period.replace("-", " ")} window` : ""}. Pills follow our rules.</p>
         </div>
         <EligibilityPills gbe={gbe} esc={fmdb.esc} />
       </header>
@@ -106,9 +105,10 @@ function GbeView({ playerId }: { playerId: string }) {
             <div><span>FMDB accuracy</span><strong className="gbe-word">{b.accuracy ? b.accuracy.split(" ")[0] : "–"}</strong><small>{[b.accuracy?.split(" ").slice(1).join(" "), "FMDB's own rating"].filter(Boolean).join(" · ")}</small></div>
           </div>
           {b.total != null && b.sections.length > 0 && <PointsBar sections={b.sections} total={b.total} max={b.max} passMark={b.pass_mark} />}
-          <h3 className="gbe-sections-title">Breakdown</h3>
-          <p className="gbe-muted">Each section as FMDB scores it: a line per criterion, with its points.</p>
-          <div className="gbe-sections">{b.sections.map((s) => <Section key={s.key} section={s} />)}</div>
+          <details className="gbe-more">
+            <summary>Breakdown by criterion</summary>
+            <div className="gbe-sections">{b.sections.map((s) => <Section key={s.key} section={s} />)}</div>
+          </details>
           {!b.sections_match_total && <p className="gbe-foot" role="note">The sections don't add up to FMDB's total of {pts(b.total)}; the total shown is FMDB's.</p>}
           {b.reason && <p className="gbe-foot">{b.reason}</p>}
         </>
