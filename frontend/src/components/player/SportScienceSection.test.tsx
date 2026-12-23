@@ -36,6 +36,11 @@ test("shows the score, its three parts and how far each of the six metrics is fr
   expect(container.querySelectorAll(".ss-row.ss-over")).toHaveLength(4);
   expect(container.querySelectorAll(".ss-row.ss-short")).toHaveLength(2);
   expect(container.querySelectorAll(".pp .pp-slice")).toHaveLength(6);
+  // The radar colours each slice by its gap to the bar (not by part) and keeps the part as an outer ring.
+  const fills = Array.from(container.querySelectorAll<SVGPathElement>(".pp .pp-slice")).map((p) => (p.getAttribute("style") || "").replace(/\s/g, "").toLowerCase());
+  expect(fills.filter((f) => f.includes("#3d8f63") || f.includes("rgb(61,143,99)"))).toHaveLength(4);
+  expect(fills.filter((f) => f.includes("#cf5c52") || f.includes("rgb(207,92,82)"))).toHaveLength(2);
+  expect(container.querySelectorAll(".pp .pp-group-ring")).toHaveLength(3);
 });
 
 test("says why there is no score, and shows nothing without physical data", async () => {

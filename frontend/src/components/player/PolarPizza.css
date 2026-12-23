@@ -27,3 +27,6 @@
 [data-bs-theme="dark"] .pp-badge rect { fill: #1b2025; }
 [data-bs-theme="dark"] .pp-label, [data-bs-theme="dark"] .pp-k { fill: #c9d1d6; color: #c9d1d6; }
 [data-bs-theme="dark"] .pp-k b { color: #e6ebe8; }
+.pp-group-ring { opacity: .95; transition: opacity .12s; }
+.pp-group-ring.is-dim { opacity: .3; }
+.pp.has-group-ring .pp-ring-over.is-hundred { stroke: var(--color-text, #1d2433); stroke-width: 2; opacity: .75; }

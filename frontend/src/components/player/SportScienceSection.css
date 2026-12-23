@@ -55,3 +55,4 @@
 .ss-part-h b { font-size: .7rem; letter-spacing: .07em; text-transform: uppercase; color: var(--cc); }
 .ss-part-h span { font-size: .75rem; font-weight: 700; color: var(--cc); }
 .ss-part-h.is-dim { opacity: .4; }
+.ss-pizza-note { margin: .4rem 0 0; font-size: .72rem; color: var(--color-text-muted); text-align: center; }

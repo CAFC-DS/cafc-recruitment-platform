@@ -26,6 +26,14 @@ const LO = 0.7, HI = 1.2;
 const pos = (ratio: number) => Math.max(0, Math.min(100, ((ratio - LO) / (HI - LO)) * 100));
 const gapOf = (m: PhysicalMetricReading) =>
   m.value == null || m.bar == null || m.bar <= 0 ? null : { diff: m.value - m.bar, ratio: m.value / m.bar };
+type Gap = NonNullable<ReturnType<typeof gapOf>>;
+const pctOf = (g: Gap) => Math.round((g.ratio - 1) * 100);
+const pctText = (g: Gap) => `${pctOf(g) >= 0 ? "+" : "−"}${Math.abs(pctOf(g))}%`;
+/** Green at or above the CAFC bar, amber within 5% of it, red further short: the same rule for the rows and the radar. */
+const toneOf = (g: Gap | null) => (g == null ? "none" : g.diff >= 0 ? "over" : pctOf(g) >= -5 ? "near" : "short");
+const TONE_COLOURS: Record<string, string> = { over: "#3d8f63", near: "#d9a441", short: "#cf5c52", none: "#c8cdd4" };
+/** The radar measures each metric as a % of the CAFC bar, so the bold ring is the bar itself. */
+const BAR_SCALE = { lo: 60, hi: 130, rings: [80, 100, 120], mid: 100 };
 
 /** The head of sport science's physical score on the Physical tab: the score, its three parts, and the six metrics
  * behind them, each against the position average and the CAFC bar with the scout app's red/amber/green. */
@@ -51,8 +59,12 @@ const SportScienceSection: React.FC<{ playerId: string }> = ({ playerId }) => {
   const groups: PizzaGroup[] = parts.map((p, i) => ({
     key: p.key, label: p.label, colour: PART_COLOURS[i % PART_COLOURS.length], score: p.value, usable: true,
     slices: p.metrics?.length
-      ? p.metrics.map((m) => ({ key: m.key, label: shortLabel(m.label), value: m.z == null ? null : 100 + 10 * m.z,
-          title: `${m.label}: ${fmt(m.value, m.label)} per full game; position average ${fmt(m.average, m.label)}` }))
+      ? p.metrics.map((m) => {
+          const g = gapOf(m), t = toneOf(g);
+          return { key: m.key, label: shortLabel(m.label), value: g == null ? null : g.ratio * 100,
+            colour: TONE_COLOURS[t], badge: g == null ? undefined : pctText(g),
+            title: `${m.label}: ${fmt(m.value, m.label)} per full game; CAFC bar ${fmt(m.bar, m.label)}; position average ${fmt(m.average, m.label)}` };
+        })
       : [{ key: p.key, label: p.label, value: p.value }],
   }));
   const toggle = (i: number) => setOpen((o) => (o === i ? null : i));
@@ -113,8 +125,8 @@ const SportScienceSection: React.FC<{ playerId: string }> = ({ playerId }) => {
                 </div>,
                 ...(part.metrics || []).map((m) => {
                 const g = gapOf(m);
-                const pct = g == null ? 0 : Math.round((g.ratio - 1) * 100);
-                const tone = g == null ? "none" : g.diff >= 0 ? "over" : pct >= -5 ? "near" : "short";
+                const pct = g == null ? 0 : pctOf(g);
+                const tone = toneOf(g);
                 return (
                   <div key={m.key} role="listitem" onClick={() => toggle(pi)}
                     className={`td-catrow is-usable ss-row ss-${tone}${open === pi ? " is-open" : ""}${open !== null && open !== pi ? " is-dim" : ""}`}
@@ -146,9 +158,10 @@ const SportScienceSection: React.FC<{ playerId: string }> = ({ playerId }) => {
       </div>
       {physical.value != null && (
         <div className="td-ov-chart">
-          <PolarPizza groups={groups} open={open} onOpen={toggle}
+          <PolarPizza groups={groups} open={open} onOpen={toggle} {...(hasMetrics ? { scale: BAR_SCALE, groupRing: true } : {})}
             label={`Physical scores: ${parts.map((p) => `${p.label} ${p.value == null ? "none" : Math.round(p.value)}`).join(", ")}`} />
           <PizzaKey groups={groups} open={open} onOpen={toggle} />
+          {hasMetrics && <p className="ss-pizza-note">Slice length and colour show each metric against the CAFC bar (the bold ring). The outer ring marks the part.</p>}
         </div>
       )}
     </section>
