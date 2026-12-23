@@ -188,6 +188,7 @@ const PhysicalDataTab: React.FC<{ playerId: string }> = ({ playerId }) => {
         </div>}
       </header>
       <SportScienceSection playerId={playerId} />
+      {!(data && !row && data.benchmark.reason === "not_configured") && <>
       <h3 className="pd-sub">Seven-metric benchmark</h3>
       {loading && <p className="pd-state" role="status">Loading physical data…</p>}
       {failed && <div className="pd-state">
@@ -243,6 +244,7 @@ const PhysicalDataTab: React.FC<{ playerId: string }> = ({ playerId }) => {
             </p>
           </details>
         </>}
+      </>}
       </>}
     </section>
   );

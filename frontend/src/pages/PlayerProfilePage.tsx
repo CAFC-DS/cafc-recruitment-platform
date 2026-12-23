@@ -3906,28 +3906,40 @@ const PlayerProfilePage: React.FC = () => {
           display: none;
         }
 
+        /* label above the score, so the band and source get the column's full width */
         .profile-score-strip > .info-row:has(.profile-score-line) {
-          grid-template-columns: max-content minmax(0, 1fr);
-          gap: .625rem;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: .3rem;
         }
 
+        /* score box, then its band and source stacked beside it: wraps instead of scrolling sideways */
         .profile-score-strip .profile-score-line {
           flex-wrap: nowrap;
-          white-space: nowrap;
+          align-items: center;
         }
 
-        .profile-score-strip .profile-score-line > :not(.profile-score-details),
-        .profile-score-strip .profile-score-details > * {
+        .profile-score-strip .profile-score-line > :not(.profile-score-details) {
           flex: 0 0 auto;
         }
 
         .profile-score-strip .profile-score-details {
           display: flex;
-          align-items: center;
-          gap: .5rem;
+          flex: 1 1 auto;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 0;
           min-width: 0;
-          overflow-x: auto;
-          scrollbar-width: thin;
+          white-space: normal;
+          line-height: 1.25;
+        }
+
+        .profile-score-strip .profile-score-details .data-score-band {
+          font-weight: 600;
+        }
+
+        .profile-score-strip .profile-score-details .data-score-context {
+          font-size: .75rem;
         }
 
         .profile-score-strip .profile-score-details:focus-visible {
