@@ -13,6 +13,8 @@ type StyleRow = { season: string; club: string; league: string; position: string
 type StyleResponse = { available: boolean; message: string | null; run: { built_at: string | null } | null; rows: StyleRow[] };
 const score = (n: number | null) => n == null ? "—" : n.toLocaleString("en-GB", { maximumFractionDigits: 1 });
 const reading = (m: Metric) => m.value == null ? "—" : m.percent ? `${Math.round(100 * m.value)}%` : m.value.toLocaleString("en-GB", {maximumFractionDigits: Math.abs(m.value) >= 100 ? 0 : Math.abs(m.value) >= 10 ? 1 : 2});
+const shortName = (label: string) => label.split(/[:(,]/)[0].replace(/\s*\/.*$/, "").trim();
+const detail = (label: string) => label.slice(shortName(label).length).replace(/^[\s:/(,]+|\)$/g, "").trim();
 const best = (r: StyleRow) => r.roles.reduce((a, b, i) => b.value != null && (r.roles[a].value == null || b.value > r.roles[a].value!) ? i : a, 0);
 
 function StyleView({ playerId }: { playerId: string }) {
@@ -42,36 +44,39 @@ function StyleView({ playerId }: { playerId: string }) {
   const role = row?.roles[roleIdx];
   if (!state.available || !row || !role) return <div className="td-shell td-state">{state.message || "No CAFC Style Score for this player."}</div>;
   const attrScored = role.attributes.filter(a => a.value != null).length;
-  const short = (label: string) => label.split(/[:,/(]/)[0].trim();
-  const groups: PizzaGroup[] = role.attributes.map((a) => ({
-    key: a.key, label: short(a.label), score: a.value, colour: a.met ? "#2F8F5B" : a.met === false ? "#9aa1ad" : "#d5d9df",
-    slices: [{ key: a.key, label: short(a.label), value: a.value, title: `${a.label}: ${score(a.value)} (${role.threshold} or better to meet it)` }],
+    const groups: PizzaGroup[] = role.attributes.map((a) => ({
+    key: a.key, label: shortName(a.label), score: a.value, colour: a.met ? "#2F8F5B" : a.met === false ? "#9aa1ad" : "#d5d9df",
+    slices: [{ key: a.key, label: shortName(a.label), value: a.value, title: `${a.label}: ${score(a.value)} (${role.threshold} or better to meet it)` }],
   }));
+  const missed = role.attributes.filter(a => a.met === false);
+  const context = [row.position, row.club, row.league, row.season, row.min != null ? `${row.min.toLocaleString("en-GB")} min` : null].filter(Boolean).join(" · ");
   return <section className="psd td-overview" aria-labelledby={`${detailId}-title`}>
    <div className="td-ov-main">
     <header className="psd-header td-ov-head">
-      <div><h2 id={`${detailId}-title`}>CAFC Style Score</h2><p>Fit to a Charlton role, 0–100. Style, not quality.</p></div>
-      {state.rows.length > 1 && <label className="psd-season">Season and position<select value={rowIdx} onChange={e => { const next = Number(e.target.value); setRowIdx(next); setRoleIdx(best(state.rows[next])); }}>
+      <div><h2 id={`${detailId}-title`}>CAFC Style Score</h2><p>{context}</p></div>
+      {state.rows.length > 1 && <label className="psd-season"><span>Season</span><select value={rowIdx} onChange={e => { const next = Number(e.target.value); setRowIdx(next); setRoleIdx(best(state.rows[next])); }}>
         {state.rows.map((season, i) => <option key={i} value={i}>{season.season} · {season.position}{season.club ? ` · ${season.club}` : ""}</option>)}
       </select></label>}
     </header>
-    <div className="psd-context">{[row.position, row.club, row.league, row.season, row.min != null ? `${row.min.toLocaleString("en-GB")} min` : null].filter(Boolean).join(" · ")}</div>
     {row.roles.length > 1 && <div className="psd-role-options" role="group" aria-label="Charlton role">
       {row.roles.map((r,i) => <button type="button" key={r.key} aria-pressed={roleIdx === i} onClick={() => setRoleIdx(i)}>{r.label} <b>{score(r.value)}</b>{i === best(row) && <small>Best fit</small>}</button>)}
     </div>}
     <dl className="td-scores psd-scores" key={role.key}>
-      <div className="td-score-main"><dt>Style fit</dt><dd><b className="psd-box" style={role.value == null ? undefined : getCafcStyleStyle(role.value, theme.isDark)}>{role.value == null ? "—" : Math.round(role.value)}</b></dd><span className="td-band-line">{role.label} · out of 100</span></div>
-      <div><dt>Attributes met</dt><dd className="psd-num">{role.met != null && role.total != null ? `${role.met} / ${role.total}` : "—"}</dd><span className="td-band-line">{score(role.threshold)}+ each</span></div>
-      <div title={role.gi != null ? "The same role scored with SkillCorner game intelligence: an alternate score, not a bonus" : undefined}><dt>With GI</dt><dd>{role.gi != null ? <b className="psd-box psd-box-sm" style={getCafcStyleStyle(role.gi, theme.isDark)}>{Math.round(role.gi)}</b> : <span className="psd-num">—</span>}</dd><span className="td-band-line">{role.gi != null ? "SkillCorner" : row.gi_status === "partial" ? "Under 450 GI min" : "No GI score"}</span></div>
+      <div className="td-score-main" title="How closely his game matches this Charlton role, 0 to 100. Style, not quality."><dt>Style fit · {role.label}</dt><dd><b className="psd-box" style={role.value == null ? undefined : getCafcStyleStyle(role.value, theme.isDark)}>{role.value == null ? "—" : Math.round(role.value)}</b><small>/ 100</small></dd></div>
+      <div title={`An attribute is met at ${score(role.threshold)} or better`}><dt>Attributes met</dt><dd className="psd-num">{role.met != null && role.total != null ? <>{role.met}<small> of {role.total}</small></> : "—"}</dd></div>
+      <div title={role.gi != null ? "The same role scored with SkillCorner game intelligence: an alternate score, not a bonus" : row.gi_status === "partial" ? "Under 450 SkillCorner GI minutes" : "No SkillCorner GI score in this sample"}><dt>With SkillCorner GI</dt><dd>{role.gi != null ? <b className="psd-box psd-box-sm" style={getCafcStyleStyle(role.gi, theme.isDark)}>{Math.round(role.gi)}</b> : <span className="psd-num psd-none">—</span>}</dd></div>
     </dl>
-    {role.brief && <p className="psd-brief">{role.brief}</p>}
-    <div className="psd-subhead"><h3>Role attributes</h3><p>{row.group ? `Comparison group: ${row.group}.` : "Metric percentiles use the scoring model’s comparison group."} Expand an attribute to see its metrics.</p></div>
-    {attrScored ? <div className="psd-attrs" key={`${rowIdx}:${roleIdx}`}>
+    <p className="psd-verdict">{role.brief && <>{role.brief}. </>}{role.met != null && role.total != null && (missed.length === 0
+      ? <>Meets <b>all {role.total}</b> attributes.</>
+      : <>Meets <b>{role.met} of {role.total}</b>; short on {missed.map((a, i) => <React.Fragment key={a.key}>{i ? (i === missed.length - 1 ? " and " : ", ") : ""}<b>{shortName(a.label).toLowerCase()}</b> ({a.value == null ? "—" : Math.round(a.value)})</React.Fragment>)}.</>)}</p>
+    {attrScored ? <div className="td-catlist psd-attrs" key={`${rowIdx}:${roleIdx}`}>
       {role.attributes.map(a => <details key={a.key} className="psd-attribute">
-        <summary>
-          <span><b><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>{a.label}</b><small>{[a.note, a.weight != null && a.weight !== 1 ? `Weight ×${a.weight}` : null].filter(Boolean).join(" · ")}</small></span>
+        <summary className="td-catrow is-usable" style={{ ["--cc" as string]: a.met ? "#2F8F5B" : a.met === false ? "#9aa1ad" : "#d5d9df" }}>
+          <i className="td-catdot" aria-hidden="true" />
+          <span className="td-catname"><b title={a.label}>{shortName(a.label)}</b><small>{[a.label !== shortName(a.label) ? detail(a.label) : null, a.note, a.weight != null && a.weight !== 1 ? `weight ×${a.weight}` : null].filter(Boolean).join(" · ")}</small></span>
           <span className="psd-track" aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, a.value ?? 0))}%` }}/><em style={{ left: `${role.threshold}%` }}/></span>
-          <strong>{score(a.value)}</strong><span className="psd-met" data-met={a.met ?? undefined}><i aria-hidden="true" />{a.met === true ? "Met" : a.met === false ? "Not met" : "No score"}</span>
+          <b className="psd-val" style={a.value == null ? undefined : getCafcStyleStyle(a.value, theme.isDark)} aria-label={`${score(a.value)}, ${a.met === true ? "met" : a.met === false ? "not met" : "no score"}`}>{a.value == null ? "—" : Math.round(a.value)}</b>
+          <svg className="psd-chev" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
         </summary>
         <div className="psd-metrics">
           {a.full != null && role.gi != null && a.full !== a.value && <p>Attribute with GI: <b>{score(a.full)}</b></p>}
@@ -80,6 +85,7 @@ function StyleView({ playerId }: { playerId: string }) {
           </tbody></table> : <p>Metric detail is not included in this scoring snapshot.</p>}
         </div>
       </details>)}
+      <p className="td-catfoot">Each attribute is 0–100 against {row.group ? row.group.replace(/\s*\(.*\)$/, "") : "the comparison group"}; the tick marks {score(role.threshold)}, the level to meet it. Click a row for its metrics.</p>
     </div> : <p className="psd-metrics">This snapshot has role scores but no attribute breakdown.</p>}
     {role.scout_only.length > 0 && <p className="psd-foot"><b>Scout only, not scored:</b> {role.scout_only.join(", ")}.</p>}
     {state.run?.built_at && <p className="psd-foot">Scoring snapshot: {state.run.built_at.slice(0,10)}</p>}

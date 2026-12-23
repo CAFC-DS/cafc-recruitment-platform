@@ -63,3 +63,31 @@
 .psd-box-sm { font-size: .95rem; min-width: 2.4rem; padding: .1rem .4rem; }
 .psd-chart .pp-k { cursor: default; }
 .psd-header { margin-bottom: .25rem; }
+
+/* Clean-up: one header line, tiles, a plain verdict, Technical-style attribute rows. */
+.psd-season { font: 600 .68rem var(--font-body); color: var(--color-text-muted); }
+.psd-season select { min-height: 36px; padding: .35rem .6rem; font-size: .8125rem; text-transform: none; letter-spacing: 0; color: var(--color-text); }
+.psd .td-scores dt { text-transform: none; letter-spacing: 0; font: 600 .72rem/1.2 var(--font-body); color: var(--color-text-muted); }
+.psd .td-scores dd { display: flex; align-items: baseline; gap: .3rem; margin-top: .35rem; }
+.psd .td-scores dd small { font: 500 .75rem var(--font-body); color: var(--color-text-muted); }
+.psd-num { font: 700 1.35rem/1.25 var(--font-mono); }
+.psd-none { color: var(--color-text-muted); }
+.psd-verdict { margin: .9rem 0 0; font-size: .875rem; line-height: 1.5; color: var(--color-text-muted); max-width: 62ch; }
+.psd-verdict b { color: var(--color-text); font-weight: 600; }
+.psd-attrs { border-top: 1px solid var(--color-border, #e3e6eb); }
+.psd-attribute { border-bottom: 0; }
+.psd-attribute summary.td-catrow { grid-template-columns: 10px minmax(8rem, 1fr) minmax(5rem, 1.1fr) 2.6rem 14px; min-height: 0; padding: .55rem .25rem; list-style: none; }
+.psd-attribute summary .td-catname b { font-weight: 600; font-size: .875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.psd-attribute summary .td-catname small { display: block; font-size: .72rem; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.psd-attribute .psd-track i { background: #9aa1ad; opacity: 1; }
+.psd-attribute .psd-track em { top: -4px; bottom: -4px; width: 2px; background: var(--color-text); opacity: .7; }
+.psd-attribute:has(.td-catrow[style*="#2F8F5B"]) .psd-track i { background: #2F8F5B; }
+.psd-val { display: inline-block; min-width: 2.4rem; padding: .1rem .3rem; border-radius: 5px; text-align: center; font: 700 .85rem/1.4 var(--font-mono); }
+.psd-chev { color: var(--color-text-muted); transition: transform .12s; }
+.psd-attribute[open] .psd-chev { transform: rotate(90deg); }
+.psd-attribute[open] summary { background: var(--color-surface-2, #f7f8fa); }
+.psd-metrics { padding: .35rem .5rem .9rem 1.75rem; border-bottom: 1px solid var(--color-border, #eef0f3); }
+.psd-chart { justify-content: center; }
+@media (max-width: 550px) { .psd-attribute summary.td-catrow { grid-template-columns: 10px minmax(7rem, 1fr) 2.4rem 14px; } .psd-attribute summary .psd-track { display: none; } }
+.psd .psd-header { flex-wrap: nowrap; align-items: flex-start; }
+.psd .psd-header .psd-season { flex: none; }
