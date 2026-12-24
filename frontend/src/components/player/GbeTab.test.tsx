@@ -49,17 +49,22 @@ test("no pills: nothing, or a dash in a table cell", () => {
   expect(screen.getByTitle("No FMDB record linked")).toBeInTheDocument();
 });
 
-test("the GBE tab lays out each section with its points, a stacked bar and the 15-point line", async () => {
+test("the GBE tab gives the margin, a row per section (most points first) and where the points come from", async () => {
   get.mockResolvedValue({ data: response() });
   const { container } = render(<GbeTab playerId="external_1" />);
   expect(await screen.findByText("GBE points")).toBeInTheDocument();
   expect(get).toHaveBeenCalledWith("/players/external_1/eligibility");
   expect(screen.getAllByText("Domestic minutes").length).toBeGreaterThan(0);
   expect(screen.getByLabelText("Current club league: 10 of 12 points")).toBeInTheDocument();
-  expect(screen.getAllByText("4 / 12 pts").length).toBe(1);
-  // Only sections with points get a bar segment; every section is in the legend.
-  expect(container.querySelectorAll(".gbe-seg")).toHaveLength(2);
-  expect(container.querySelectorAll(".gbe-legend li")).toHaveLength(5);
+  expect(screen.getByText("Short by 1 point.")).toBeInTheDocument();
+  // Every section gets a row, biggest first; the ones scoring nothing are greyed.
+  const rows = container.querySelectorAll(".gbe-row");
+  expect(rows).toHaveLength(5);
+  expect(rows[0]).toHaveTextContent(/^Current club league/);
+  expect(container.querySelectorAll(".gbe-row.is-empty")).toHaveLength(3);
+  expect(screen.getAllByText("4 / 12")).toHaveLength(2); // the row and its criterion line
+  expect(container.querySelectorAll(".gbe-source.is-earning li")).toHaveLength(2);
+  expect(container.querySelectorAll(".gbe-source.is-none li")).toHaveLength(3);
   expect(screen.getByText("15 · pass")).toBeInTheDocument();
   expect(screen.getByText("Panel")).toBeInTheDocument();
 });
