@@ -51,6 +51,13 @@ async def _fake_get_user(username):
     )
 
 
+@pytest.fixture(autouse=True)
+def fresh_metadata_cache():
+    main.invalidate_cache("database_metadata")
+    yield
+    main.invalidate_cache("database_metadata")
+
+
 @pytest.fixture
 def snowflake():
     conn = MagicMock()
@@ -98,6 +105,22 @@ def test_external_roles_cannot_read_database_metadata(client, snowflake, role):
 @pytest.mark.parametrize("role", main.INTERNAL_ROLES)
 def test_internal_roles_keep_home_page_metadata(client, role):
     assert client.get(METADATA_PATH, headers=_auth(role)).status_code == 200
+
+
+def test_database_metadata_is_cached_but_still_checks_roles(client, snowflake):
+    first = client.get(METADATA_PATH, headers=_auth(main.ROLE_ADMIN))
+    second = client.get(METADATA_PATH, headers=_auth(main.ROLE_SCOUT))
+    assert first.json() == second.json()
+    assert snowflake.call_count == 1
+    assert client.get(METADATA_PATH, headers=_auth(main.ROLE_AGENT)).status_code == 403
+
+
+def test_database_metadata_errors_are_not_cached(client, snowflake):
+    cursor = snowflake.return_value.cursor.return_value
+    cursor.execute.side_effect = RuntimeError("database unavailable")
+    assert "error" in client.get(METADATA_PATH, headers=_auth(main.ROLE_ADMIN)).json()
+    cursor.execute.side_effect = None
+    assert "error" not in client.get(METADATA_PATH, headers=_auth(main.ROLE_ADMIN)).json()
 
 
 def test_root_stays_public(client):
