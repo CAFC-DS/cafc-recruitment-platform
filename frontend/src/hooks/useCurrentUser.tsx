@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from "react";
 import axiosInstance from "../axiosInstance";
 import { useAuth } from "../contexts/AuthContext";
+import { tokenAccount } from "../utils/tokenAccount";
 
 interface CurrentUser {
   id: number;
@@ -10,17 +11,6 @@ interface CurrentUser {
   firstname?: string;
   lastname?: string;
 }
-
-// Claims identify renewal only; API authorization still validates the token.
-const tokenAccount = (token: string | null): string | null => {
-  if (!token) return null;
-  try {
-    const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const claims = JSON.parse(atob(part));
-    return typeof claims.sub === "string" && claims.user_id != null
-      ? JSON.stringify([claims.sub, claims.user_id]) : null;
-  } catch { return null; }
-};
 
 const CurrentUserContext = createContext<{ user: CurrentUser | null; loading: boolean } | undefined>(undefined);
 

@@ -15547,6 +15547,11 @@ def get_database_metadata(current_user: User = Depends(require_internal_user)):
 
     Internal roles only, not admin only: the home page shows these counts to all staff.
     """
+    # Same counts for every role. Counting wakes the warehouse, so reuse them for 30 minutes.
+    cached_metadata = get_cache("database_metadata")
+    if cached_metadata is not None:
+        return cached_metadata
+
     conn = None
     try:
         conn = get_snowflake_connection()
@@ -15588,6 +15593,8 @@ def get_database_metadata(current_user: User = Depends(require_internal_user)):
 
         except Exception as e:
             metadata["error"] = str(e)
+        else:
+            set_cache("database_metadata", metadata, expiry_minutes=30)
 
         return metadata
 

@@ -22,6 +22,7 @@ import {
   getFlagColor,
 } from "../utils/colorUtils";
 import { extractVSSScore } from "../utils/reportUtils";
+import { tokenAccount } from "../utils/tokenAccount";
 import GradeChip from "../components/GradeChip";
 import GradeLabelChip from "../components/GradeLabelChip";
 import { Users, Goal, Info, Flag, Trophy, Eye } from "lucide-react";
@@ -44,6 +45,9 @@ interface ScoutReport {
 
 const HomePage: React.FC = () => {
   const { token } = useAuth();
+  // The login token is renewed every 15 minutes. Load data per account, not per
+  // token, so an idle home page doesn't keep waking the Snowflake warehouse.
+  const account = tokenAccount(token) ?? token;
   const navigate = useNavigate();
   const { user } = useCurrentUser();
   const userRole = user?.role || "";
@@ -87,18 +91,18 @@ const HomePage: React.FC = () => {
 
   // User info and database metadata don't depend on the recency filter
   useEffect(() => {
-    if (!token) return;
+    if (!account) return;
     axiosInstance
       .get("/database/metadata")
       .then((res) => setDatabaseMetadata(res.data))
       .catch((error) =>
         console.error("Error fetching database metadata:", error), // non-critical
       );
-  }, [token]);
+  }, [account]);
 
-  // Reset state and fetch the dashboard reports when token or recency filter changes
+  // Reset state and fetch the dashboard reports when the account or recency filter changes
   useEffect(() => {
-    if (!token) return;
+    if (!account) return;
     const generation = ++generationRef.current;
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -150,7 +154,7 @@ const HomePage: React.FC = () => {
     void loadSection("flag", recentUrl("Flag", 0));
     void loadSection("top", topAttributesUrl);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, recencyFilter]);
+  }, [account, recencyFilter]);
 
   // Cancel in-flight requests when leaving the page
   useEffect(

@@ -4,7 +4,8 @@ import { MemoryRouter } from "react-router-dom";
 import axiosInstance from "../axiosInstance";
 import HomePage from "./HomePage";
 
-jest.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ token: "staff" }) }));
+let mockToken = "staff";
+jest.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ token: mockToken }) }));
 jest.mock("../hooks/useCurrentUser", () => ({ useCurrentUser: () => ({ user: { role: "admin", firstname: "Test", lastname: "User" } }) }));
 jest.mock("../components/PlayerReportModal", () => () => null);
 jest.mock("../axiosInstance", () => ({ __esModule: true, default: { get: jest.fn() } }));
@@ -12,6 +13,7 @@ const get = axiosInstance.get as jest.Mock;
 type Pending = { url: string; resolve: (value: any) => void; reject: (error: any) => void };
 let pending: Pending[];
 beforeEach(() => {
+  mockToken = "staff";
   global.IntersectionObserver = jest.fn(() => ({ observe: jest.fn(), disconnect: jest.fn(), unobserve: jest.fn() })) as any;
   pending = [];
   get.mockReset().mockImplementation((url: string) => {
@@ -44,4 +46,29 @@ test("changing the recency filter discards stale results", async () => {
   await act(async () => { previous.resolve(reports("Stale Player")); pending[3].resolve(reports("Current Player")); });
   expect(screen.queryByText("Stale Player")).not.toBeInTheDocument();
   expect(screen.getByText("Current Player")).toBeInTheDocument();
+});
+
+const jwt = (userId: number, exp: number) => `header.${btoa(JSON.stringify({ sub: `user${userId}`, user_id: userId, exp }))}.signature`;
+const home = () => <MemoryRouter><HomePage /></MemoryRouter>;
+
+test("renewing the same account's token keeps the reports and requests nothing", async () => {
+  mockToken = jwt(1, 100);
+  const { rerender } = render(home());
+  await act(async () => { pending[0].resolve(reports("Early Player")); });
+  const requests = get.mock.calls.length;
+  mockToken = jwt(1, 200);
+  rerender(home());
+  expect(get).toHaveBeenCalledTimes(requests);
+  expect(screen.getByText("Early Player")).toBeInTheDocument();
+});
+
+test("switching account clears the previous account's reports and reloads", async () => {
+  mockToken = jwt(1, 100);
+  const { rerender } = render(home());
+  await act(async () => { pending[0].resolve(reports("First Account Player")); });
+  const requests = get.mock.calls.length;
+  mockToken = jwt(2, 100);
+  rerender(home());
+  expect(get).toHaveBeenCalledTimes(requests * 2);
+  expect(screen.queryByText("First Account Player")).not.toBeInTheDocument();
 });
