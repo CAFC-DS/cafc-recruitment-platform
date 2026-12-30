@@ -44,6 +44,17 @@ def test_conflicting_identity_blocks_activation():
         canonical_players.validate(Cursor([1]), 'CAFC_DB.CORE')
 
 
+def test_only_a_link_to_another_player_is_a_conflict():
+    """Ignored placeholders are missing from the resolver and must not block the app."""
+    statements = []
+    class Recorder(Cursor):
+        def execute(self, sql):
+            statements.append(' '.join(sql.split()))
+    canonical_players.validate(Recorder([0]*5), 'CAFC_DB.CORE')
+    assert 'NOT EXISTS' not in statements[0]
+    assert 'r.cafc_player_id <> i.cafc_player_id' in statements[0]
+
+
 @pytest.mark.parametrize('position', range(4))
 def test_duplicate_join_key_blocks_activation(position):
     with pytest.raises(RuntimeError, match='duplicate keys'):
