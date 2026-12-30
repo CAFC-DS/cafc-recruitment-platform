@@ -24,17 +24,21 @@ const physical = {
   ],
 };
 
-test("shows the score, its three parts and how far each of the six metrics is from the CAFC bar", async () => {
+test("shows the score, its three parts and each of the six metrics as a bar from 0 with two lines", async () => {
   get.mockResolvedValue({ data: { physical } });
   const { container } = render(<SportScienceSection playerId="external_7" />);
   expect(await screen.findByText("Well above average")).toBeInTheDocument();
   expect(get).toHaveBeenCalledWith("/players/external_7/data-scores", { signal: expect.anything() });
   expect(container.querySelectorAll(".td-scores > div")).toHaveLength(4);
-  expect(container.querySelectorAll(".ss-tb-row")).toHaveLength(6);
-  // Total distance 10,714 against a bar of 11,359: 646 m (6%) short.
-  expect(container.querySelector(".ss-tb-row")).toHaveTextContent(/Total distance10,714 per game · bar 11,359.*−6%.*−646 m short/);
-  expect(container.querySelectorAll(".ss-tb-val.is-up")).toHaveLength(4);
-  expect(container.querySelectorAll(".ss-tb-val.is-down")).toHaveLength(2);
+  const rows = container.querySelectorAll(".ssb-metric");
+  expect(rows).toHaveLength(6);
+  // Total distance 10,714 against an average of 10,818 (105 m, 1% short) and a bar of 11,359 (646 m, 6% short).
+  expect(rows[0]).toHaveTextContent(/Total distanceAvg 10,818 · Bar 11,359.*10,714metres−1%−105 m−6%−646 m/);
+  expect(container.querySelectorAll(".ssb-avg")).toHaveLength(6);
+  expect(container.querySelectorAll(".ssb-bar")).toHaveLength(6);
+  // The lines are named once, on the first row.
+  expect(screen.getAllByText("Championship average")).toHaveLength(1);
+  expect(container.querySelector(".tb-lead")).toHaveTextContent("Above the Championship average on 4 of 6. Meets the CAFC bar on 4 of 6.");
   expect(container.querySelectorAll(".pp .pp-slice")).toHaveLength(6);
 });
 
@@ -47,4 +51,34 @@ test("says why there is no score, and shows nothing without physical data", asyn
   get.mockResolvedValue({ data: { physical: null } });
   const { container } = render(<SportScienceSection playerId="external_8" />);
   await waitFor(() => expect(container.querySelector(".ss")).toBeNull());
+});
+
+test("starts every bar at 0, lines the CAFC bar up, and makes room for a metric far beyond it", async () => {
+  const far = { ...physical, parts: [{ ...physical.parts[0], metrics: [metric("distance", "Total distance (m)", 11000, 10000, "green")] },
+    { ...physical.parts[1], metrics: [metric("sprint_dist", "Sprint distance (m)", 420, 200, "green")] }] };
+  get.mockResolvedValue({ data: { physical: far } });
+  const { container } = render(<SportScienceSection playerId="external_7" />);
+  await screen.findByText("Well above average");
+  const left = Array.from(container.querySelectorAll<HTMLElement>(".ssb-bar")).map((e) => parseFloat(e.style.left));
+  expect(left[0]).toBeCloseTo(left[1], 5);
+  const width = Array.from(container.querySelectorAll<HTMLElement>(".ssb-track i")).map((e) => parseFloat(e.style.width));
+  expect(width[1]).toBeCloseTo(left[1] * 2, 5); // twice the bar is drawn twice as long, not cut short
+  expect(width[1]).toBeLessThanOrEqual(100);
+});
+
+test("the pizza uses each metric's score when the data has one, so a one-metric part matches its slice", async () => {
+  const scored = { ...physical, parts: [{ ...physical.parts[0], metrics: [{ ...physical.parts[0].metrics[0], z: 0.2, score: 104 }] }] };
+  get.mockResolvedValue({ data: { physical: scored } });
+  const { container } = render(<SportScienceSection playerId="external_7" />);
+  await screen.findByText("Well above average");
+  expect(container.querySelector(".pp-badge text")).toHaveTextContent("104");
+});
+
+test("a metric with no value keeps its row and shows a dash", async () => {
+  const gone = { ...physical, parts: [{ ...physical.parts[0], metrics: [{ ...physical.parts[0].metrics[0], value: null }] }] };
+  get.mockResolvedValue({ data: { physical: gone } });
+  const { container } = render(<SportScienceSection playerId="external_7" />);
+  await screen.findByText("Well above average");
+  expect(container.querySelector(".ssb-metric")).toHaveTextContent("—");
+  expect(container.querySelector(".tb-lead")).toBeNull();
 });

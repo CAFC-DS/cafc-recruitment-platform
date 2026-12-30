@@ -668,7 +668,7 @@ def physical_row(player, league, season, pos, physical=104.6, status="sport_scie
             "physical_high": None if physical is None else round(physical + 3.1, 1), "physical_status": status,
             "ss_full_games": full_games, "ss_group": "CB", "physical_caution": caution,
             "ss_distance": 10713.5, "ss_distance_avg": 10818.2, "ss_distance_bar": 11452.6, "ss_distance_z": -0.15,
-            "ss_distance_rag": "amber", "psv99": 28.0, "speed": 77.4, **parts}
+            "ss_distance_rag": "amber", "ss_distance_score": 98.2, "psv99": 28.0, "speed": 77.4, **parts}
 
 
 def physical_page(rows, spec=SPORT_SCIENCE):
@@ -695,7 +695,7 @@ def test_physical_score_is_the_headline_season_league_and_position(tmp_path):
     physical = scores.for_player(7)["physical"]
     distance = physical["parts"][0].pop("metrics")
     assert distance == [{"key": "distance", "label": "Total distance (m)", "value": 10713.5, "average": 10818.2,
-                         "bar": 11452.6, "z": -0.15, "rag": "amber"}]
+                         "bar": 11452.6, "z": -0.15, "rag": "amber", "score": 98.2}]
     assert [len(p.pop("metrics")) for p in physical["parts"][1:]] == [3, 2]  # absent fields come back as None
     assert physical == {
         "value": 104.6, "low": 101.5, "high": 107.7, "band": 3, "band_name": "Above average", "status": "sport_science",

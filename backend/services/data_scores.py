@@ -475,7 +475,8 @@ class ScoreIndex:
     def physical(self, player_id, metrics=False):
         """The physical score for the data score's headline season, league and position, or None. A row with too few
         full games comes back with value None and its status, so the page can say why there is no score. metrics=True
-        (the profile) adds each part's metrics: value, position average, bar, z and red/amber/green."""
+        (the profile) adds each part's metrics: value, position average, bar, z, red/amber/green and score (its reading on the part's
+        scale, so a part is the average of its metrics' scores; None until the scout data carries it)."""
         i = self.headline_row(player_id)
         if i is None or not self.physical_rows:
             return None
@@ -495,7 +496,7 @@ class ScoreIndex:
             if metrics:
                 out["metrics"] = [{"key": m, "label": metric_labels.get(m, m), "value": r.get(f"ss_{m}"),
                                    "average": r.get(f"ss_{m}_avg"), "bar": r.get(f"ss_{m}_bar"), "z": r.get(f"ss_{m}_z"),
-                                   "rag": r.get(f"ss_{m}_rag")} for m in groups.get(k, ())]
+                                   "rag": r.get(f"ss_{m}_rag"), "score": r.get(f"ss_{m}_score")} for m in groups.get(k, ())]
             return out
         parts = lambda r: [part(r, k) for k in PHYSICAL_PARTS]  # noqa: E731
         previous = None
@@ -627,7 +628,7 @@ PHYSICAL_KEEP = (("player_id", "league", "season", "pos", "physical", "physical_
                   "physical_prev_league", "physical_prev_pos", "physical_prev_status")
                  + tuple(f"ss_part_{k}{end}" for k in PHYSICAL_PARTS for end in ("", "_low", "_high"))
                  + tuple(f"ss_{m}{end}" for ms in PHYSICAL_METRICS.values() for m in ms
-                         for end in ("", "_avg", "_bar", "_z", "_rag")))
+                         for end in ("", "_avg", "_bar", "_z", "_rag", "_score")))
 
 
 def _physical(blob):

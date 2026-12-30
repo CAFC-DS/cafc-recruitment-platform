@@ -14,6 +14,8 @@ export interface PhysicalMetricReading {
   bar: number | null;
   z: number | null;
   rag: "red" | "amber" | "green" | string | null;
+  /** Its reading on the part's scale: a part's score is the average of these. Absent on older scout data. */
+  score?: number | null;
 }
 type PartWithMetrics = PhysicalScore["parts"][number] & { metrics?: PhysicalMetricReading[] };
 
@@ -21,16 +23,24 @@ const fmt = (v: number | null, label: string) => v == null ? "—"
   : (label.includes("(m)") ? Math.round(v).toLocaleString("en-GB") : v.toFixed(1));
 const shortLabel = (label: string) => label.replace(/ \(m\)$/, "");
 const unit = (label: string) => (label.includes("(m)") ? " m" : "");
-/** The bars run from 20% short of the CAFC bar to 20% above it, with the bar in the middle (as Technical's 80–120). */
-const pos = (pct: number) => ((Math.max(-20, Math.min(20, pct)) + 20) / 40) * 100;
-const gapOf = (m: PhysicalMetricReading) =>
-  m.value == null || m.bar == null || m.bar <= 0 ? null : { diff: m.value - m.bar, ratio: m.value / m.bar };
-type Gap = NonNullable<ReturnType<typeof gapOf>>;
-const pctText = (g: Gap) => { const p = Math.round((g.ratio - 1) * 100); return `${p >= 0 ? "+" : "−"}${Math.abs(p)}%`; };
+/** Bars start at 0 and the CAFC bar sits at the same place in every row, so each row has its own scale. The bars run
+ * to 25% past the CAFC bar, or further when a metric goes beyond that, so no bar is ever cut short. */
+const HEADROOM = 1.25;
+const usable = (m: PhysicalMetricReading) => m.value != null && m.average != null && m.bar != null && m.bar > 0 && m.average > 0;
+/** How far a value is from a line, as "+2%" and "+217 m". */
+const Gap: React.FC<{ value: number; line: number; label: string; against: string }> = ({ value, line, label, against }) => {
+  const up = value >= line, sign = up ? "+" : "−";
+  return (
+    <span className={`ssb-gap ${up ? "is-up" : "is-down"}`} title={`${up ? "Above" : "Below"} the ${against}`}>
+      <b>{sign}{Math.abs(Math.round((value / line - 1) * 100))}%</b>
+      <small>{sign}{fmt(Math.abs(value - line), label)}{unit(label)}</small>
+    </span>
+  );
+};
 
 /** The head of sport science's physical score on the Physical tab: the score, its three parts, and the six metrics
- * behind them, each against the position average and the CAFC bar with the scout app's red/amber/green. */
-// Part colours stay clear of the green/amber/red used for the gap to the CAFC bar.
+ * behind them, each a bar from 0 with lines for the Championship average at the position and the CAFC bar. */
+// Part colours stay clear of the green/red used for the gaps to the lines.
 const PART_COLOURS = ["#2c5d8f", "#7b5ea7", "#1f8a8a"];
 
 const SportScienceSection: React.FC<{ playerId: string }> = ({ playerId }) => {
@@ -52,16 +62,14 @@ const SportScienceSection: React.FC<{ playerId: string }> = ({ playerId }) => {
   const groups: PizzaGroup[] = parts.map((p, i) => ({
     key: p.key, label: p.label, colour: PART_COLOURS[i % PART_COLOURS.length], score: p.value, usable: true,
     slices: p.metrics?.length
-      ? p.metrics.map((m) => ({ key: m.key, label: shortLabel(m.label), value: m.z == null ? null : 100 + 10 * m.z,
-          title: `${m.label}: ${fmt(m.value, m.label)} per full game; position average ${fmt(m.average, m.label)}` }))
+      ? p.metrics.map((m) => ({ key: m.key, label: shortLabel(m.label), value: m.score ?? (m.z == null ? null : 100 + 10 * m.z),
+          title: `${m.label}: ${fmt(m.value, m.label)} per full game; Championship average ${fmt(m.average, m.label)}` }))
       : [{ key: p.key, label: p.label, value: p.value }],
   }));
   const toggle = (i: number) => setOpen((o) => (o === i ? null : i));
-  const gaps = parts.flatMap((p) => (p.metrics || []).map((m) => ({ m, g: gapOf(m) }))).filter((x): x is { m: PhysicalMetricReading; g: Gap } => x.g != null);
-  const ends = gaps.length < 2 ? null : (() => {
-    const best = gaps.reduce((a, b) => (b.g.ratio > a.g.ratio ? b : a)), worst = gaps.reduce((a, b) => (b.g.ratio < a.g.ratio ? b : a));
-    return { best: { label: shortLabel(best.m.label), text: pctText(best.g) }, worst: { label: shortLabel(worst.m.label), text: pctText(worst.g) } };
-  })();
+  const read = parts.flatMap((p) => p.metrics || []).filter(usable);
+  const top = Math.max(HEADROOM, ...read.map((m) => (m.value! / m.bar!) * 1.05));
+  const at = (v: number, m: PhysicalMetricReading) => `${Math.min(100, (v / m.bar! / top) * 100)}%`;
   const range = (lo: number | null, hi: number | null) => lo == null || hi == null ? "" : `${Math.round(lo)}–${Math.round(hi)}`;
   return (
     <section className="td-overview ss" aria-label="Sport science physical score">
@@ -110,14 +118,15 @@ const SportScienceSection: React.FC<{ playerId: string }> = ({ playerId }) => {
             </div>
           )}
           {hasMetrics && (
-            <div className={`tb ss-tb${open !== null ? " has-pick" : ""}`} aria-label="Metrics against the CAFC bar">
-              {ends && <p className="tb-lead">Furthest above the bar: <b>{ends.best.label} ({ends.best.text})</b>. Furthest short: <b>{ends.worst.label} ({ends.worst.text})</b>.</p>}
-              <div className="tb-row tb-axis" aria-hidden="true">
-                <span />
-                <span className="tb-scale">
-                  {[-20, -10, 0, 10, 20].map((v) => <span key={v} className={v === 0 ? "is-mid" : undefined} style={{ left: `${pos(v)}%` }}>{v === 0 ? "CAFC bar" : `${v > 0 ? "+" : "−"}${Math.abs(v)}%`}</span>)}
-                </span>
-                <span />
+            <div className={`tb ssb${open !== null ? " has-pick" : ""}`} role="group" aria-label="Metrics against the Championship average and the CAFC bar">
+              {read.length > 0 && (
+                <p className="tb-lead">
+                  Above the Championship average on <b>{read.filter((m) => m.value! >= m.average!).length} of {read.length}</b>.
+                  {" "}Meets the CAFC bar on <b>{read.filter((m) => m.value! >= m.bar!).length} of {read.length}</b>.
+                </p>
+              )}
+              <div className="ssb-row ssb-axis" aria-hidden="true">
+                <span>Per full game</span><span>0</span><span>Player</span><span>vs average</span><span>vs CAFC bar</span>
               </div>
               {parts.map((part, pi) => {
                 const picked = open === pi;
@@ -131,27 +140,31 @@ const SportScienceSection: React.FC<{ playerId: string }> = ({ playerId }) => {
                       <DataScoreBox value={part.value} band={part.value == null ? null : bandOf(part.value)} size="sm" />
                     </div>
                     {(part.metrics || []).map((m) => {
-                      const g = gapOf(m);
-                      const pct = g == null ? null : (g.ratio - 1) * 100;
-                      const up = g != null && g.diff >= 0;
-                      const left = pct == null ? 50 : Math.min(pos(pct), 50);
-                      const width = pct == null ? 0 : Math.max(0.6, Math.abs(pos(pct) - 50));
+                      const ok = usable(m);
+                      const named = ok && m === read[0]; // the lines are named once, on the first row
                       return (
-                        <div key={m.key} className="tb-row ss-tb-row" title={`${m.label}: ${fmt(m.value, m.label)} per full game. CAFC bar ${fmt(m.bar, m.label)}, position average ${fmt(m.average, m.label)}.`}>
-                          <span className="tb-name">{shortLabel(m.label)}<small>{fmt(m.value, m.label)} per game · bar {fmt(m.bar, m.label)}</small></span>
-                          <span className="tb-track">
-                            {pct != null && <i className={up ? "is-up" : "is-down"} style={{ left: `${left}%`, width: `${width}%` }} />}
+                        <div key={m.key} className={`ssb-row ssb-metric${named ? " is-named" : ""}`}
+                          title={`${m.label}: ${fmt(m.value, m.label)} per full game. Championship average ${fmt(m.average, m.label)}, CAFC bar ${fmt(m.bar, m.label)}.`}>
+                          <span className="ssb-name">{shortLabel(m.label)}<small>Avg {fmt(m.average, m.label)} · Bar {fmt(m.bar, m.label)}</small></span>
+                          <span className="ssb-track">
+                            {ok && <>
+                              <i style={{ width: at(m.value!, m) }} />
+                              <em className="ssb-avg" style={{ left: at(m.average!, m) }}>{named && <span>Championship average</span>}</em>
+                              <em className="ssb-bar" style={{ left: at(m.bar!, m) }}>{named && <span>CAFC bar</span>}</em>
+                            </>}
                           </span>
-                          <span className={`ss-tb-val${up ? " is-up" : g ? " is-down" : ""}`}>
-                            {g == null ? "—" : <><b>{pctText(g)}</b><small>{g.diff >= 0 ? "+" : "−"}{fmt(Math.abs(g.diff), m.label)}{unit(m.label)} {up ? "above" : "short"}</small></>}
-                          </span>
+                          <span className="ssb-val">{fmt(m.value, m.label)}<small>{unit(m.label) ? "metres" : "per game"}</small></span>
+                          {ok ? <>
+                            <Gap value={m.value!} line={m.average!} label={m.label} against="Championship average" />
+                            <Gap value={m.value!} line={m.bar!} label={m.label} against="CAFC bar" />
+                          </> : <><span className="ssb-gap">—</span><span className="ssb-gap">—</span></>}
                         </div>
                       );
                     })}
                   </div>
                 );
               })}
-              <p className="td-foot">Each bar is one metric per full game against the CAFC bar (the centre line): right is above the bar, left is short. The scale runs to 20% either side.
+              <p className="td-foot">Every bar starts at 0. Each row has its own scale, set so the CAFC bar lines up. The dashed line is the Championship average for the position; the CAFC bar is one standard deviation above it.
                 {physical.provisional && ` ${PHYSICAL_PROVISIONAL_NOTE}`}</p>
             </div>
           )}
