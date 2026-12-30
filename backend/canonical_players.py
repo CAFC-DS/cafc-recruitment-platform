@@ -38,14 +38,19 @@ def projection(schema):
 
 
 def validate(cursor, schema):
-    """Fail closed on identity conflicts or fan-out, never silently deduplicate them."""
+    """Fail closed on identity conflicts or fan-out, never silently deduplicate them.
+
+    An identity the resolver leaves out is not a conflict. It keeps every linked
+    source player except the ones marked IGNORED (provider placeholders such as
+    IMPECT "Trialist"), so only a link to a different CAFC player blocks reads.
+    """
     schema = validate_schema(schema)
     cursor.execute(f"""SELECT COUNT(*) FROM ({identities(schema)}) i
         JOIN {schema}.PLAYERS p ON p.cafc_player_id = i.cafc_player_id
-        WHERE COALESCE(p.is_active, TRUE) AND (TRY_TO_NUMBER(i.source_player_id) IS NULL OR NOT EXISTS (
+        WHERE COALESCE(p.is_active, TRUE) AND (TRY_TO_NUMBER(i.source_player_id) IS NULL OR EXISTS (
             SELECT 1 FROM {schema}.CORE_PLAYER_ID_RESOLUTIONS r
             WHERE r.source_system = 'IMPECT' AND r.source_player_id = i.source_player_id
-              AND r.cafc_player_id = i.cafc_player_id))""")
+              AND r.cafc_player_id <> i.cafc_player_id))""")
     if cursor.fetchone()[0]:
         raise RuntimeError('Native player reads blocked: selected IMPECT identities disagree with the canonical resolver')
     for table, key in [('PLAYERS', 'CAFC_PLAYER_ID'),
