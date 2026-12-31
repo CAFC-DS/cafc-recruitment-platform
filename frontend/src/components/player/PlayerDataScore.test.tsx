@@ -212,3 +212,13 @@ test("no physical row when the player has no physical data", async () => {
   await screen.findByText("Strong starter");
   expect(screen.queryByText("Physical Score")).not.toBeInTheDocument();
 });
+
+test("lists the career score at his other positions under the headline one", async () => {
+  const winger = { position: "Winger", season: "25/26", rel: 108.4, relN: 3, rel_band: 4, rel_band_name: "Strong starter" };
+  get.mockResolvedValue({ data: { ...response(row(101, 2, "Rotation")), career_positions: [winger] } });
+  render(<PlayerDataScore playerId="external_7" />);
+  const other = await screen.findByTestId("career-position");
+  expect(other).toHaveTextContent("108");
+  expect(other).toHaveTextContent("Winger");
+  expect(other).toHaveTextContent("Strong starter · to 25/26");
+});

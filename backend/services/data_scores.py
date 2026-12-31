@@ -111,6 +111,21 @@ def _headline_order(row):
     return -(row["t"] or 0), -(row["min"] or 0)
 
 
+CAREER_WINDOW = 2.5  # years: how far back a career score itself looks (data-scoring's CAREER_WINDOW)
+
+
+def _career_positions(rows):
+    """His career score at each other position he was scored at: the newest one per position, from seasons inside the
+    career window of the headline season, newest first. rows: for_player's rows, headline first."""
+    head, out, seen = rows[0], [], {rows[0]["position"]}
+    for r in rows:
+        if r["position"] in seen or r["rel"] is None or r["t"] is None or head["t"] is None or head["t"] - r["t"] > CAREER_WINDOW:
+            continue
+        seen.add(r["position"])
+        out.append({k: r[k] for k in ("position", "season", "rel", "relN", "rel_band", "rel_band_name")})
+    return out
+
+
 def category_label(key):
     """"shot_threat" -> "Shot threat"."""
     return key.replace("_", " ").capitalize()
@@ -792,7 +807,7 @@ class DataScores:
                 # secondary positions in the headline season, and every season x position (near misses are not in
                 # the packaged page, so they are not listed)
                 "other_positions": [r for r in history if r["kind"] == "secondary" and r["season"] == rows[0]["season"]],
-                "history": history}
+                "history": history, "career_positions": _career_positions(rows)}
 
     def style_for_player(self, impect_id):
         """Role, attribute and metric detail from the same snapshot as the profile score."""

@@ -105,6 +105,9 @@ export interface SeasonPosition {
   cafc: { value: number; role: string; roles: number; gi: { value: number; delta: number } | null } | null;
 }
 
+/** His career score at a position other than the headline one, as it stood after his last scored season there. */
+export type CareerPosition = Pick<DataScoreRow, "position" | "season" | "rel" | "relN" | "rel_band" | "rel_band_name">;
+
 interface DataScoreResponse {
   available: boolean;
   message: string | null;
@@ -114,6 +117,7 @@ interface DataScoreResponse {
   cafc?: CafcStyle | null;
   physical?: PhysicalScore | null;
   other_positions?: SeasonPosition[];
+  career_positions?: CareerPosition[];
   history?: SeasonPosition[];
 }
 
@@ -348,6 +352,24 @@ export const PlayerPhysical: React.FC<{ physical: PhysicalScore }> = ({ physical
 };
 
 /** The data-scoring app's CH index for the profile header (weekly, from its Railway bucket). */
+/** Career scores at the other positions he has been scored at. */
+const CareerPositions: React.FC<{ rows: CareerPosition[] }> = ({ rows }) => (
+  <>
+    {rows.map((r) => (
+      <div key={r.position} className="score-main profile-score-line mt-2" data-testid="career-position"
+           title={`Career score as ${r.position}, after his last scored season there (${r.season}). Seasons at related positions are included at a lower weight.`}>
+        <DataScoreBox value={r.rel} band={r.rel_band} size="sm" />
+        <div className="profile-score-details">
+          <span className="data-score-band">{r.position}</span>
+          <span className="data-score-context">
+            {r.rel_band_name}{r.season ? ` · to ${r.season}` : ""}
+          </span>
+        </div>
+      </div>
+    ))}
+  </>
+);
+
 const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{
@@ -471,6 +493,7 @@ const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
             <span className="info-icon" tabIndex={0} aria-label="Data score detail">ⓘ</span>
           </OverlayTrigger>
         </div>
+        <CareerPositions rows={data!.career_positions ?? []} />
       </div>
     </div>
     {data!.cafc && <PlayerCafcStyle cafc={data!.cafc} history={data!.history ?? []} />}

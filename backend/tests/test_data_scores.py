@@ -767,3 +767,19 @@ def test_with_no_score_this_season_the_earlier_score_comes_beside_it_not_as_it(t
     prev = physical["previous"]
     assert (prev["value"], prev["season"], prev["league"], prev["provisional"]) == (98.97, "24/25", "Championship", False)
     assert prev["band_name"] == "Around average" and prev["low"] == 95.9 and len(prev["parts"]) == 3
+
+
+def test_career_scores_at_other_positions_are_the_newest_inside_the_career_window(tmp_path):
+    def at(season, minutes, t, rel):
+        row = sec_row(9, season, minutes, t, 100.0, [40.0], [None], "no_skillcorner")
+        row[14] = rel
+        return row
+    own = {"fbwb": [at("26/27", 900, 2027.0, 101.0)],
+           "winger": [at("25/26", 2500, 2026.0, 108.4), at("24/25", 2500, 2025.0, 99.0)],  # the newest one only
+           "am": [at("23/24", 2500, 2024.0, 95.0)],  # older than the 2.5-year window
+           "cm": [at("26/27", 500, 2027.0, None)]}  # no career score there
+    out = cafc_scores(tmp_path, secondary_page(own, {}, {p: [p] for p in own})).for_player(9)
+    assert out["headline"]["position"] == "FBWB"
+    assert out["career_positions"] == [{"position": "WINGER", "season": "25/26", "rel": 108.4, "relN": 2,
+                                        "rel_band": 4, "rel_band_name": "Strong starter"}]
+    assert cafc_scores(tmp_path, secondary_page(SEC_OWN, SEC_SECONDARY, SEC_ROLES)).for_player(5)["career_positions"] == []
