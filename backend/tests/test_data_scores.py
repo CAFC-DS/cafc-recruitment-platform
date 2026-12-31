@@ -726,8 +726,8 @@ def test_too_few_full_games_comes_back_with_its_status_and_no_score(tmp_path):
 def test_unscored_extras_are_read_against_the_championship_average_at_the_position(tmp_path):
     reference = {"dm": {"peak": [31.0, 0.9, 1], "t_hsr": [-0.81, 0.05, -1]}, "cb": {"peak": [32.0, 0.9, 1]}}
     scores = physical_scores(tmp_path, physical_page([physical_row(7, "Championship", "25/26", "dm")], reference=reference))
-    peak = {"key": "peak", "label": "Peak speed", "unit": "km/h", "lower_better": False, "value": 30.2, "average": 31.0}
-    quick = {"key": "t_hsr", "label": "Time to HSR", "unit": "s", "lower_better": True, "value": 0.83, "average": 0.81}
+    peak = {"key": "peak", "part": "high_intensity", "label": "Peak speed", "unit": "km/h", "lower_better": False, "value": 30.2, "average": 31.0}
+    quick = {"key": "t_hsr", "part": "explosive", "label": "Time to HSR", "unit": "s", "lower_better": True, "value": 0.83, "average": 0.81}
     # The page does not carry the time after a change of direction yet, so it is left out rather than shown empty.
     assert scores.for_player(7)["physical"]["extras"] == [peak, quick]
     assert "extras" not in scores.list_score(7)["physical"]

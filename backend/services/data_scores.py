@@ -85,9 +85,10 @@ PHYSICAL_METRICS = {"volume": ("distance",), "high_intensity": ("hsr_dist", "spr
 PHYSICAL_METRIC_LABELS = {"distance": "Total distance (m)", "hsr_dist": "HSR distance (m)", "sprint_dist": "Sprint distance (m)",
                           "sprints": "Sprint count", "haccel": "High accelerations", "hdecel": "High decelerations"}
 # Shown on the profile but not part of the score (sport science, 31 Dec 2026): d-physical field -> label, unit, and
-# whether lower is better. Read against metric_reference, the Championship players' average at the position.
-PHYSICAL_EXTRAS = {"peak": ("Peak speed", "km/h", False), "t_hsr": ("Time to HSR", "s", True),
-                   "t_hsr_cod": ("Time to HSR after a change of direction", "s", True)}
+# whether lower is better, and the part it is shown under. Read against metric_reference, the Championship players'
+# average at the position.
+PHYSICAL_EXTRAS = {"peak": ("Peak speed", "km/h", False, "high_intensity"), "t_hsr": ("Time to HSR", "s", True, "explosive"),
+                   "t_hsr_cod": ("Time to HSR after a change of direction", "s", True, "explosive")}
 # The scout app's physical words for the CH bands (scout.js physicalBand): physical level is not football level.
 PHYSICAL_BAND_NAMES = ["Well below average", "Below average", "Around average", "Above average", "Well above average",
                        "Far above average"]
@@ -522,9 +523,9 @@ class ScoreIndex:
         extras = {}
         if metrics:
             reference = (spec.get("reference") or {}).get(row["pos"]) or {}
-            extras["extras"] = [{"key": k, "label": label, "unit": unit, "lower_better": lower, "value": row[k],
+            extras["extras"] = [{"key": k, "part": under, "label": label, "unit": unit, "lower_better": lower, "value": row[k],
                                  "average": reference.get(k)}
-                                for k, (label, unit, lower) in PHYSICAL_EXTRAS.items() if row.get(k) is not None]
+                                for k, (label, unit, lower, under) in PHYSICAL_EXTRAS.items() if row.get(k) is not None]
         previous = None
         if value is None and row.get("physical_prev") is not None:
             old = self.physical_rows.get((player_id, row.get("physical_prev_league"), row.get("physical_prev_season"),

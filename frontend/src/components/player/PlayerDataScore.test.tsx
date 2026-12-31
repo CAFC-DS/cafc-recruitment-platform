@@ -213,12 +213,12 @@ test("no physical row when the player has no physical data", async () => {
   expect(screen.queryByText("Physical Score")).not.toBeInTheDocument();
 });
 
-test("lists the career score at his other positions under the headline one", async () => {
-  const winger = { position: "Winger", season: "25/26", rel: 108.4, relN: 3, rel_band: 4, rel_band_name: "Strong starter" };
-  get.mockResolvedValue({ data: { ...response(row(101, 2, "Rotation")), career_positions: [winger] } });
+test("shows career scores at other positions as small arrows against the headline, like With GI", async () => {
+  const at = (position: string, rel: number) => ({ position, season: "25/26", rel, relN: 3, rel_band: 4, rel_band_name: "Strong starter" });
+  get.mockResolvedValue({ data: { ...response(row(101, 2, "Rotation")), career_positions: [at("Winger", 108.4), at("Full-back / wing-back", 85.3), at("Striker", 101.2)] } });
   render(<PlayerDataScore playerId="external_7" />);
-  const other = await screen.findByTestId("career-position");
-  expect(other).toHaveTextContent("108");
-  expect(other).toHaveTextContent("Winger");
-  expect(other).toHaveTextContent("Strong starter · to 25/26");
+  const other = await screen.findByTestId("career-positions");
+  expect(other).toHaveTextContent("▲ Winger: 108▼ Full-back: 85= Striker: 101");
+  expect(other.querySelector(".data-score-box")).toBeNull();
+  expect(other.firstElementChild).toHaveAttribute("title", expect.stringContaining("Strong starter, after the last scored season there (25/26)"));
 });
