@@ -220,5 +220,6 @@ test("shows career scores at other positions as small arrows against the headlin
   const other = await screen.findByTestId("career-positions");
   expect(other).toHaveTextContent("▲ Winger: 108▼ Full-back: 85= Striker: 101");
   expect(other.querySelector(".data-score-box")).toBeNull();
+  expect(other.previousElementSibling).toHaveClass("data-score-context"); // the main position comes first
   expect(other.firstElementChild).toHaveAttribute("title", expect.stringContaining("Strong starter, after the last scored season there (25/26)"));
 });
