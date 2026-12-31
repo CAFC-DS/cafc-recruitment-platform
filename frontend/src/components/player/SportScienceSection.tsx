@@ -17,6 +17,15 @@ export interface PhysicalMetricReading {
   /** Its reading on the part's scale: a part's score is the average of these. Absent on older scout data. */
   score?: number | null;
 }
+/** Shown beside the score but not part of it (starred). */
+export interface PhysicalExtra {
+  key: string;
+  label: string;
+  unit: string;
+  lower_better: boolean;
+  value: number;
+  average: number | null;
+}
 type PartWithMetrics = PhysicalScore["parts"][number] & { metrics?: PhysicalMetricReading[] };
 
 const fmt = (v: number | null, label: string) => v == null ? "—"
@@ -35,6 +44,29 @@ const Gap: React.FC<{ value: number; line: number; label: string; against: strin
       <b>{sign}{Math.abs(Math.round((value / line - 1) * 100))}%</b>
       <small>{sign}{fmt(Math.abs(value - line), label)}{unit(label)}</small>
     </span>
+  );
+};
+
+/** One starred metric: a bar from 0 with the Championship average. A time reads the other way: less is better. */
+const ExtraRow: React.FC<{ m: PhysicalExtra }> = ({ m }) => {
+  const dp = m.unit === "s" ? 2 : 1, show = (v: number) => v.toFixed(dp);
+  const has = m.average != null && m.average > 0;
+  const top = has ? Math.max(HEADROOM * m.average!, m.value * 1.05) : m.value * HEADROOM;
+  const gap = has ? Number(show(m.value)) - Number(show(m.average!)) : 0;
+  const good = m.lower_better ? gap < 0 : gap > 0;
+  const word = m.lower_better ? (good ? "quicker" : "slower") : (good ? "faster" : "slower");
+  return (
+    <div className="ssb-row ssb-metric ssb-extra"
+      title={`${m.label}: ${show(m.value)} ${m.unit}.${has ? ` Championship average ${show(m.average!)} ${m.unit}.` : ""} Not part of the physical score.`}>
+      <span className="ssb-name">{m.label} *<small>{has ? `Avg ${show(m.average!)}` : "No average yet"}</small></span>
+      <span className="ssb-track">
+        <i style={{ width: `${(m.value / top) * 100}%` }} />
+        {has && <em className="ssb-avg" style={{ left: `${(m.average! / top) * 100}%` }} />}
+      </span>
+      <span className="ssb-val">{show(m.value)}<small>{m.unit === "s" ? "seconds" : m.unit}</small></span>
+      {!has ? <span className="ssb-gap">—</span> : gap === 0 ? <span className="ssb-gap"><b>Same</b></span>
+        : <span className={`ssb-gap ${good ? "is-up" : "is-down"}`}><b>{gap > 0 ? "+" : "−"}{show(Math.abs(gap))}</b><small>{word}</small></span>}
+    </div>
   );
 };
 
@@ -58,6 +90,7 @@ const SportScienceSection: React.FC<{ playerId: string }> = ({ playerId }) => {
   if (physical === undefined) return <section className="ss" aria-busy="true"><p className="ss-state" role="status">Loading the physical score…</p></section>;
   if (physical === null) return null;
   const parts = physical.parts as PartWithMetrics[];
+  const extras = (physical as PhysicalScore & { extras?: PhysicalExtra[] }).extras || [];
   const hasMetrics = parts.some((p) => p.metrics?.length);
   const groups: PizzaGroup[] = parts.map((p, i) => ({
     key: p.key, label: p.label, colour: PART_COLOURS[i % PART_COLOURS.length], score: p.value, usable: true,
@@ -164,6 +197,13 @@ const SportScienceSection: React.FC<{ playerId: string }> = ({ playerId }) => {
                   </div>
                 );
               })}
+              {extras.length > 0 && (
+                <div className="tb-group ssb-extras" role="group" aria-label="Not part of the score">
+                  <div className="tb-head"><i aria-hidden="true" /><b>Speed and acceleration *</b></div>
+                  {extras.map((m) => <ExtraRow key={m.key} m={m} />)}
+                  <p className="td-foot">* Not part of the physical score. Averages from games of 60 minutes or more.{extras.some((m) => m.lower_better) && " HSR is high-speed running; for a time, a shorter bar is quicker."} No CAFC bar has been set for these.</p>
+                </div>
+              )}
               <p className="td-foot">Every bar starts at 0. Each row has its own scale, set so the CAFC bar lines up. The dashed line is the Championship average for the position; the CAFC bar is one standard deviation above it.
                 {physical.provisional && ` ${PHYSICAL_PROVISIONAL_NOTE}`}</p>
             </div>

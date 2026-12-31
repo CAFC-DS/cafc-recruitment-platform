@@ -356,7 +356,7 @@ export const PlayerPhysical: React.FC<{ physical: PhysicalScore }> = ({ physical
 const CareerPositions: React.FC<{ rows: CareerPosition[] }> = ({ rows }) => (
   <>
     {rows.map((r) => (
-      <div key={r.position} className="score-main profile-score-line mt-2" data-testid="career-position"
+      <div key={r.position} className="score-main profile-score-line career-position mt-2" data-testid="career-position"
            title={`Career score as ${r.position}, after his last scored season there (${r.season}). Seasons at related positions are included at a lower weight.`}>
         <DataScoreBox value={r.rel} band={r.rel_band} size="sm" />
         <div className="profile-score-details">

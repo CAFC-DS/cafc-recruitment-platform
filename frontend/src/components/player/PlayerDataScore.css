@@ -166,3 +166,6 @@
 
 /* An earlier season's physical score (none this season): shown dimmer than a current score. */
 .physical-previous .data-score-box { opacity: 0.6; }
+
+/* Career scores at other positions: their boxes line up under the headline one, so the text starts at the same place. */
+.career-position > .data-score-box { box-sizing: border-box; min-width: 2.35rem; }

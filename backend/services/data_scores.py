@@ -84,6 +84,10 @@ PHYSICAL_PART_LABELS = {"volume": "Volume", "high_intensity": "High-intensity ru
 PHYSICAL_METRICS = {"volume": ("distance",), "high_intensity": ("hsr_dist", "sprint_dist", "sprints"), "explosive": ("haccel", "hdecel")}
 PHYSICAL_METRIC_LABELS = {"distance": "Total distance (m)", "hsr_dist": "HSR distance (m)", "sprint_dist": "Sprint distance (m)",
                           "sprints": "Sprint count", "haccel": "High accelerations", "hdecel": "High decelerations"}
+# Shown on the profile but not part of the score (sport science, 31 Dec 2026): d-physical field -> label, unit, and
+# whether lower is better. Read against metric_reference, the Championship players' average at the position.
+PHYSICAL_EXTRAS = {"peak": ("Peak speed", "km/h", False), "t_hsr": ("Time to HSR", "s", True),
+                   "t_hsr_cod": ("Time to HSR after a change of direction", "s", True)}
 # The scout app's physical words for the CH bands (scout.js physicalBand): physical level is not football level.
 PHYSICAL_BAND_NAMES = ["Well below average", "Below average", "Around average", "Above average", "Well above average",
                        "Far above average"]
@@ -491,7 +495,8 @@ class ScoreIndex:
         """The physical score for the data score's headline season, league and position, or None. A row with too few
         full games comes back with value None and its status, so the page can say why there is no score. metrics=True
         (the profile) adds each part's metrics: value, position average, bar, z, red/amber/green and score (its reading on the part's
-        scale, so a part is the average of its metrics' scores; None until the scout data carries it)."""
+        scale, so a part is the average of its metrics' scores; None until the scout data carries it), and extras: the
+        metrics shown beside the score but not part of it, those the scout data carries."""
         i = self.headline_row(player_id)
         if i is None or not self.physical_rows:
             return None
@@ -514,6 +519,12 @@ class ScoreIndex:
                                    "rag": r.get(f"ss_{m}_rag"), "score": r.get(f"ss_{m}_score")} for m in groups.get(k, ())]
             return out
         parts = lambda r: [part(r, k) for k in PHYSICAL_PARTS]  # noqa: E731
+        extras = {}
+        if metrics:
+            reference = (spec.get("reference") or {}).get(row["pos"]) or {}
+            extras["extras"] = [{"key": k, "label": label, "unit": unit, "lower_better": lower, "value": row[k],
+                                 "average": reference.get(k)}
+                                for k, (label, unit, lower) in PHYSICAL_EXTRAS.items() if row.get(k) is not None]
         previous = None
         if value is None and row.get("physical_prev") is not None:
             old = self.physical_rows.get((player_id, row.get("physical_prev_league"), row.get("physical_prev_season"),
@@ -531,7 +542,7 @@ class ScoreIndex:
                 "provisional": row["physical_status"] == "sport_science_provisional", "previous": previous,
                 "min_full_games": spec.get("min_full_games"), "group": row["ss_group"], "caution": row["physical_caution"],
                 "season": word("season"), "league": word("league"), "position": word("position"),
-                "parts": parts(row)}
+                "parts": parts(row), **extras}
 
     def cafc_style(self, player_id, season=None):
         """The player's best CAFC Style role in `season` (the data score's headline season), or in his latest season
@@ -641,9 +652,22 @@ def _metric_breakdown(index, position, blob, row_count):
 PHYSICAL_KEEP = (("player_id", "league", "season", "pos", "physical", "physical_low", "physical_high", "physical_status",
                   "ss_full_games", "ss_short_games", "ss_group", "physical_caution", "physical_prev", "physical_prev_season",
                   "physical_prev_league", "physical_prev_pos", "physical_prev_status")
+                 + tuple(PHYSICAL_EXTRAS)
                  + tuple(f"ss_part_{k}{end}" for k in PHYSICAL_PARTS for end in ("", "_low", "_high"))
                  + tuple(f"ss_{m}{end}" for ms in PHYSICAL_METRICS.values() for m in ms
                          for end in ("", "_avg", "_bar", "_z", "_rag", "_score")))
+
+
+def _extras_reference(reference):
+    """{position: {metric: average}} for PHYSICAL_EXTRAS from metric_reference ({pos: {metric: [mean, sd, sign]}}, where
+    a lower-is-better mean is stored negated). Anything malformed is left out: the page then shows no average."""
+    out = {}
+    for pos, metrics in (reference if isinstance(reference, dict) else {}).items():
+        for k in PHYSICAL_EXTRAS:
+            cell = metrics.get(k) if isinstance(metrics, dict) else None
+            if isinstance(cell, list) and cell and isinstance(cell[0], (int, float)):
+                out.setdefault(pos, {})[k] = abs(cell[0])
+    return out
 
 
 def _physical(blob):
@@ -670,6 +694,7 @@ def _physical(blob):
             rows[(int(row["player_id"]), row["league"], row["season"], row["pos"])] = row
         return rows, {"min_full_games": spec.get("min_full_games"), "part_labels": spec.get("part_labels") or {},
                       "labels": spec.get("labels") or {},
+                      "reference": _extras_reference(data.get("metric_reference")),
                       "parts": {k: tuple(v) for k, v in (spec.get("parts") or {}).items() if k in PHYSICAL_PARTS}}
     except (AttributeError, KeyError, TypeError, ValueError, OSError) as e:
         logger.error("data scores: ignoring physical: %s: %s", type(e).__name__, e)
