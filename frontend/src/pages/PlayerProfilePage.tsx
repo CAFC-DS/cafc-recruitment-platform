@@ -3925,7 +3925,7 @@ const PlayerProfilePage: React.FC = () => {
 
         .profile-score-strip .profile-score-details {
           display: flex;
-          flex: 1 1 auto;
+          flex: 0 1 auto;
           flex-direction: column;
           align-items: flex-start;
           gap: 0;

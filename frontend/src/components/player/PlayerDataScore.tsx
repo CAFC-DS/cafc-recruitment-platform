@@ -275,10 +275,10 @@ export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle; history?: SeasonPositi
         <span className="data-score-band">
           {cafc.position}{cafc.roles > 1 ? ` · ${cafc.role}` : ""}
         </span>
-        <GiMove cafc={cafc} />
         <span className="data-score-context">
           {cafc.roles > 1 ? `Best of ${cafc.roles} roles · ` : ""}{cafc.season}{cafc.min != null ? ` · ${cafc.min.toLocaleString("en-GB")} min` : ""}
         </span>
+        <GiMove cafc={cafc} />
       </div>
       {history.length > 0 && (
         <OverlayTrigger placement="bottom" trigger={["hover", "focus"]} overlay={popover}>
