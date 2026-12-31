@@ -668,11 +668,12 @@ def physical_row(player, league, season, pos, physical=104.6, status="sport_scie
             "physical_high": None if physical is None else round(physical + 3.1, 1), "physical_status": status,
             "ss_full_games": full_games, "ss_group": "CB", "physical_caution": caution,
             "ss_distance": 10713.5, "ss_distance_avg": 10818.2, "ss_distance_bar": 11452.6, "ss_distance_z": -0.15,
-            "ss_distance_rag": "amber", "ss_distance_score": 98.2, "psv99": 28.0, "speed": 77.4, **parts}
+            "ss_distance_rag": "amber", "ss_distance_score": 98.2, "psv99": 28.0, "speed": 77.4,
+            "peak": 30.2, "t_hsr": 0.83, **parts}
 
 
-def physical_page(rows, spec=SPORT_SCIENCE):
-    physical = {"version": "physical-research-v2", "rows": {f"{int(r['player_id'])}|{r['league']}|{r['season']}|{r['pos']}": r for r in rows}}
+def physical_page(rows, spec=SPORT_SCIENCE, reference=None):
+    physical = {"version": "physical-research-v2", "metric_reference": reference, "rows": {f"{int(r['player_id'])}|{r['league']}|{r['season']}|{r['pos']}": r for r in rows}}
     if spec is not None:
         physical["sport_science"] = spec
     return page(ROWS).replace("</html>", blob("physical", physical) + "</html>")
@@ -697,6 +698,7 @@ def test_physical_score_is_the_headline_season_league_and_position(tmp_path):
     assert distance == [{"key": "distance", "label": "Total distance (m)", "value": 10713.5, "average": 10818.2,
                          "bar": 11452.6, "z": -0.15, "rag": "amber", "score": 98.2}]
     assert [len(p.pop("metrics")) for p in physical["parts"][1:]] == [3, 2]  # absent fields come back as None
+    assert [e["average"] for e in physical.pop("extras")] == [None, None]  # a page with no reference has no averages
     assert physical == {
         "value": 104.6, "low": 101.5, "high": 107.7, "band": 3, "band_name": "Above average", "status": "sport_science",
         "full_games": 12.0, "short_games": 0, "provisional": False, "previous": None,
@@ -719,6 +721,21 @@ def test_too_few_full_games_comes_back_with_its_status_and_no_score(tmp_path):
     assert physical["status"] == "sport_science_too_few_full_games"
     assert (physical["full_games"], physical["min_full_games"]) == (2.0, 3)
     assert [p["value"] for p in physical["parts"]] == [None, None, None]
+
+
+def test_unscored_extras_are_read_against_the_championship_average_at_the_position(tmp_path):
+    reference = {"dm": {"peak": [31.0, 0.9, 1], "t_hsr": [-0.81, 0.05, -1]}, "cb": {"peak": [32.0, 0.9, 1]}}
+    scores = physical_scores(tmp_path, physical_page([physical_row(7, "Championship", "25/26", "dm")], reference=reference))
+    peak = {"key": "peak", "part": "high_intensity", "label": "Peak speed", "unit": "km/h", "lower_better": False, "value": 30.2, "average": 31.0}
+    quick = {"key": "t_hsr", "part": "explosive", "label": "Time to HSR", "unit": "s", "lower_better": True, "value": 0.83, "average": 0.81}
+    # The page does not carry the time after a change of direction yet, so it is left out rather than shown empty.
+    assert scores.for_player(7)["physical"]["extras"] == [peak, quick]
+    assert "extras" not in scores.list_score(7)["physical"]
+    row = dict(physical_row(7, "Championship", "25/26", "dm"), t_hsr_cod=0.95)
+    (tmp_path / "later").mkdir()
+    later = physical_scores(tmp_path / "later", physical_page([row], reference="broken"))
+    assert [(e["key"], e["value"], e["average"]) for e in later.for_player(7)["physical"]["extras"]] == [
+        ("peak", 30.2, None), ("t_hsr", 0.83, None), ("t_hsr_cod", 0.95, None)]
 
 
 def test_no_physical_row_for_the_headline_means_no_physical_score(tmp_path):
@@ -767,3 +784,19 @@ def test_with_no_score_this_season_the_earlier_score_comes_beside_it_not_as_it(t
     prev = physical["previous"]
     assert (prev["value"], prev["season"], prev["league"], prev["provisional"]) == (98.97, "24/25", "Championship", False)
     assert prev["band_name"] == "Around average" and prev["low"] == 95.9 and len(prev["parts"]) == 3
+
+
+def test_career_scores_at_other_positions_are_the_newest_inside_the_career_window(tmp_path):
+    def at(season, minutes, t, rel):
+        row = sec_row(9, season, minutes, t, 100.0, [40.0], [None], "no_skillcorner")
+        row[14] = rel
+        return row
+    own = {"fbwb": [at("26/27", 900, 2027.0, 101.0)],
+           "winger": [at("25/26", 2500, 2026.0, 108.4), at("24/25", 2500, 2025.0, 99.0)],  # the newest one only
+           "am": [at("23/24", 2500, 2024.0, 95.0)],  # older than the 2.5-year window
+           "cm": [at("26/27", 500, 2027.0, None)]}  # no career score there
+    out = cafc_scores(tmp_path, secondary_page(own, {}, {p: [p] for p in own})).for_player(9)
+    assert out["headline"]["position"] == "FBWB"
+    assert out["career_positions"] == [{"position": "WINGER", "season": "25/26", "rel": 108.4, "relN": 2,
+                                        "rel_band": 4, "rel_band_name": "Strong starter"}]
+    assert cafc_scores(tmp_path, secondary_page(SEC_OWN, SEC_SECONDARY, SEC_ROLES)).for_player(5)["career_positions"] == []

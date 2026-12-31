@@ -166,3 +166,6 @@
 
 /* An earlier season's physical score (none this season): shown dimmer than a current score. */
 .physical-previous .data-score-box { opacity: 0.6; }
+
+/* Career scores at other positions: small arrows on one line, like "With GI". */
+.career-positions { display: flex; flex-wrap: wrap; column-gap: 0.7rem; }

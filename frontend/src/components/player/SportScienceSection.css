@@ -84,6 +84,8 @@
 [data-bs-theme="dark"] .ssb-bar span { color: #ff8a90; }
 [data-bs-theme="dark"] .ssb-gap.is-up { background: #1d4632; color: #bfe8d0; }
 [data-bs-theme="dark"] .ssb-gap.is-down { background: #56241f; color: #ffcdc7; }
+/* The starred metrics: shown under a part, not scored, so their bars are lighter. */
+.ssb-extra .ssb-track i { opacity: .5; }
 /* Phones: the name goes above its bar, and the numbers sit under it. */
 @media (max-width: 600px) {
   .td-overview.ss .td-scores { grid-template-columns: repeat(2, minmax(0, 1fr)); }

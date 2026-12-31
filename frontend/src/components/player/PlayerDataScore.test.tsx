@@ -212,3 +212,14 @@ test("no physical row when the player has no physical data", async () => {
   await screen.findByText("Strong starter");
   expect(screen.queryByText("Physical Score")).not.toBeInTheDocument();
 });
+
+test("shows career scores at other positions as small arrows against the headline, like With GI", async () => {
+  const at = (position: string, rel: number) => ({ position, season: "25/26", rel, relN: 3, rel_band: 4, rel_band_name: "Strong starter" });
+  get.mockResolvedValue({ data: { ...response(row(101, 2, "Rotation")), career_positions: [at("Winger", 108.4), at("Full-back / wing-back", 85.3), at("Striker", 101.2)] } });
+  render(<PlayerDataScore playerId="external_7" />);
+  const other = await screen.findByTestId("career-positions");
+  expect(other).toHaveTextContent("▲ Winger: 108▼ Full-back: 85= Striker: 101");
+  expect(other.querySelector(".data-score-box")).toBeNull();
+  expect(other.previousElementSibling).toHaveClass("data-score-context"); // the main position comes first
+  expect(other.firstElementChild).toHaveAttribute("title", expect.stringContaining("Strong starter, after the last scored season there (25/26)"));
+});

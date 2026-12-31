@@ -105,6 +105,9 @@ export interface SeasonPosition {
   cafc: { value: number; role: string; roles: number; gi: { value: number; delta: number } | null } | null;
 }
 
+/** His career score at a position other than the headline one, as it stood after his last scored season there. */
+export type CareerPosition = Pick<DataScoreRow, "position" | "season" | "rel" | "relN" | "rel_band" | "rel_band_name">;
+
 interface DataScoreResponse {
   available: boolean;
   message: string | null;
@@ -114,6 +117,7 @@ interface DataScoreResponse {
   cafc?: CafcStyle | null;
   physical?: PhysicalScore | null;
   other_positions?: SeasonPosition[];
+  career_positions?: CareerPosition[];
   history?: SeasonPosition[];
 }
 
@@ -271,10 +275,10 @@ export const PlayerCafcStyle: React.FC<{ cafc: CafcStyle; history?: SeasonPositi
         <span className="data-score-band">
           {cafc.position}{cafc.roles > 1 ? ` · ${cafc.role}` : ""}
         </span>
-        <GiMove cafc={cafc} />
         <span className="data-score-context">
           {cafc.roles > 1 ? `Best of ${cafc.roles} roles · ` : ""}{cafc.season}{cafc.min != null ? ` · ${cafc.min.toLocaleString("en-GB")} min` : ""}
         </span>
+        <GiMove cafc={cafc} />
       </div>
       {history.length > 0 && (
         <OverlayTrigger placement="bottom" trigger={["hover", "focus"]} overlay={popover}>
@@ -348,6 +352,31 @@ export const PlayerPhysical: React.FC<{ physical: PhysicalScore }> = ({ physical
 };
 
 /** The data-scoring app's CH index for the profile header (weekly, from its Railway bucket). */
+const SHORT_POSITION: Record<string, string> = {
+  "Full-back / wing-back": "Full-back", "Attacking midfielder": "Attacking mid", "Central midfielder": "Central mid",
+  "Defensive midfielder": "Defensive mid",
+};
+/** Career scores at the other positions he has been scored at, in one line like "With GI": higher or lower than the
+ * headline score. */
+const CareerPositions: React.FC<{ rows: CareerPosition[]; headline: number }> = ({ rows, headline }) => {
+  const scored = rows.filter((r) => r.rel != null);
+  if (!scored.length) return null;
+  return (
+    <span className="career-positions" data-testid="career-positions">
+      {scored.map((r) => {
+        const gap = Math.round(r.rel!) - Math.round(headline);
+        const dir = gap > 0 ? "up" : gap < 0 ? "down" : "level";
+        const title = `Career score as ${r.position}: ${r.rel!.toFixed(1)}, ${r.rel_band_name}, after the last scored season there (${r.season}). Seasons at related positions are included at a lower weight.`;
+        return (
+          <span key={r.position} className={`cafc-gi cafc-gi-${dir}`} title={title} aria-label={title}>
+            {dir === "up" ? "▲" : dir === "down" ? "▼" : "="} {SHORT_POSITION[r.position] ?? r.position}: {Math.round(r.rel!)}
+          </span>
+        );
+      })}
+    </span>
+  );
+};
+
 const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{
@@ -466,6 +495,7 @@ const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
                 ? <>{head.position}{head.relN != null ? ` · ${head.relN} season${head.relN === 1 ? "" : "s"}` : ""}</>
                 : <>CH index · {head.position} · {head.season}{head.min != null ? ` · ${head.min} min` : ""}</>}
             </span>
+            {hasCareer && <CareerPositions rows={data!.career_positions ?? []} headline={head.rel!} />}
           </div>
           <OverlayTrigger placement="bottom" trigger={["hover", "focus"]} overlay={popover}>
             <span className="info-icon" tabIndex={0} aria-label="Data score detail">ⓘ</span>
