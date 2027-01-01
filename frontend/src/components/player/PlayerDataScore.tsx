@@ -105,7 +105,7 @@ export interface SeasonPosition {
   cafc: { value: number; role: string; roles: number; gi: { value: number; delta: number } | null } | null;
 }
 
-/** His career score at a position other than the headline one, as it stood after his last scored season there. */
+/** His career score at one position, as it stood after his last scored season there. */
 export type CareerPosition = Pick<DataScoreRow, "position" | "season" | "rel" | "relN" | "rel_band" | "rel_band_name">;
 
 interface DataScoreResponse {
@@ -117,6 +117,8 @@ interface DataScoreResponse {
   cafc?: CafcStyle | null;
   physical?: PhysicalScore | null;
   other_positions?: SeasonPosition[];
+  /** The career score the profile leads with: the position he has played most in the career window. */
+  main?: CareerPosition;
   career_positions?: CareerPosition[];
   history?: SeasonPosition[];
 }
@@ -445,7 +447,8 @@ const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
   const data = current.data;
   const head = data?.available ? data.headline : null;
   if (!head) return null;
-  const hasCareer = head.rel != null; // no career score yet: headline that season's CH index instead
+  const lead = data?.main ?? head;
+  const hasCareer = lead.rel != null; // no career score yet: headline that season's CH index instead
 
   const popover = (
     <Popover id="data-score-popover" className="data-score-popover">
@@ -487,15 +490,17 @@ const PlayerDataScore: React.FC<{ playerId: string }> = ({ playerId }) => {
       <span className="info-label">{hasCareer ? "Career Data Score" : "Data Score"}</span>
       <div className="score-stack">
         <div className="score-main profile-score-line">
-          <DataScoreBox value={hasCareer ? head.rel : head.ch} band={hasCareer ? head.rel_band : head.band} />
+          <DataScoreBox value={hasCareer ? lead.rel : head.ch} band={hasCareer ? lead.rel_band : head.band} />
           <div className="profile-score-details" role="group" aria-label="Data score details" tabIndex={0}>
-            <span className="data-score-band">{hasCareer ? head.rel_band_name : head.band_name ?? "No current score"}</span>
+            <span className="data-score-band">{hasCareer ? lead.rel_band_name : head.band_name ?? "No current score"}</span>
             <span className="data-score-context">
               {hasCareer
-                ? <>{head.position}{head.relN != null ? ` · ${head.relN} season${head.relN === 1 ? "" : "s"}` : ""}</>
+                ? <span title={data?.main ? "The position he has played most in his career-score seasons" : undefined}>
+                    {lead.position}{lead.relN != null ? ` · ${lead.relN} season${lead.relN === 1 ? "" : "s"}` : ""}{lead.season !== head.season ? ` · up to ${lead.season}` : ""}
+                  </span>
                 : <>CH index · {head.position} · {head.season}{head.min != null ? ` · ${head.min} min` : ""}</>}
             </span>
-            {hasCareer && <CareerPositions rows={data!.career_positions ?? []} headline={head.rel!} />}
+            {hasCareer && <CareerPositions rows={data!.career_positions ?? []} headline={lead.rel!} />}
           </div>
           <OverlayTrigger placement="bottom" trigger={["hover", "focus"]} overlay={popover}>
             <span className="info-icon" tabIndex={0} aria-label="Data score detail">ⓘ</span>

@@ -24,7 +24,7 @@ const physical = {
   ],
 };
 
-test("shows the score, its three parts and each of the six metrics as a bar from 0 with two lines", async () => {
+test("shows the score, its three parts and each of the six metrics as a bar from the average with two lines", async () => {
   get.mockResolvedValue({ data: { physical } });
   const { container } = render(<SportScienceSection playerId="external_7" />);
   expect(await screen.findByText("Well above average")).toBeInTheDocument();
@@ -44,16 +44,20 @@ test("shows the score, its three parts and each of the six metrics as a bar from
 
 test("shows the starred metrics inside their part, with a shorter time read as better", async () => {
   const extras = [
-    { key: "peak", part: "high_intensity", label: "Peak speed", unit: "km/h", lower_better: false, value: 32.64, average: 31.585 },
-    { key: "t_hsr", part: "explosive", label: "Time to HSR", unit: "s", lower_better: true, value: 0.72, average: 0.741 },
+    { key: "peak", part: "high_intensity", label: "Peak speed", unit: "km/h", lower_better: false, value: 32.64, average: 31.585, sd: 0.96 },
+    { key: "t_hsr", part: "explosive", label: "Time to HSR", unit: "s", lower_better: true, value: 0.72, average: 0.741, sd: 0.056 },
     { key: "t_hsr_cod", part: "explosive", label: "Time to HSR after a change of direction", unit: "s", lower_better: true, value: 0.9, average: null },
   ];
   get.mockResolvedValue({ data: { physical: { ...physical, extras } } });
   const { container } = render(<SportScienceSection playerId="external_7" />);
   expect(await screen.findByText(/not part of the physical score/)).toBeInTheDocument();
   const rows = container.querySelectorAll(".ssb-extra");
-  expect(rows[0]).toHaveTextContent(/Peak speed \*Avg 31.632.6km\/h\+1.0faster/);
-  expect(rows[1]).toHaveTextContent(/Time to HSR \*Avg 0.740.72seconds−0.02quicker/);
+  expect(rows[0]).toHaveTextContent(/Peak speed \*Avg 31.632.6km\/h\+3%\+1.0 km\/h/);
+  expect(rows[1]).toHaveTextContent(/Time to HSR \*Avg 0.740.72seconds\+3%quicker/);
+  // A quicker time is drawn to the right of the average, like every other better-than-average reading.
+  const avg = parseFloat(rows[1].querySelector<HTMLElement>(".ssb-avg")!.style.left);
+  expect(parseFloat(rows[1].querySelector<HTMLElement>(".ssb-track i")!.style.left)).toBeCloseTo(avg, 5);
+  expect(rows[2].querySelector(".ssb-track i")).toBeNull();
   expect(rows[1].querySelector(".ssb-gap")).toHaveClass("is-up");
   expect(rows[2]).toHaveTextContent(/No average yet0.90seconds——/);
   const groups = container.querySelectorAll(".tb-group");
@@ -73,17 +77,25 @@ test("says why there is no score, and shows nothing without physical data", asyn
   await waitFor(() => expect(container.querySelector(".ss")).toBeNull());
 });
 
-test("starts every bar at 0, lines the CAFC bar up, and makes room for a metric far beyond it", async () => {
-  const far = { ...physical, parts: [{ ...physical.parts[0], metrics: [metric("distance", "Total distance (m)", 11000, 10000, "green")] },
-    { ...physical.parts[1], metrics: [metric("sprint_dist", "Sprint distance (m)", 420, 200, "green")] }] };
-  get.mockResolvedValue({ data: { physical: far } });
+test("lines up the average and the CAFC bar in every row, and makes room for a metric far beyond them", async () => {
+  const far = { ...physical, parts: [{ ...physical.parts[0], metrics: [metric("distance", "Total distance (m)", 9800, 10000, "red")] },
+    { ...physical.parts[1], metrics: [metric("sprint_dist", "Sprint distance (m)", 240, 200, "green")] }] };
+  const slow = { key: "t_hsr", part: "volume", label: "Time to HSR", unit: "s", lower_better: true, value: 0.8, average: 0.741, sd: 0.059 };
+  get.mockResolvedValue({ data: { physical: { ...far, extras: [slow] } } });
   const { container } = render(<SportScienceSection playerId="external_7" />);
   await screen.findByText("Well above average");
-  const left = Array.from(container.querySelectorAll<HTMLElement>(".ssb-bar")).map((e) => parseFloat(e.style.left));
-  expect(left[0]).toBeCloseTo(left[1], 5);
-  const width = Array.from(container.querySelectorAll<HTMLElement>(".ssb-track i")).map((e) => parseFloat(e.style.width));
-  expect(width[1]).toBeCloseTo(left[1] * 2, 5); // twice the bar is drawn twice as long, not cut short
-  expect(width[1]).toBeLessThanOrEqual(100);
+  const all = (css: string, side: "left" | "width") => Array.from(container.querySelectorAll<HTMLElement>(css)).map((e) => parseFloat(e.style[side]));
+  const avg = all(".ssb-avg", "left"), bar = all(".ssb-bar", "left");
+  expect(avg).toHaveLength(3);
+  avg.forEach((v) => expect(v).toBeCloseTo(avg[0], 5));
+  expect(bar[1]).toBeCloseTo(bar[0], 5);
+  const left = all(".ssb-track i", "left"), width = all(".ssb-track i", "width"), step = bar[0] - avg[0];
+  expect(left[0] + width[0]).toBeCloseTo(avg[0], 5); // below average: the bar ends at the line
+  expect(width[0]).toBeCloseTo(step * 0.4, 5); // 200 of the 500 m between the average and the bar
+  expect(left[1] + width[1]).toBeCloseTo(avg[0], 5); // a slower time sits left of the average: one step
+  expect(width[1]).toBeCloseTo(step, 5);
+  expect(width[2]).toBeCloseTo(step * 4, 5); // four steps past the average is drawn in full, not cut short
+  expect(left[2] + width[2]).toBeLessThanOrEqual(100);
 });
 
 test("the pizza uses each metric's score when the data has one, so a one-metric part matches its slice", async () => {

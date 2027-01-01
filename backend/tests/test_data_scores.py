@@ -726,8 +726,8 @@ def test_too_few_full_games_comes_back_with_its_status_and_no_score(tmp_path):
 def test_unscored_extras_are_read_against_the_championship_average_at_the_position(tmp_path):
     reference = {"dm": {"peak": [31.0, 0.9, 1], "t_hsr": [-0.81, 0.05, -1]}, "cb": {"peak": [32.0, 0.9, 1]}}
     scores = physical_scores(tmp_path, physical_page([physical_row(7, "Championship", "25/26", "dm")], reference=reference))
-    peak = {"key": "peak", "part": "high_intensity", "label": "Peak speed", "unit": "km/h", "lower_better": False, "value": 30.2, "average": 31.0}
-    quick = {"key": "t_hsr", "part": "explosive", "label": "Time to HSR", "unit": "s", "lower_better": True, "value": 0.83, "average": 0.81}
+    peak = {"key": "peak", "part": "high_intensity", "label": "Peak speed", "unit": "km/h", "lower_better": False, "value": 30.2, "average": 31.0, "sd": 0.9}
+    quick = {"key": "t_hsr", "part": "explosive", "label": "Time to HSR", "unit": "s", "lower_better": True, "value": 0.83, "average": 0.81, "sd": 0.05}
     # The page does not carry the time after a change of direction yet, so it is left out rather than shown empty.
     assert scores.for_player(7)["physical"]["extras"] == [peak, quick]
     assert "extras" not in scores.list_score(7)["physical"]
@@ -797,6 +797,27 @@ def test_career_scores_at_other_positions_are_the_newest_inside_the_career_windo
            "cm": [at("26/27", 500, 2027.0, None)]}  # no career score there
     out = cafc_scores(tmp_path, secondary_page(own, {}, {p: [p] for p in own})).for_player(9)
     assert out["headline"]["position"] == "FBWB"
-    assert out["career_positions"] == [{"position": "WINGER", "season": "25/26", "rel": 108.4, "relN": 2,
-                                        "rel_band": 4, "rel_band_name": "Strong starter"}]
+    # He has played most on the wing inside the window, so that career score leads and full-back is the other one.
+    assert out["main"] == {"position": "WINGER", "season": "25/26", "rel": 108.4, "relN": 2,
+                           "rel_band": 4, "rel_band_name": "Strong starter"}
+    assert [(r["position"], r["season"], r["rel"]) for r in out["career_positions"]] == [("FBWB", "26/27", 101.0)]
     assert cafc_scores(tmp_path, secondary_page(SEC_OWN, SEC_SECONDARY, SEC_ROLES)).for_player(5)["career_positions"] == []
+
+
+def test_the_main_position_splits_a_season_scored_at_two_positions(tmp_path):
+    def at(season, minutes, t, rel=100.0):
+        row = sec_row(9, season, minutes, t, 100.0, [40.0], [None], "no_skillcorner")
+        row[14] = rel
+        return row
+
+    def lead(own):
+        out = cafc_scores(tmp_path, secondary_page(own, {}, {p: [p] for p in own})).for_player(9)
+        return out["headline"]["position"], out["main"]["position"]
+    # 3,000 minutes at two positions is 1,500 each: 2,000 on the wing the year before beats either.
+    both = {"am": [at("26/27", 3000, 2027.0)], "cm": [at("26/27", 3000, 2027.0)], "winger": [at("25/26", 2000, 2026.0)]}
+    assert lead(both)[1] == "WINGER"
+    # A tie keeps this season's position, and so does a main position with no career score.
+    assert lead({"striker": [at("26/27", 1000, 2027.0)], "winger": [at("25/26", 1000, 2026.0)]}) == ("STRIKER", "STRIKER")
+    assert lead({"striker": [at("26/27", 500, 2027.0)], "winger": [at("25/26", 2500, 2026.0, None)]}) == ("STRIKER", "STRIKER")
+    # Older than the career window: not counted.
+    assert lead({"striker": [at("26/27", 500, 2027.0)], "winger": [at("23/24", 3000, 2024.0)]}) == ("STRIKER", "STRIKER")

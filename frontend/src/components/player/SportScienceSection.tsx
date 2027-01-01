@@ -27,6 +27,8 @@ export interface PhysicalExtra {
   lower_better: boolean;
   value: number;
   average: number | null;
+  /** Spread between Championship players at the position. Absent on an older API. */
+  sd?: number | null;
 }
 type PartWithMetrics = PhysicalScore["parts"][number] & { metrics?: PhysicalMetricReading[] };
 
@@ -34,10 +36,18 @@ const fmt = (v: number | null, label: string) => v == null ? "—"
   : (label.includes("(m)") ? Math.round(v).toLocaleString("en-GB") : v.toFixed(1));
 const shortLabel = (label: string) => label.replace(/ \(m\)$/, "");
 const unit = (label: string) => (label.includes("(m)") ? " m" : "");
-/** Bars start at 0 and the CAFC bar sits at the same place in every row, so each row has its own scale. The bars run
- * to 25% past the CAFC bar, or further when a metric goes beyond that, so no bar is ever cut short. */
-const HEADROOM = 1.25;
-const usable = (m: PhysicalMetricReading) => m.value != null && m.average != null && m.bar != null && m.bar > 0 && m.average > 0;
+/** Every row is drawn in steps from the Championship average to the CAFC bar: the average is 0 and the bar is 1 in
+ * every row, so both lines are straight down the page. The axis covers this much, or more when a metric goes beyond it. */
+const AXIS_LOW = -2, AXIS_HIGH = 2.5;
+type Axis = { low: number; high: number };
+const place = (step: number, { low, high }: Axis) => ((step - low) / (high - low)) * 100;
+/** The player's bar: from the average line to his value, right when he is better and left when he is not. */
+const Fill: React.FC<{ step: number; axis: Axis }> = ({ step, axis }) => {
+  const from = place(Math.min(0, step), axis), to = place(Math.max(0, step), axis);
+  return <i className={step < 0 ? "is-below" : undefined} style={{ left: `${from}%`, width: `${to - from}%` }} />;
+};
+const usable = (m: PhysicalMetricReading) => m.value != null && m.average != null && m.bar != null && m.average > 0 && m.bar > m.average;
+const stepOf = (m: PhysicalMetricReading) => (m.value! - m.average!) / (m.bar! - m.average!);
 /** How far a value is from a line, as "+2%" and "+217 m". */
 const Gap: React.FC<{ value: number; line: number; label: string; against: string }> = ({ value, line, label, against }) => {
   const up = value >= line, sign = up ? "+" : "−";
@@ -49,33 +59,32 @@ const Gap: React.FC<{ value: number; line: number; label: string; against: strin
   );
 };
 
-/** One starred metric: a bar from 0 with the Championship average. A time reads the other way: less is better. */
-const EXTRA_HEADROOM = 1.4; // keeps the average clear of the place where the scored rows have their CAFC bar
-const ExtraRow: React.FC<{ m: PhysicalExtra }> = ({ m }) => {
+/** One starred metric, on the same average line. It has no CAFC bar, so its step is one SD between Championship players.
+ * A time reads the other way round: a quicker player is above the average. */
+const extraStep = (m: PhysicalExtra) => m.average == null || !(m.average > 0) || !m.sd ? null
+  : ((m.lower_better ? m.average - m.value : m.value - m.average) / m.sd);
+const ExtraRow: React.FC<{ m: PhysicalExtra; axis: Axis }> = ({ m, axis }) => {
   const dp = m.unit === "s" ? 2 : 1, show = (v: number) => v.toFixed(dp);
-  const has = m.average != null && m.average > 0;
-  const top = has ? Math.max(EXTRA_HEADROOM * m.average!, m.value * 1.05) : m.value * EXTRA_HEADROOM;
-  const gap = has ? Number(show(m.value)) - Number(show(m.average!)) : 0;
-  const good = m.lower_better ? gap < 0 : gap > 0;
-  const word = m.lower_better ? (good ? "quicker" : "slower") : (good ? "faster" : "slower");
+  const has = m.average != null && m.average > 0, step = extraStep(m);
+  const gap = has ? (Number(show(m.value)) - Number(show(m.average!))) * (m.lower_better ? -1 : 1) : 0; // above 0 is better
+  const pct = has ? Math.abs(Math.round((gap / m.average!) * 100)) : 0;
   return (
     <div className="ssb-row ssb-metric ssb-extra"
       title={`${m.label}: ${show(m.value)} ${m.unit}.${has ? ` Championship average ${show(m.average!)} ${m.unit}.` : ""} Not part of the physical score.`}>
       <span className="ssb-name">{m.label} *<small>{has ? `Avg ${show(m.average!)}` : "No average yet"}</small></span>
       <span className="ssb-track">
-        <i style={{ width: `${(m.value / top) * 100}%` }} />
-        {has && <em className="ssb-avg" style={{ left: `${(m.average! / top) * 100}%` }} />}
+        {step != null && <><Fill step={step} axis={axis} /><em className="ssb-avg" style={{ left: `${place(0, axis)}%` }} /></>}
       </span>
       <span className="ssb-val">{show(m.value)}<small>{m.unit === "s" ? "seconds" : m.unit}</small></span>
-      {!has ? <span className="ssb-gap">—</span> : gap === 0 ? <span className="ssb-gap"><b>Same</b></span>
-        : <span className={`ssb-gap ${good ? "is-up" : "is-down"}`}><b>{gap > 0 ? "+" : "−"}{show(Math.abs(gap))}</b><small>{word}</small></span>}
+      {!has ? <span className="ssb-gap">—</span> : Math.abs(gap) < 1e-9 ? <span className="ssb-gap"><b>Same</b></span>
+        : <span className={`ssb-gap ${gap > 0 ? "is-up" : "is-down"}`}><b>{gap > 0 ? "+" : "−"}{pct}%</b><small>{m.unit === "s" ? (gap > 0 ? "quicker" : "slower") : `${gap > 0 ? "+" : "−"}${show(Math.abs(gap))} ${m.unit}`}</small></span>}
       <span className="ssb-gap" title="No CAFC bar has been set for this metric">—</span>
     </div>
   );
 };
 
 /** The head of sport science's physical score on the Physical tab: the score, its three parts, and the six metrics
- * behind them, each a bar from 0 with lines for the Championship average at the position and the CAFC bar. */
+ * behind them, each a bar from the Championship average at the position, with a line at the CAFC bar. */
 // Part colours stay clear of the green/red used for the gaps to the lines.
 const PART_COLOURS = ["#2c5d8f", "#7b5ea7", "#1f8a8a"];
 
@@ -105,8 +114,8 @@ const SportScienceSection: React.FC<{ playerId: string }> = ({ playerId }) => {
   }));
   const toggle = (i: number) => setOpen((o) => (o === i ? null : i));
   const read = parts.flatMap((p) => p.metrics || []).filter(usable);
-  const top = Math.max(HEADROOM, ...read.map((m) => (m.value! / m.bar!) * 1.05));
-  const at = (v: number, m: PhysicalMetricReading) => `${Math.min(100, (v / m.bar! / top) * 100)}%`;
+  const steps = [...read.map(stepOf), ...extras.map(extraStep).filter((v): v is number => v != null)];
+  const axis: Axis = { low: Math.min(AXIS_LOW, ...steps.map((v) => v * 1.05)), high: Math.max(AXIS_HIGH, ...steps.map((v) => v * 1.05)) };
   const range = (lo: number | null, hi: number | null) => lo == null || hi == null ? "" : `${Math.round(lo)}–${Math.round(hi)}`;
   return (
     <section className="td-overview ss" aria-label="Sport science physical score">
@@ -163,7 +172,7 @@ const SportScienceSection: React.FC<{ playerId: string }> = ({ playerId }) => {
                 </p>
               )}
               <div className="ssb-row ssb-axis" aria-hidden="true">
-                <span>Per full game</span><span>0</span><span>Player</span><span>vs average</span><span>vs CAFC bar</span>
+                <span>Per full game</span><span className="ssb-ends"><span>Below average</span><span>Above</span></span><span>Player</span><span>vs average</span><span>vs CAFC bar</span>
               </div>
               {parts.map((part, pi) => {
                 const picked = open === pi;
@@ -185,9 +194,9 @@ const SportScienceSection: React.FC<{ playerId: string }> = ({ playerId }) => {
                           <span className="ssb-name">{shortLabel(m.label)}<small>Avg {fmt(m.average, m.label)} · Bar {fmt(m.bar, m.label)}</small></span>
                           <span className="ssb-track">
                             {ok && <>
-                              <i style={{ width: at(m.value!, m) }} />
-                              <em className="ssb-avg" style={{ left: at(m.average!, m) }}>{named && <span>Championship average</span>}</em>
-                              <em className="ssb-bar" style={{ left: at(m.bar!, m) }}>{named && <span>CAFC bar</span>}</em>
+                              <Fill step={stepOf(m)} axis={axis} />
+                              <em className="ssb-avg" style={{ left: `${place(0, axis)}%` }}>{named && <span>Championship average</span>}</em>
+                              <em className="ssb-bar" style={{ left: `${place(1, axis)}%` }}>{named && <span>CAFC bar</span>}</em>
                             </>}
                           </span>
                           <span className="ssb-val">{fmt(m.value, m.label)}<small>{unit(m.label) ? "metres" : "per game"}</small></span>
@@ -198,12 +207,12 @@ const SportScienceSection: React.FC<{ playerId: string }> = ({ playerId }) => {
                         </div>
                       );
                     })}
-                    {extras.filter((m) => m.part === part.key).map((m) => <ExtraRow key={m.key} m={m} />)}
+                    {extras.filter((m) => m.part === part.key).map((m) => <ExtraRow key={m.key} m={m} axis={axis} />)}
                   </div>
                 );
               })}
-              <p className="td-foot">Every bar starts at 0. Each row has its own scale, set so the CAFC bar lines up. The dashed line is the Championship average for the position; the CAFC bar is one standard deviation above it.
-                {extras.length > 0 && ` * Shown for information: not part of the physical score, and no CAFC bar is set. Averages from games of 60 minutes or more.${extras.some((m) => m.lower_better) ? " HSR is high-speed running; a shorter time is quicker." : ""}`}
+              <p className="td-foot">Every bar starts at the Championship average for the position (dashed line): right is better, left is worse. Each row is scaled so the average and the CAFC bar line up, so a bar&apos;s length shows how far he is from the average, not the full amount.
+                {extras.length > 0 && ` * Shown for information: not part of the physical score, and no CAFC bar is set, so their scale is the usual spread between players. Averages from games of 60 minutes or more.${extras.some((m) => m.lower_better) ? " HSR is high-speed running; a quicker time counts as above average." : ""}`}
                 {physical.provisional && ` ${PHYSICAL_PROVISIONAL_NOTE}`}</p>
             </div>
           )}
