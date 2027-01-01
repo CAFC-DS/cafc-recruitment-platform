@@ -8,6 +8,7 @@ import {
   ToastContainer,
 } from "react-bootstrap";
 import axiosInstance from "../axiosInstance";
+import { containsAccentInsensitive } from "../utils/textNormalization";
 
 interface Team {
   name: string;
@@ -121,9 +122,8 @@ const AddFixtureModal: React.FC<AddFixtureModalProps> = ({ show, onHide }) => {
 
   const filterTeams = (searchTerm: string) => {
     if (!searchTerm) return [];
-    const lowerSearch = searchTerm.toLowerCase();
     return teams
-      .filter((team) => team.name.toLowerCase().includes(lowerSearch))
+      .filter((team) => containsAccentInsensitive(team.name, searchTerm)) // "Curacao" finds "Curaçao"
       .slice(0, 10); // Limit to 10 results
   };
 

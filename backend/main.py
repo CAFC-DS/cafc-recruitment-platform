@@ -9251,26 +9251,22 @@ def parse_fixture_search_query(query: str) -> dict:
     """
     normalized = search_text(query).strip()
 
-    # Try splitting on common delimiters (order matters - try longer patterns first)
-    delimiters = [' vs ', ' v ', ' - ', ' vs', ' v']
-    for delimiter in delimiters:
-        if delimiter in normalized:
-            parts = [p.strip() for p in normalized.split(delimiter, 1)]
-            parts = [p for p in parts if p]  # Remove empty strings
-
-            if len(parts) == 2:
-                # Full match with both teams
-                return {
-                    'mode': 'both_teams',
-                    'team1': parts[0],
-                    'team2': parts[1]
-                }
-            elif len(parts) == 1:
-                # Incomplete query like "Celtic vs" - search for first team only
-                return {
-                    'mode': 'single_team',
-                    'query': parts[0]
-                }
+    # A delimiter must be a whole word, or "Aston Villa" splits into "aston" and "illa".
+    parts = [p.strip() for p in re.split(r"\s(?:vs|v|-)(?:\s|$)", normalized, maxsplit=1)]
+    if len(parts) == 2:
+        parts = [p for p in parts if p]  # Remove empty strings
+        if len(parts) == 2:
+            return {
+                'mode': 'both_teams',
+                'team1': parts[0],
+                'team2': parts[1]
+            }
+        if parts:
+            # Incomplete query like "Celtic vs" - search for first team only
+            return {
+                'mode': 'single_team',
+                'query': parts[0]
+            }
 
     # No delimiter found - single team search
     return {
