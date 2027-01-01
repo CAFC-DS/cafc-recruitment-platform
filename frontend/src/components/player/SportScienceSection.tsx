@@ -37,8 +37,9 @@ const fmt = (v: number | null, label: string) => v == null ? "—"
 const shortLabel = (label: string) => label.replace(/ \(m\)$/, "");
 const unit = (label: string) => (label.includes("(m)") ? " m" : "");
 /** Every row is drawn in steps from the Championship average to the CAFC bar: the average is 0 and the bar is 1 in
- * every row, so both lines are straight down the page. The axis covers this much, or more when a metric goes beyond it. */
-const AXIS_LOW = -2, AXIS_HIGH = 2.5;
+ * every row, so both lines are straight down the page. The average is in the middle, with this many steps either side
+ * for every player; only a metric further out than that widens it. */
+const AXIS_STEPS = 3;
 type Axis = { low: number; high: number };
 const place = (step: number, { low, high }: Axis) => ((step - low) / (high - low)) * 100;
 /** The player's bar: from the average line to his value, right when he is better and left when he is not. */
@@ -115,7 +116,8 @@ const SportScienceSection: React.FC<{ playerId: string }> = ({ playerId }) => {
   const toggle = (i: number) => setOpen((o) => (o === i ? null : i));
   const read = parts.flatMap((p) => p.metrics || []).filter(usable);
   const steps = [...read.map(stepOf), ...extras.map(extraStep).filter((v): v is number => v != null)];
-  const axis: Axis = { low: Math.min(AXIS_LOW, ...steps.map((v) => v * 1.05)), high: Math.max(AXIS_HIGH, ...steps.map((v) => v * 1.05)) };
+  const reach = Math.max(AXIS_STEPS, ...steps.map((v) => Math.abs(v) * 1.05));
+  const axis: Axis = { low: -reach, high: reach };
   const range = (lo: number | null, hi: number | null) => lo == null || hi == null ? "" : `${Math.round(lo)}–${Math.round(hi)}`;
   return (
     <section className="td-overview ss" aria-label="Sport science physical score">
@@ -172,7 +174,7 @@ const SportScienceSection: React.FC<{ playerId: string }> = ({ playerId }) => {
                 </p>
               )}
               <div className="ssb-row ssb-axis" aria-hidden="true">
-                <span>Per full game</span><span className="ssb-ends"><span>Below average</span><span>Above</span></span><span>Player</span><span>vs average</span><span>vs CAFC bar</span>
+                <span>Per full game</span><span className="ssb-ends"><span>Below average</span><span>Above average</span></span><span>Player</span><span>vs average</span><span>vs CAFC bar</span>
               </div>
               {parts.map((part, pi) => {
                 const picked = open === pi;

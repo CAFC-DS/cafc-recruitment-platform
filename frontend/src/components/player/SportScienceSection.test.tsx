@@ -87,7 +87,7 @@ test("lines up the average and the CAFC bar in every row, and makes room for a m
   const all = (css: string, side: "left" | "width") => Array.from(container.querySelectorAll<HTMLElement>(css)).map((e) => parseFloat(e.style[side]));
   const avg = all(".ssb-avg", "left"), bar = all(".ssb-bar", "left");
   expect(avg).toHaveLength(3);
-  avg.forEach((v) => expect(v).toBeCloseTo(avg[0], 5));
+  avg.forEach((v) => expect(v).toBeCloseTo(50, 5)); // always the middle
   expect(bar[1]).toBeCloseTo(bar[0], 5);
   const left = all(".ssb-track i", "left"), width = all(".ssb-track i", "width"), step = bar[0] - avg[0];
   expect(left[0] + width[0]).toBeCloseTo(avg[0], 5); // below average: the bar ends at the line
