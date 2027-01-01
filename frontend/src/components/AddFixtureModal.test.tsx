@@ -82,3 +82,16 @@ test("keeps the form open with its teams when saving fails", async () => {
   expect(onHide).not.toHaveBeenCalled();
   expect(screen.getByLabelText("Home Team")).toHaveValue("Panama");
 });
+
+test("says a fixture is already there instead of claiming it was added", async () => {
+  post.mockResolvedValue({ data: { message: "Match already exists", existing_match: {
+    home_team: "Panama", away_team: "Curaçao", date: "2026-11-15T19:00:00" } } });
+  await open();
+  pick("Home Team", "panama", "Panama");
+  pick("Away Team", "curacao", "Curaçao");
+  type("Date", "2026-11-15");
+  submit();
+  expect(await screen.findByText(/Not added: Panama vs Curaçao \(15\/11\/2026\) is already in the system/)).toBeInTheDocument();
+  expect(screen.queryByText("Fixture added successfully!")).not.toBeInTheDocument();
+  expect(onHide).not.toHaveBeenCalled();
+});

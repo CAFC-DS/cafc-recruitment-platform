@@ -134,3 +134,13 @@ def test_add_saves_nothing_if_the_second_insert_fails(db):
     conn.rollback.assert_called_once()
     conn.commit.assert_not_called()
     conn.close.assert_called_once()
+
+
+def test_add_looks_for_the_same_game_either_way_round_and_a_day_either_side(db):
+    _, cursor = db
+    cursor.fetchone.return_value = (2851769, 264604, "Curaçao", "Panama", datetime(2026, 11, 14, 22), "external")
+    result = _add(homeTeamId=78, awayTeamId=687)
+    sql, params = cursor.execute.call_args_list[0].args
+    assert "HOMESQUADID = %s" in sql and "DATEDIFF('day', SCHEDULEDDATE, %s::DATE)) <= 1" in sql
+    assert params == (78, 687, 687, 78, "2026-11-15", "2026-11-15")
+    assert result["message"] == "Match already exists"

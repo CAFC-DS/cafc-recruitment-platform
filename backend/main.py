@@ -9664,14 +9664,22 @@ async def add_match(match: Match, current_user: User = Depends(get_current_user)
         conn = get_snowflake_connection()
         cursor = conn.cursor()
 
-        # Check for duplicate matches by teams and date
+        # Is the game already there? IMPECT stores a UTC kick-off time, so the same
+        # game can carry a time, or the day before; at neutral venues the teams can
+        # be the other way round.
+        by_id = match.homeTeamId is not None and match.awayTeamId is not None
+        home, away = ("HOMESQUADID", "AWAYSQUADID") if by_id else ("HOMESQUADNAME", "AWAYSQUADNAME")
+        teams = (match.homeTeamId, match.awayTeamId) if by_id else (match.homeTeam, match.awayTeam)
         cursor.execute(
             f"""
             SELECT CAFC_MATCH_ID, ID, HOMESQUADNAME, AWAYSQUADNAME, SCHEDULEDDATE, DATA_SOURCE
             FROM {read_table('matches')}
-            WHERE HOMESQUADNAME = %s AND AWAYSQUADNAME = %s AND SCHEDULEDDATE = %s
+            WHERE (({home} = %s AND {away} = %s) OR ({home} = %s AND {away} = %s))
+              AND ABS(DATEDIFF('day', SCHEDULEDDATE, %s::DATE)) <= 1
+            ORDER BY IFF(DATA_SOURCE = 'external', 0, 1), ABS(DATEDIFF('day', SCHEDULEDDATE, %s::DATE))
+            LIMIT 1
         """,
-            (match.homeTeam, match.awayTeam, match.date),
+            (*teams, *reversed(teams), match.date, match.date),
         )
         existing = cursor.fetchone()
 
