@@ -8,6 +8,7 @@ import {
   ToastContainer,
 } from "react-bootstrap";
 import axiosInstance from "../axiosInstance";
+import { containsAccentInsensitive } from "../utils/textNormalization";
 
 interface Team {
   name: string;
@@ -121,9 +122,8 @@ const AddFixtureModal: React.FC<AddFixtureModalProps> = ({ show, onHide }) => {
 
   const filterTeams = (searchTerm: string) => {
     if (!searchTerm) return [];
-    const lowerSearch = searchTerm.toLowerCase();
     return teams
-      .filter((team) => team.name.toLowerCase().includes(lowerSearch))
+      .filter((team) => containsAccentInsensitive(team.name, searchTerm)) // "Curacao" finds "Curaçao"
       .slice(0, 10); // Limit to 10 results
   };
 
@@ -165,7 +165,15 @@ const AddFixtureModal: React.FC<AddFixtureModalProps> = ({ show, onHide }) => {
     }
     setLoading(true);
     try {
-      await axiosInstance.post("/matches", formData);
+      const { data } = await axiosInstance.post("/matches", formData);
+      if (data?.existing_match) {
+        const { home_team, away_team, date } = data.existing_match;
+        const day = String(date).slice(0, 10).split("-").reverse().join("/");
+        setToastMessage(`Not added: ${home_team} vs ${away_team} (${day}) is already in the system. Search for it instead.`);
+        setToastVariant("warning");
+        setShowToast(true);
+        return; // the form stays open so a wrong team or date can be corrected
+      }
       setToastMessage("Fixture added successfully!");
       setToastVariant("success");
       setShowToast(true);

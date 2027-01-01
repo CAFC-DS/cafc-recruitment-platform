@@ -17,7 +17,7 @@ test('shows the published scout app in an iframe with its build date', async () 
 
   render(<ScoutAppPage />);
 
-  const frame = await screen.findByTitle('CAFC scout app');
+  const frame = await screen.findByTitle('CAFC Player I.D');
   expect(frame.tagName).toBe('IFRAME');
   expect(frame).toHaveAttribute('src', 'https://storage.example.test/signed');
   expect(screen.getByText(/Data as of 1 Nov 2026/)).toBeInTheDocument();
@@ -32,19 +32,19 @@ test('explains when nothing has been published yet', async () => {
   render(<ScoutAppPage />);
 
   expect(await screen.findByText('The scout app has not been published yet.')).toBeInTheDocument();
-  expect(screen.queryByTitle('CAFC scout app')).not.toBeInTheDocument();
+  expect(screen.queryByTitle('CAFC Player I.D')).not.toBeInTheDocument();
 });
 
 test('keeps the same iframe and link while hidden on another tab', async () => {
   mockedGet.mockResolvedValue({ data: { url: 'https://storage.example.test/signed', built_at: null } });
 
   const { rerender } = render(<ScoutAppPage active />);
-  const frame = await screen.findByTitle('CAFC scout app');
+  const frame = await screen.findByTitle('CAFC Player I.D');
 
   rerender(<ScoutAppPage active={false} />);
   rerender(<ScoutAppPage active />);
 
-  expect(screen.getByTitle('CAFC scout app')).toBe(frame);
+  expect(screen.getByTitle('CAFC Player I.D')).toBe(frame);
   expect(mockedGet).toHaveBeenCalledTimes(1);
 });
 
@@ -58,7 +58,7 @@ test('retries a failed link when coming back to the tab', async () => {
   rerender(<ScoutAppPage active={false} />);
   rerender(<ScoutAppPage active />);
 
-  expect(await screen.findByTitle('CAFC scout app')).toBeInTheDocument();
+  expect(await screen.findByTitle('CAFC Player I.D')).toBeInTheDocument();
   expect(screen.queryByText('Not available yet.')).not.toBeInTheDocument();
 });
 
@@ -74,7 +74,7 @@ describe('saved scout app filters', () => {
   afterEach(() => localStorage.clear());
 
   const frameWindow = async () => {
-    const frame = (await screen.findByTitle('CAFC scout app')) as HTMLIFrameElement;
+    const frame = (await screen.findByTitle('CAFC Player I.D')) as HTMLIFrameElement;
     const win = frame.contentWindow as Window;
     const post = jest.spyOn(win, 'postMessage').mockImplementation(() => undefined);
     return { win, post };
