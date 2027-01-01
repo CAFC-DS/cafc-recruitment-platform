@@ -223,3 +223,12 @@ test("shows career scores at other positions as small arrows against the headlin
   expect(other.previousElementSibling).toHaveClass("data-score-context"); // the main position comes first
   expect(other.firstElementChild).toHaveAttribute("title", expect.stringContaining("Strong starter, after the last scored season there (25/26)"));
 });
+
+test("leads with the career score at his most-played position, with this season's position beside it", async () => {
+  const at = (position: string, season: string, rel: number) => ({ position, season, rel, relN: 2, rel_band: 4, rel_band_name: "Strong starter" });
+  get.mockResolvedValue({ data: { ...response(row(101, 2, "Rotation")), main: at("Winger", "24/25", 109), career_positions: [at("Centre-back", "25/26", 101)] } });
+  render(<PlayerDataScore playerId="external_7" />);
+  expect(await screen.findByText("Winger · 2 seasons · up to 24/25")).toBeInTheDocument();
+  expect(screen.getByText("109")).toBeInTheDocument();
+  expect(screen.getByTestId("career-positions")).toHaveTextContent("Centre-back: 101");
+});

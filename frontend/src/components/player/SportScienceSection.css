@@ -56,7 +56,7 @@
 .ss-part-h span { font-size: .75rem; font-weight: 700; color: var(--cc); }
 .ss-part-h.is-dim { opacity: .4; }
 
-/* Bars from 0 with two lines: the Championship average (dashed) and the CAFC bar (solid red). */
+/* Bars from 0, with the Championship average (dashed) and the CAFC bar (solid red) in the same place on every row. */
 .ssb .tb-lead { margin-top: 1.1rem; }
 .ssb-row { display: grid; grid-template-columns: 9.4rem minmax(0, 1fr) 3.9rem 4.1rem 4.1rem; column-gap: .8rem; align-items: center; }
 .ssb-axis { padding-bottom: .4rem; font-size: .7rem; line-height: 1.2; color: var(--color-text-muted); }

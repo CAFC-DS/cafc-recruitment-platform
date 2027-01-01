@@ -119,10 +119,31 @@ def _headline_order(row):
 CAREER_WINDOW = 2.5  # years: how far back a career score itself looks (data-scoring's CAREER_WINDOW)
 
 
-def _career_positions(rows):
-    """His career score at each other position he was scored at: the newest one per position, from seasons inside the
-    career window of the headline season, newest first. rows: for_player's rows, headline first."""
-    head, out, seen = rows[0], [], {rows[0]["position"]}
+def _main_position(rows):
+    """The row whose career score leads the profile: the position he has played most inside the career window of the
+    headline season, at its newest scored season there. A season's minutes are his whole season's, so a season scored
+    at two positions counts half to each. The headline position wins a tie, and stays when the other has no career
+    score. rows: for_player's rows, headline first."""
+    head = rows[0]
+    if head["t"] is None:
+        return head
+    window = [r for r in rows if r["t"] is not None and head["t"] - r["t"] <= CAREER_WINDOW]
+    positions = {}  # season time -> the positions scored that season
+    for r in window:
+        positions.setdefault(r["t"], set()).add(r["position"])
+    played = {}
+    for r in window:
+        played[r["position"]] = played.get(r["position"], 0) + (r["min"] or 0) / len(positions[r["t"]])
+    best = max(played, key=lambda p: (played[p], p == head["position"]))
+    if best == head["position"]:
+        return head
+    return next((r for r in window if r["position"] == best and r["rel"] is not None), head)
+
+
+def _career_positions(rows, lead):
+    """His career score at each position other than the leading one: the newest one per position, from seasons inside
+    the career window of the headline season, newest first. rows: for_player's rows, headline first."""
+    head, out, seen = rows[0], [], {lead["position"]}
     for r in rows:
         if r["position"] in seen or r["rel"] is None or r["t"] is None or head["t"] is None or head["t"] - r["t"] > CAREER_WINDOW:
             continue
@@ -524,7 +545,7 @@ class ScoreIndex:
         if metrics:
             reference = (spec.get("reference") or {}).get(row["pos"]) or {}
             extras["extras"] = [{"key": k, "part": under, "label": label, "unit": unit, "lower_better": lower, "value": row[k],
-                                 "average": reference.get(k)}
+                                 **dict(zip(("average", "sd"), reference.get(k) or (None, None)))}
                                 for k, (label, unit, lower, under) in PHYSICAL_EXTRAS.items() if row.get(k) is not None]
         previous = None
         if value is None and row.get("physical_prev") is not None:
@@ -660,14 +681,15 @@ PHYSICAL_KEEP = (("player_id", "league", "season", "pos", "physical", "physical_
 
 
 def _extras_reference(reference):
-    """{position: {metric: average}} for PHYSICAL_EXTRAS from metric_reference ({pos: {metric: [mean, sd, sign]}}, where
+    """{position: {metric: (average, SD between players)}} for PHYSICAL_EXTRAS from metric_reference ({pos: {metric: [mean, sd, sign]}}, where
     a lower-is-better mean is stored negated). Anything malformed is left out: the page then shows no average."""
     out = {}
     for pos, metrics in (reference if isinstance(reference, dict) else {}).items():
         for k in PHYSICAL_EXTRAS:
             cell = metrics.get(k) if isinstance(metrics, dict) else None
             if isinstance(cell, list) and cell and isinstance(cell[0], (int, float)):
-                out.setdefault(pos, {})[k] = abs(cell[0])
+                sd = cell[1] if len(cell) > 1 and isinstance(cell[1], (int, float)) and cell[1] > 0 else None
+                out.setdefault(pos, {})[k] = (abs(cell[0]), sd)
     return out
 
 
@@ -827,13 +849,16 @@ class DataScores:
             return {"available": False, "message": "No data score for this player.", "run": run, "headline": None, "rows": [],
                     "cafc": None, "physical": None}
         history = index.history(int(impect_id))
+        main = _main_position(rows)
         return {"available": True, "message": None, "run": run, "headline": rows[0], "rows": rows,
+                # the career score the profile leads with; everything else stays on the headline season
+                "main": {k: main[k] for k in ("position", "season", "rel", "relN", "rel_band", "rel_band_name")},
                 "cafc": index.cafc_style(int(impect_id), rows[0]["season"]),
                 "physical": index.physical(int(impect_id), metrics=True),
                 # secondary positions in the headline season, and every season x position (near misses are not in
                 # the packaged page, so they are not listed)
                 "other_positions": [r for r in history if r["kind"] == "secondary" and r["season"] == rows[0]["season"]],
-                "history": history, "career_positions": _career_positions(rows)}
+                "history": history, "career_positions": _career_positions(rows, main)}
 
     def style_for_player(self, impect_id):
         """Role, attribute and metric detail from the same snapshot as the profile score."""
